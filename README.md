@@ -32,6 +32,7 @@
 | **[Readme/rules.md](Readme/rules.md)** | Правила по типам мечт / `steps_rules` |
 | **[Readme/structure.md](Readme/structure.md)** | ЛК, вёрстка, логика экранов |
 | **[Readme/business_logic.md](Readme/business_logic.md)** | Фрагменты бизнес-логики (дневник, шаги) |
+| **[Readme/feed_spec.md](Readme/feed_spec.md)** | Правила ленты: пост-событие и «День в пути» |
 | **[Readme/DECISIONS.md](Readme/DECISIONS.md)** | Архитектурные решения (ADR) |
 | **[Readme/bloom-api.md](Readme/bloom-api.md)** | HTTP API Остров ↔ Bloom |
 | **[Readme/bloom-db-shared.md](Readme/bloom-db-shared.md)** | Общие таблицы БД и SSOT |
