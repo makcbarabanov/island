@@ -61,7 +61,8 @@
 | `is_public`       | BOOLEAN DEFAULT true | Приватность: true = мечта открытая (попадает в витрину), false = приватная (анонимная, не в витрине). По умолчанию все открытые. Миграция mig_011. |
 | `progress`        | INT DEFAULT 0 | Прогресс (0–100 или иная шкала). В API не используется. |
 | `deadline`        | DATE          | Дедлайн (дата, до которой нужно осуществить). В БД и API — `YYYY-MM-DD`; в ЛК (`index.html`) в списках и текстовых полях модалки шага показывается и вводится сокращённо `dd.mm.yy`. |
-| `status_id`       | INT NOT NULL DEFAULT 1 | Ссылка на `dreams_statuses.id`. Добавлен в mig_006. |
+| `status_id`       | INT NOT NULL DEFAULT 1 | Ссылка на `dreams_statuses.id`. Добавлен в mig_006. Значения не меняются при архивировании. |
+| `archived`        | BOOLEAN NOT NULL DEFAULT false | Архив. `true` скрывает мечту из вкладок «Все», «Сейчас», «План», «Готово». Статус, шаги, фото и прогресс сохраняются. Миграция `_sql/mig_dreams_archived.sql`. |
 | `category_id`     | INT NULL      | Ссылка на `dreams_categories.id`. Добавлен в mig_006. NULL — без категории. |
 | `rule_code`       | VARCHAR(100) NULL | Код правила из `steps_rules.rule_code` (например, `books_reading`, `diary_journal` — служебная мечта для свободных записей дневника). Если задан, к мечте применяется спецлогика (книги, финцель и т.д.). Миграция mig_books_module. |
 | `settings`        | JSONB NULL    | Настройки мечты по правилу: для книг — `{"minutes_per_day": 15}`; для финцели — параметры анкеты (срок, «равные/разные», число внесения в месяц, при разных — суммы по месяцам или формула). Миграция mig_books_module. |

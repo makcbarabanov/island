@@ -724,6 +724,7 @@
         .dream-status-cell-inner { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
         .dream-eye { background: none; border: none; cursor: pointer; padding: 4px; font-size: 1.1em; }
         .dream-eye:hover { opacity: 0.85; }
+        .dream-restore-btn { width: auto; max-width: 100%; margin: 8px 0 0; padding: 6px 10px; border: 1px solid var(--island-accent); border-radius: 8px; background: #fff; color: var(--island-accent-dark); font-size: 13px; font-weight: 600; cursor: pointer; }
         .dream-edit-btn { background: none; border: none; cursor: pointer; padding: 4px; font-size: 1.1em; opacity: 0.7; }
         .dream-edit-btn:hover { opacity: 1; }
         /* Хедер и меню закреплены при скролле (как кол), ширина как у контента */
@@ -1781,7 +1782,8 @@
             .app-header-divider { margin-bottom: 6px; }
             .dreams-view-toggle { display: flex; }
             .dreams-title-row { overflow-x: visible; }
-            #dreams-filter { flex: 1 1 auto; overflow-x: auto; min-width: 0; }
+            #dreams-filter { flex: 1 1 auto; overflow-x: auto; min-width: 0; -webkit-overflow-scrolling: touch; }
+            #dreams-filter .dreams-filter-btn { flex-shrink: 0; }
             .app-content { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -12px; padding: 0 12px; }
             .dreams-table { font-size: 13px; display: table; width: 100%; }
             .dreams-table th, .dreams-table td { padding: 8px 6px; }
@@ -1832,7 +1834,7 @@
                 box-shadow: 0 -4px 16px rgba(31,54,38,0.08);
             }
             #modal-new-dream .modal-actions { grid-template-columns: 1fr 1.35fr; }
-            #modal-edit-dream .modal-actions { grid-template-columns: 1fr 1fr 1.25fr; }
+            #modal-edit-dream .modal-actions { grid-template-columns: 1fr 1fr; }
             #modal-new-dream .modal-actions button,
             #modal-edit-dream .modal-actions button {
                 width: 100%;
@@ -2237,6 +2239,7 @@
                     <button type="button" class="dreams-filter-btn active" data-filter="in_progress" title="В работе"><span class="dreams-filter-bg">☭</span><span class="dreams-filter-text">Сейчас</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="planned" title="В плане"><span class="dreams-filter-bg">💡</span><span class="dreams-filter-text">План</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="done" title="Готово"><span class="dreams-filter-bg">✅</span><span class="dreams-filter-text">Готово</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="archive" title="Архив"><span class="dreams-filter-bg">📦</span><span class="dreams-filter-text">Архив</span></button>
                 </div>
                 <div id="dreams-view-toggle" class="dreams-view-toggle hidden" role="group" aria-label="Вид мечт">
                     <button type="button" data-view="slider" aria-label="Карточки" title="Карточки">▦</button>
@@ -2798,6 +2801,7 @@
                     </div>
                     <div class="modal-actions">
                         <button type="button" class="secondary" onclick="closeEditDreamModal()">Отмена</button>
+                        <button type="button" id="btn-archive-dream" class="secondary" onclick="archiveDreamFromModal()">В архив</button>
                         <button type="button" id="btn-delete-dream" class="btn-danger" onclick="deleteDreamFromModal()">Удалить</button>
                         <button type="button" id="btn-submit-edit-dream" onclick="submitEditDream()">Сохранить</button>
                     </div>
@@ -3124,7 +3128,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">414</span>
+                    <span class="app-version" aria-hidden="true">415</span>
                 </div>
             </footer>
         </div>
@@ -4221,7 +4225,7 @@
             var savedDreamsViewMode = localStorage.getItem('dreamsViewMode');
             if (savedDreamsViewMode === 'list' || savedDreamsViewMode === 'slider') dreamsViewMode = savedDreamsViewMode;
         } catch (e) {}
-        var dreamsFilter = 'in_progress'; // all | planned | in_progress | done | open | closed — по умолчанию «В работе»
+        var dreamsFilter = 'in_progress'; // all | planned | in_progress | done | archive | open | closed — по умолчанию «В работе»
         var dreamIdToRestoreAfterRefresh = null;
         var currentIndexToRestoreAfterRefresh = null;
         /** Минуты от полуночи для сортировки внутри одного дня: приоритет `start_time`, иначе `end_time` (одно время); без времени — после всех с временем. */
@@ -4348,9 +4352,51 @@
             var key = String(stepObj.id);
             return (titleCounterMap && titleCounterMap[key]) ? titleCounterMap[key] : base;
         }
+        function dreamIsArchived(d) {
+            return !!(d && d.archived);
+        }
+        function dreamRestoreButtonHtml(dreamId) {
+            if (dreamsFilter !== 'archive') return '';
+            return '<div><button type="button" class="dream-restore-btn" data-dream-id="' + dreamId + '">Вернуть из архива</button></div>';
+        }
+        function wireDreamRestoreButtons(root) {
+            if (!root) return;
+            root.querySelectorAll('.dream-restore-btn').forEach(function(btn) {
+                if (btn.dataset.wired === '1') return;
+                btn.dataset.wired = '1';
+                btn.addEventListener('click', function(ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    if (!confirm('Вернуть мечту из архива? Статус останется прежним.')) return;
+                    setDreamArchived(parseInt(btn.dataset.dreamId, 10), false);
+                });
+            });
+        }
+        async function setDreamArchived(dreamId, archived) {
+            dreamIdToRestoreAfterRefresh = dreamId;
+            try {
+                var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserParams(), {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ archived: !!archived })
+                });
+                if (!res.ok) {
+                    var e = await res.json().catch(function() { return {}; });
+                    alert((typeof e.detail === 'string' && e.detail) || 'Не удалось изменить архив');
+                    return false;
+                }
+                await refreshAfterDreamChange();
+                return true;
+            } catch (err) {
+                alert('Ошибка сети');
+                return false;
+            }
+        }
         function filterDreamsByFilter(dreams) {
             if (!dreams || dreams.length === 0) return dreams || [];
             dreams = dreams.filter(function(d) { return !isHiddenSystemDream(d); });
+            if (dreamsFilter === 'archive') return dreams.filter(dreamIsArchived);
+            dreams = dreams.filter(function(d) { return !dreamIsArchived(d); });
             if (dreamsFilter === 'all') return dreams;
             if (dreamsFilter === 'open') return dreams.filter(function(d) { return d.is_public !== false; });
             if (dreamsFilter === 'closed') return dreams.filter(function(d) { return d.is_public === false; });
@@ -4413,6 +4459,7 @@
             applyDreamsViewMode();
             var emptyEl = document.getElementById('dreams-empty');
             var tbodyEl = document.getElementById('dreams-tbody');
+            if (emptyEl) emptyEl.textContent = dreamsFilter === 'archive' ? 'В архиве пока нет мечт.' : 'Пока нет записанных мечт.';
             if (emptyEl && tbodyEl) emptyEl.classList.toggle('hidden', filtered.length > 0);
             restoreDreamScrollPosition('dreams');
         }
@@ -10003,8 +10050,9 @@
                 var eyeIcon = isPublic ? '👁️' : '🙈';
                 var eyeTitle = isPublic ? 'Открытая (в витрине). Клик — сделать приватной' : 'Приватная (анонимно). Клик — открыть';
                 var ownerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id);
-                tr.innerHTML = '<td class="dream-num-td">' + (i + 1) + '</td><td class="dream-steps-td" style="' + buildDreamStepsCellStyle(d) + '" title="' + escapeAttr(buildDreamStepsCellTitle(d)) + '">' + buildDreamStepsLabel(d) + '</td><td class="dream-text" data-dream-id="' + dreamId + '">' + escapeHtml(text) + '</td><td class="dream-deadline" data-dream-id="' + dreamId + '">' + escapeHtml(deadline) + '</td><td class="dream-price" data-dream-id="' + dreamId + '">' + escapeHtml(price) + '</td><td class="dream-status-cell" data-dream-id="' + dreamId + '"><div class="dream-status-cell-inner"><button type="button" class="dream-eye" data-dream-id="' + dreamId + '" data-public="' + (isPublic ? '1' : '0') + '" data-owner-id="' + (ownerId || '') + '" title="' + escapeAttr(eyeTitle) + '" aria-label="Приватность">' + eyeIcon + '</button>' + buildStatusPickerHtml(dreamId, statusId) + '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button></div></td>';
+                tr.innerHTML = '<td class="dream-num-td">' + (i + 1) + '</td><td class="dream-steps-td" style="' + buildDreamStepsCellStyle(d) + '" title="' + escapeAttr(buildDreamStepsCellTitle(d)) + '">' + buildDreamStepsLabel(d) + '</td><td class="dream-text" data-dream-id="' + dreamId + '">' + escapeHtml(text) + dreamRestoreButtonHtml(dreamId) + '</td><td class="dream-deadline" data-dream-id="' + dreamId + '">' + escapeHtml(deadline) + '</td><td class="dream-price" data-dream-id="' + dreamId + '">' + escapeHtml(price) + '</td><td class="dream-status-cell" data-dream-id="' + dreamId + '"><div class="dream-status-cell-inner"><button type="button" class="dream-eye" data-dream-id="' + dreamId + '" data-public="' + (isPublic ? '1' : '0') + '" data-owner-id="' + (ownerId || '') + '" title="' + escapeAttr(eyeTitle) + '" aria-label="Приватность">' + eyeIcon + '</button>' + buildStatusPickerHtml(dreamId, statusId) + '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button></div></td>';
                 tbodyEl.appendChild(tr);
+                wireDreamRestoreButtons(tr);
                 tr.querySelector('.dream-edit-btn').addEventListener('click', function(ev) { ev.stopPropagation(); openEditDreamModal(d); });
                 var eyeBtn = tr.querySelector('.dream-eye');
                 eyeBtn.addEventListener('click', function(ev) {
@@ -10030,7 +10078,7 @@
                         saveDreamStatus(dreamId, id);
                     });
                 });
-                tr.addEventListener('click', function(ev) { if (!ev.target.closest('.status-picker') && !ev.target.closest('.dream-edit-btn') && !ev.target.closest('input')) toggleAccordion(dreamId); });
+                tr.addEventListener('click', function(ev) { if (!ev.target.closest('.status-picker') && !ev.target.closest('.dream-edit-btn') && !ev.target.closest('.dream-restore-btn') && !ev.target.closest('input')) toggleAccordion(dreamId); });
                 var accTr = document.createElement('tr');
                 accTr.className = 'accordion-row hidden';
                 accTr.id = 'accordion-' + dreamId;
@@ -10176,7 +10224,8 @@
                 card.className = 'dreams-mobile-card';
                 card.dataset.dreamId = dreamId;
                 var mobileOwnerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id) || '';
-                card.innerHTML = buildDreamPhotoHeroHtml(d, buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId)) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamCardProgressHtml(d, true) + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + '<div class="card-steps">' + stepPagerHtml + '</div>';
+                card.innerHTML = buildDreamPhotoHeroHtml(d, buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId)) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + dreamRestoreButtonHtml(dreamId) + buildDreamCardProgressHtml(d, true) + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + '<div class="card-steps">' + stepPagerHtml + '</div>';
+                wireDreamRestoreButtons(card);
                 wireDreamMeasureUpdate(card);
                 track.appendChild(card);
                 wireDreamPhotoControls(card, dreamId, d);
@@ -10255,8 +10304,9 @@
                 card.dataset.dreamId = dreamId;
                 var listProgress = dreamStepProgressMeta(d);
                 var thumbHtml = (d.has_photo && d.image_url) ? '<img class="dream-list-thumb" src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="" loading="lazy">' : '';
-                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main"><span class="card-text">' + escapeHtml(text) + '</span><div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-meta-center"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + (d.measure_enabled ? (Math.round(listProgress.pct) + '%') : (stepsCount + ' шаг' + (stepsCount === 1 ? '' : (stepsCount >= 2 && stepsCount <= 4 ? 'а' : 'ов')))) + '</span></span><div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div></div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
+                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main"><span class="card-text">' + escapeHtml(text) + '</span>' + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-meta-center"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + (d.measure_enabled ? (Math.round(listProgress.pct) + '%') : (stepsCount + ' шаг' + (stepsCount === 1 ? '' : (stepsCount >= 2 && stepsCount <= 4 ? 'а' : 'ов')))) + '</span></span><div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div></div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
                 listEl.appendChild(card);
+                wireDreamRestoreButtons(card);
                 if (canEdit) {
                     card.querySelector('.dream-edit-btn').addEventListener('click', function(ev) { ev.stopPropagation(); openEditDreamModal(d); });
                     card.querySelector('.dream-delete-btn').addEventListener('click', function(ev) { ev.stopPropagation(); deleteDreamDirect(dreamId); });
@@ -10511,6 +10561,13 @@
             setVisibilityToggleState('edit-dream-visibility-toggle', isPrivate);
             initVisibilityToggle('edit-dream-visibility-toggle');
             document.getElementById('edit-dream-error').classList.add('hidden');
+            var archiveBtn = document.getElementById('btn-archive-dream');
+            if (archiveBtn) {
+                var alreadyArchived = dreamIsArchived(d);
+                archiveBtn.textContent = alreadyArchived ? 'Вернуть из архива' : 'В архив';
+                archiveBtn.dataset.archived = alreadyArchived ? '1' : '0';
+                archiveBtn.disabled = false;
+            }
             document.getElementById('btn-submit-edit-dream').disabled = false;
             document.getElementById('modal-edit-dream').classList.remove('hidden');
         }
@@ -10518,6 +10575,22 @@
             islandCalClose();
             document.getElementById('modal-fix-dream-initial').classList.add('hidden');
             document.getElementById('modal-edit-dream').classList.add('hidden');
+        }
+        async function archiveDreamFromModal() {
+            var archiveBtn = document.getElementById('btn-archive-dream');
+            var dreamId = parseInt(document.getElementById('edit-dream-id').value, 10);
+            var alreadyArchived = archiveBtn && archiveBtn.dataset.archived === '1';
+            var question = alreadyArchived
+                ? 'Вернуть мечту из архива? Статус останется прежним.'
+                : 'Отправить мечту в архив? Она исчезнет из вкладок «Все», «Сейчас», «План» и «Готово». Данные сохранятся.';
+            if (!confirm(question)) return;
+            if (archiveBtn) archiveBtn.disabled = true;
+            try {
+                var ok = await setDreamArchived(dreamId, !alreadyArchived);
+                if (ok) closeEditDreamModal();
+            } finally {
+                if (archiveBtn) archiveBtn.disabled = false;
+            }
         }
         async function deleteDreamFromModal() {
             if (!confirm('Удалить эту мечту? Шаги мечты тоже будут удалены.')) return;

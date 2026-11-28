@@ -608,6 +608,7 @@ class DreamUpdate(BaseModel):
     measure_current: Optional[Decimal] = None
     measure_target: Optional[Decimal] = None
     confirm_incomplete_measure: Optional[bool] = None
+    archived: Optional[bool] = None
 
 
 class MeasureUpdate(BaseModel):
@@ -2492,6 +2493,7 @@ def _build_dream_item(row, steps_by_dream, books_by_dream=None):
         "rule_code": row.get("rule_code"),
         "settings": row.get("settings"),
         "books": books,
+        "archived": bool(row.get("archived")),
     }
 
 
@@ -3520,7 +3522,7 @@ def get_dreams(
             dreams_rows = None
             try:
                 cur.execute("""
-                    SELECT d.id, d.dream, d.deadline, d.price, d.status_id, d.category_id, d.is_public,
+                    SELECT d.id, d.dream, d.deadline, d.price, d.status_id, d.category_id, d.is_public, d.archived,
                            d.rule_code, d.settings, d.image_url, d.product_url,
                            d.measure_enabled, d.measure_unit, d.measure_initial, d.measure_current, d.measure_target,
                            (SELECT COUNT(*) FROM user_dream_favorites f WHERE f.dream_id = d.id) AS favorites_count,
@@ -3536,7 +3538,7 @@ def get_dreams(
                 conn.rollback()
                 try:
                     cur.execute(
-                        "SELECT id, dream, deadline, price, status_id, category_id, is_public FROM dreams WHERE user_id = %s ORDER BY id",
+                        "SELECT id, dream, deadline, price, status_id, category_id, is_public, archived FROM dreams WHERE user_id = %s ORDER BY id",
                         (user_id,),
                     )
                     dreams_rows = cur.fetchall()
@@ -3860,6 +3862,19 @@ def update_dream(
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
             editor_id = viewer_id if viewer_id is not None else user_id
+            payload = body.model_dump(exclude_unset=True)
+            confirm_incomplete = bool(payload.pop("confirm_incomplete_measure", False))
+            if "archived" in payload:
+                payload["archived"] = bool(payload["archived"])
+            if set(payload.keys()) == {"archived"}:
+                cur.execute("SELECT status_id FROM dreams WHERE id = %s", (dream_id,))
+                old = cur.fetchone() or {}
+                cur.execute(
+                    "UPDATE dreams SET archived = %s WHERE id = %s",
+                    (payload["archived"], dream_id),
+                )
+                conn.commit()
+                return {"ok": True, "archived": payload["archived"], "status_id": old.get("status_id")}
             cur.execute(
                 """SELECT status_id, measure_enabled, measure_unit, measure_initial,
                           measure_current, measure_target
@@ -3868,8 +3883,6 @@ def update_dream(
             )
             existing = cur.fetchone() or {}
             old_status_id = existing.get("status_id")
-            payload = body.model_dump(exclude_unset=True)
-            confirm_incomplete = bool(payload.pop("confirm_incomplete_measure", False))
 
             if "is_public" in payload:
                 actor_id = _require_session_user(request, editor_id)
@@ -3958,6 +3971,9 @@ def update_dream(
             if "settings" in payload:
                 updates.append("settings = %s")
                 vals.append(Json(payload["settings"]) if payload["settings"] is not None else None)
+            if "archived" in payload:
+                updates.append("archived = %s")
+                vals.append(payload["archived"])
             for field in (
                 "product_url",
                 "measure_enabled",

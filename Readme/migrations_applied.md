@@ -6,6 +6,10 @@
 
 ---
 
+## mig_dreams_archived (архив мечты)
+
+Файл: `_sql/mig_dreams_archived.sql` — `dreams.archived BOOLEAN NOT NULL DEFAULT false`. Не меняет `status_id` и не удаляет шаги. **Песочница:** применено 2026-11-28, затем проверенные мечты возвращены из архива. **Прод:** не применялась.
+
 ---
 
 ## mig_dreams_measure_photo_link (Мечты v406)
