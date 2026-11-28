@@ -281,6 +281,9 @@
         .step-batch-progress-bar { height: 100%; width: 0; background: linear-gradient(90deg, #2e7d32, #43a047); border-radius: 5px; transition: width 0.35s ease; }
         .step-batch-hint { margin: 0; font-size: 0.85rem; color: #666; }
         .modal { background: var(--island-surface); padding: 24px; border-radius: 12px; min-width: 320px; max-width: 90%; box-shadow: 0 8px 32px rgba(46, 83, 60, 0.18); border: 1px solid rgba(165, 214, 167, 0.45); }
+        #modal-archive-dream { z-index: 140; }
+        #modal-archive-dream > .modal { width: min(420px, calc(100vw - 32px)); min-width: 0; box-sizing: border-box; }
+        #modal-archive-dream .modal-actions button { width: auto; max-width: 100%; }
         /* Библиотека — книга: один каркас по «самому широкому» состоянию, без скачка при Связать / смене статуса (см. UI-standards §2). */
         #modal-library-book > .modal {
             width: min(440px, 94vw);
@@ -2807,6 +2810,16 @@
                     </div>
                 </div>
             </div>
+            <div id="modal-archive-dream" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-archive-dream-title" aria-describedby="modal-archive-dream-text">
+                <div class="modal">
+                    <h3 id="modal-archive-dream-title">Отправить мечту в архив?</h3>
+                    <p id="modal-archive-dream-text" style="margin:0 0 16px;color:#56637b;font-size:14px;line-height:1.45;">Мечта исчезнет из основных списков, но все данные и шаги сохранятся. Ты сможешь вернуться к ней в любой момент.</p>
+                    <div class="modal-actions">
+                        <button type="button" class="secondary" id="modal-archive-dream-cancel">Отмена</button>
+                        <button type="button" id="modal-archive-dream-ok">В архив</button>
+                    </div>
+                </div>
+            </div>
             <datalist id="dream-measure-unit-options">
                 <option value="кг"></option>
                 <option value="₽"></option>
@@ -3128,7 +3141,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">415</span>
+                    <span class="app-version" aria-hidden="true">416</span>
                 </div>
             </footer>
         </div>
@@ -10576,22 +10589,69 @@
             document.getElementById('modal-fix-dream-initial').classList.add('hidden');
             document.getElementById('modal-edit-dream').classList.add('hidden');
         }
+        function openArchiveDreamConfirm() {
+            var overlay = document.getElementById('modal-archive-dream');
+            if (!overlay) return;
+            overlay.classList.remove('hidden');
+            var cancel = document.getElementById('modal-archive-dream-cancel');
+            if (cancel) cancel.focus();
+        }
+        function closeArchiveDreamConfirm() {
+            var overlay = document.getElementById('modal-archive-dream');
+            if (overlay) overlay.classList.add('hidden');
+            var archiveBtn = document.getElementById('btn-archive-dream');
+            if (archiveBtn) archiveBtn.focus();
+        }
+        async function confirmArchiveDream() {
+            var okBtn = document.getElementById('modal-archive-dream-ok');
+            var dreamId = parseInt(document.getElementById('edit-dream-id').value, 10);
+            if (okBtn) okBtn.disabled = true;
+            try {
+                var ok = await setDreamArchived(dreamId, true);
+                closeArchiveDreamConfirm();
+                if (ok) closeEditDreamModal();
+            } finally {
+                if (okBtn) okBtn.disabled = false;
+            }
+        }
         async function archiveDreamFromModal() {
             var archiveBtn = document.getElementById('btn-archive-dream');
             var dreamId = parseInt(document.getElementById('edit-dream-id').value, 10);
             var alreadyArchived = archiveBtn && archiveBtn.dataset.archived === '1';
-            var question = alreadyArchived
-                ? 'Вернуть мечту из архива? Статус останется прежним.'
-                : 'Отправить мечту в архив? Она исчезнет из вкладок «Все», «Сейчас», «План» и «Готово». Данные сохранятся.';
-            if (!confirm(question)) return;
-            if (archiveBtn) archiveBtn.disabled = true;
-            try {
-                var ok = await setDreamArchived(dreamId, !alreadyArchived);
-                if (ok) closeEditDreamModal();
-            } finally {
-                if (archiveBtn) archiveBtn.disabled = false;
+            if (alreadyArchived) {
+                if (!confirm('Вернуть мечту из архива? Статус останется прежним.')) return;
+                if (archiveBtn) archiveBtn.disabled = true;
+                try {
+                    var restored = await setDreamArchived(dreamId, false);
+                    if (restored) closeEditDreamModal();
+                } finally {
+                    if (archiveBtn) archiveBtn.disabled = false;
+                }
+                return;
             }
+            openArchiveDreamConfirm();
         }
+        (function bindArchiveDreamConfirm() {
+            var overlay = document.getElementById('modal-archive-dream');
+            if (!overlay || overlay.dataset.bound === '1') return;
+            overlay.dataset.bound = '1';
+            overlay.addEventListener('click', function(ev) {
+                if (ev.target === overlay) closeArchiveDreamConfirm();
+            });
+            var cancelBtn = document.getElementById('modal-archive-dream-cancel');
+            var okBtn = document.getElementById('modal-archive-dream-ok');
+            if (cancelBtn) cancelBtn.addEventListener('click', closeArchiveDreamConfirm);
+            if (okBtn) okBtn.addEventListener('click', function() { confirmArchiveDream(); });
+            overlay.addEventListener('keydown', function(ev) {
+                if (ev.key !== 'Tab') return;
+                var buttons = overlay.querySelectorAll('.modal-actions button');
+                if (buttons.length < 2) return;
+                var first = buttons[0];
+                var last = buttons[buttons.length - 1];
+                if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+                else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+            });
+        })();
         async function deleteDreamFromModal() {
             if (!confirm('Удалить эту мечту? Шаги мечты тоже будут удалены.')) return;
             var dreamId = parseInt(document.getElementById('edit-dream-id').value, 10);
@@ -12814,6 +12874,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var mBulkEnd = document.getElementById('modal-add-step-bulk-end-confirm');
             var islandCalPop = document.getElementById('island-date-calendar-popover');
             if (islandCalPop && !islandCalPop.classList.contains('hidden')) { islandCalClose(); ev.preventDefault(); return; }
+            var mArchive = document.getElementById('modal-archive-dream');
+            if (mArchive && !mArchive.classList.contains('hidden')) { closeArchiveDreamConfirm(); ev.preventDefault(); return; }
             if (mFin && !mFin.classList.contains('hidden')) { closeAddStepFinanceModal(); ev.preventDefault(); return; }
             if (mNew && !mNew.classList.contains('hidden')) { closeNewDreamModal(); ev.preventDefault(); return; }
             if (mEdit && !mEdit.classList.contains('hidden')) { closeEditDreamModal(); ev.preventDefault(); return; }
