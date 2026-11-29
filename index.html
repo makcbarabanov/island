@@ -1095,25 +1095,41 @@
             display: flex;
             flex-direction: row;
             flex-wrap: nowrap;
-            align-items: center;
-            gap: 0;
-            margin: 0 0 4px 0;
+            align-items: stretch;
+            gap: 6px;
+            width: 100%;
+            margin: 0 0 8px 0;
             padding: 0;
-            font-size: 11px;
-            line-height: 1.2;
-            letter-spacing: -0.03em;
-            height: 1.35em;
-            max-height: 1.35em;
-            overflow: hidden;
             box-sizing: border-box;
-            white-space: nowrap;
+            height: auto;
+            max-height: none;
+            overflow: visible;
             flex-shrink: 0;
         }
-        #app-showcase-breadcrumbs .showcase-filter-link,
-        #app-showcase-breadcrumbs .app-showcase-title {
-            font-size: 11px;
-            letter-spacing: -0.03em;
-            flex-shrink: 0;
+        #app-showcase-breadcrumbs > .showcase-sep { display: none; }
+        #app-showcase-breadcrumbs > .app-showcase-title,
+        #app-showcase-breadcrumbs > .showcase-filter-link {
+            flex: 1 1 0;
+            min-width: 0;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            padding: 0 8px;
+            border-radius: 10px;
+            background: #f3f5f2;
+            color: #5c6b63;
+            font-size: 16px;
+            font-weight: 600;
+            line-height: 1;
+            letter-spacing: 0;
+            text-decoration: none;
+        }
+        #app-showcase-breadcrumbs > .app-showcase-title.active,
+        #app-showcase-breadcrumbs > .showcase-filter-link.active {
+            background: #e5f4e7;
+            color: #2e7d32;
         }
         #app-showcase-breadcrumbs .showcase-fav-star {
             color: #f5c518;
@@ -1121,21 +1137,14 @@
             line-height: 1;
             margin-right: 0;
         }
-        #app-showcase-breadcrumbs .showcase-sep { margin: 0 1px; color: #ccc; user-select: none; flex-shrink: 0; }
-        @media (max-width: 768px) {
-            #app-showcase-breadcrumbs,
-            #app-showcase-breadcrumbs .showcase-filter-link,
-            #app-showcase-breadcrumbs .app-showcase-title { font-size: 10px; }
-            #app-showcase-breadcrumbs .showcase-fav-star { font-size: 11px; }
-        }
-        .app-showcase-title.active { color:#333; font-weight:700; }
         .showcase-sep { margin:0 4px; color:#ccc; user-select:none; }
         .showcase-card { background:#fff; border:1px solid #e0e0e0; border-radius:8px; padding:14px; box-shadow:0 1px 4px rgba(0,0,0,0.08); position:relative; }
         .showcase-card .showcase-fav { position:static; background:none; border:none; padding:4px; cursor:pointer; font-size:1.4em; line-height:1; color:#9e9e9e; transition:color 0.2s; }
         .showcase-card .showcase-fav:hover { opacity:0.85; }
         .showcase-card .showcase-fav.showcase-fav-liked { color:#e74c3c; }
-        .showcase-reaction { display:inline-flex; align-items:center; gap:2px; }
-        .showcase-reaction-btn { width:auto; margin:0; padding:2px 4px; border:0; background:transparent; cursor:pointer; font-size:1.15em; line-height:1; color:#9e9e9e; }
+        .showcase-reactions { display:flex; flex-wrap:nowrap; align-items:center; gap:4px; margin:2px 0 8px; min-width:0; }
+        .showcase-reaction { display:inline-flex; align-items:center; gap:2px; flex:0 0 auto; min-height:44px; }
+        .showcase-reaction-btn { width:44px; min-width:44px; min-height:44px; margin:0; padding:0; border:0; background:transparent; cursor:pointer; font-size:1.25em; line-height:1; color:#9e9e9e; display:inline-flex; align-items:center; justify-content:center; }
         .showcase-reaction-btn.is-on[data-kind="like"] { color:#e74c3c; }
         .showcase-reaction-btn.is-on[data-kind="favorite"] { color:#e0a100; }
         .showcase-reaction-count { font-size:0.9em; color:#666; min-width:1ch; }
@@ -1145,9 +1154,13 @@
         .showcase-cover { flex:0 0 72px; width:72px; height:72px; border-radius:10px; overflow:hidden; background:#edf0ec; }
         .showcase-cover img { width:72px; height:72px; object-fit:contain; object-position:center; display:block; background:#edf0ec; }
         .showcase-cover-empty { display:flex; align-items:center; justify-content:center; }
-        .showcase-card .showcase-author { font-size:0.9em; color:#666; margin-bottom:8px; overflow-wrap:anywhere; }
-        .showcase-card .showcase-dream { font-weight:500; color:#333; margin-bottom:8px; line-height:1.4; overflow-wrap:anywhere; }
+        .showcase-card .showcase-author { font-size:13px; color:#7a8490; margin-bottom:2px; line-height:1.3; overflow-wrap:break-word; word-break:normal; }
+        .showcase-card .showcase-dream { font-size:17px; font-weight:700; color:#1f2933; margin:2px 0 6px; line-height:1.35; overflow-wrap:break-word; word-break:normal; }
+        .showcase-card .dream-reaction-counts { white-space:nowrap; }
         .showcase-card .showcase-help-btn { width:100%; padding:10px; background:#4CAF50; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600; margin-top:8px; }
+        @media (max-width: 768px) {
+            #showcase-grid { grid-template-columns: 1fr !important; }
+        }
         .showcase-card .showcase-help-btn:hover { opacity:0.9; }
         .showcase-card .showcase-sent-btn { width:100%; padding:10px; background:#e0e0e0; color:#666; border:1px solid #ccc; border-radius:4px; font-weight:600; margin-top:8px; cursor:default; }
         #toast-container { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:1000; pointer-events:none; }
@@ -2387,7 +2400,7 @@
                 </div>
             </nav>
             <div id="app-showcase-breadcrumbs" class="app-showcase-breadcrumbs hidden" style="display:none;">
-                <a href="#" id="app-showcase-title" class="app-showcase-title active" style="font-weight:600;color:#000;text-decoration:none;">Все</a>
+                <a href="#" id="app-showcase-title" class="app-showcase-title active">Все</a>
                 <span class="showcase-sep">·</span>
                 <a href="#" class="showcase-filter-link" data-filter="likes" title="Лайки">❤️</a>
                 <span class="showcase-sep">·</span>
@@ -3253,7 +3266,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">426</span>
+                    <span class="app-version" aria-hidden="true">427</span>
                 </div>
             </footer>
         </div>
@@ -5732,19 +5745,16 @@
                 dreamText.textContent = (d.dream || '').slice(0, 200) + ((d.dream || '').length > 200 ? '…' : '');
                 host.appendChild(author);
                 host.appendChild(dreamText);
-                if (d.price != null && d.price !== '') {
-                    var priceEl = document.createElement('div');
-                    priceEl.style.fontSize = '0.9em';
-                    priceEl.style.color = '#888';
-                    priceEl.textContent = '💰 ' + d.price;
-                    host.appendChild(priceEl);
-                }
+                var reactions = document.createElement('div');
+                reactions.className = 'showcase-reactions';
+                reactions.appendChild(showcaseReactionButton('like', d));
+                reactions.appendChild(showcaseReactionButton('favorite', d));
+                host.appendChild(reactions);
                 var btnWrap = document.createElement('div');
                 btnWrap.className = 'showcase-btns-wrap';
                 btnWrap.style.display = 'flex';
                 btnWrap.style.alignItems = 'center';
                 btnWrap.style.gap = '8px';
-                btnWrap.style.marginTop = '8px';
                 btnWrap.style.flexWrap = 'wrap';
                 if (d.is_helping || d.is_helped) {
                     if (d.is_helping) {
@@ -5777,15 +5787,27 @@
                     var helpBtn = document.createElement('button');
                     helpBtn.type = 'button';
                     helpBtn.className = 'showcase-help-btn';
-                    helpBtn.style.flex = '0 1 auto';
-                    helpBtn.style.maxWidth = '180px';
+                    helpBtn.style.flex = '0 0 auto';
+                    helpBtn.style.width = 'fit-content';
+                    helpBtn.style.maxWidth = '100%';
+                    helpBtn.style.marginTop = '0';
+                    helpBtn.style.padding = '8px 14px';
+                    helpBtn.style.borderRadius = '8px';
+                    helpBtn.style.fontSize = '14px';
                     helpBtn.textContent = '🤝 Помочь';
                     helpBtn.addEventListener('click', function() { openHelpModal(d); });
                     btnWrap.appendChild(helpBtn);
                 }
-                btnWrap.appendChild(showcaseReactionButton('like', d));
-                btnWrap.appendChild(showcaseReactionButton('favorite', d));
                 host.appendChild(btnWrap);
+                if (d.price != null && d.price !== '') {
+                    var priceEl = document.createElement('div');
+                    priceEl.style.fontSize = '0.9em';
+                    priceEl.style.color = '#888';
+                    priceEl.style.marginTop = '8px';
+                    priceEl.style.overflowWrap = 'break-word';
+                    priceEl.textContent = '💰 ' + d.price;
+                    host.appendChild(priceEl);
+                }
                 grid.appendChild(card);
                 recordDreamView(d.id);
                 }
