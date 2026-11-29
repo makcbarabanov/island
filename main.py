@@ -2489,6 +2489,7 @@ def _build_dream_item(row, steps_by_dream, books_by_dream=None):
         "progress": round(progress, 2),
         "progress_source": progress_source,
         "favorites_count": int(row.get("favorites_count") or 0),
+        "likes_count": int(row.get("likes_count") or 0),
         "steps": steps,
         "rule_code": row.get("rule_code"),
         "settings": row.get("settings"),
@@ -2885,10 +2886,17 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                 except psycopg2.ProgrammingError:
                     pass
                 favorites_count_by_dream = {}
+                likes_count_by_dream = {}
+                liked = set()
                 try:
                     cur.execute("SELECT dream_id, COUNT(*) AS c FROM user_dream_favorites WHERE dream_id = ANY(%s) GROUP BY dream_id", (dream_ids,))
                     for row in cur.fetchall():
                         favorites_count_by_dream[row["dream_id"]] = row["c"] or 0
+                    cur.execute("SELECT dream_id, COUNT(*) AS c FROM user_dream_likes WHERE dream_id = ANY(%s) GROUP BY dream_id", (dream_ids,))
+                    for row in cur.fetchall():
+                        likes_count_by_dream[row["dream_id"]] = row["c"] or 0
+                    cur.execute("SELECT dream_id FROM user_dream_likes WHERE user_id = %s AND dream_id = ANY(%s)", (user_id, dream_ids))
+                    liked = {row["dream_id"] for row in cur.fetchall()}
                 except psycopg2.ProgrammingError:
                     pass
                 result = []
@@ -2913,6 +2921,8 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                         **_showcase_photo_fields(r, did),
                         "is_viewed": did in viewed,
                         "is_favorite": True,
+                        "is_liked": did in liked,
+                        "likes_count": likes_count_by_dream.get(did, 0),
                         "is_helping": did in helping and did not in helped,
                         "is_helped": did in helped,
                         "pending_completion_request": (did in completion_requested) and (did in helping and did not in helped),
@@ -2967,6 +2977,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
             dream_ids = [r["id"] for r in rows]
             viewed = set()
             favorites = set()
+            likes = set()
             helping = set()
             helped = set()
             completion_requested = set()
@@ -2982,6 +2993,11 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                         (user_id, dream_ids),
                     )
                     favorites = {r["dream_id"] for r in cur.fetchall()}
+                    cur.execute(
+                        "SELECT dream_id FROM user_dream_likes WHERE user_id = %s AND dream_id = ANY(%s)",
+                        (user_id, dream_ids),
+                    )
+                    likes = {r["dream_id"] for r in cur.fetchall()}
                     cur.execute(
                         "SELECT dream_id FROM user_dream_help_intent WHERE user_id = %s AND dream_id = ANY(%s)",
                         (user_id, dream_ids),
@@ -3003,6 +3019,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                 except psycopg2.ProgrammingError:
                     pass
             favorites_count_by_dream = {}
+            likes_count_by_dream = {}
             if dream_ids:
                 try:
                     cur.execute(
@@ -3011,6 +3028,12 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                     )
                     for row in cur.fetchall():
                         favorites_count_by_dream[row["dream_id"]] = row["c"] or 0
+                    cur.execute(
+                        "SELECT dream_id, COUNT(*) AS c FROM user_dream_likes WHERE dream_id = ANY(%s) GROUP BY dream_id",
+                        (dream_ids,),
+                    )
+                    for row in cur.fetchall():
+                        likes_count_by_dream[row["dream_id"]] = row["c"] or 0
                 except psycopg2.ProgrammingError:
                     pass
             result = []
@@ -3042,6 +3065,8 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                     **_showcase_photo_fields(r, did),
                     "is_viewed": did in viewed,
                     "is_favorite": did in favorites,
+                    "is_liked": did in likes,
+                    "likes_count": likes_count_by_dream.get(did, 0),
                     "is_helping": did in helping and did not in helped,
                     "is_helped": did in helped,
                     "pending_completion_request": (did in completion_requested) and (did in helping and did not in helped),
@@ -3057,6 +3082,8 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                     result = [x for x in result if x["is_helped"]]
                 elif showcase_filter == "favorites":
                     result = [x for x in result if x["is_favorite"]]
+                elif showcase_filter == "likes":
+                    result = [x for x in result if x["is_liked"]]
                 elif showcase_filter == "viewed":
                     result = [x for x in result if x["is_viewed"]]
             if user_id:
@@ -3070,7 +3097,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
             count_helping = len([d for d in helping if d not in helped])
             count_helped = len(helped)
             count_favorites = len(favorites)
-            counts = {"new": count_new, "helping": count_helping, "helped": count_helped, "favorites": count_favorites, "all": count_all}
+            counts = {"new": count_new, "helping": count_helping, "helped": count_helped, "favorites": count_favorites, "likes": len(likes), "all": count_all}
             return {"dreams": result, "counts": counts}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -3144,16 +3171,67 @@ def record_dream_view(dream_id: int, body: ShowcaseActionBody):
         _return_conn(conn)
 
 
+@app.post("/dreams/{dream_id}/like")
+def add_dream_like(dream_id: int, body: ShowcaseActionBody, request: Request):
+    """Поставить лайк. Повтор не создаёт вторую запись и не шлёт уведомление."""
+    actor_id = _require_session_user(request, body.user_id)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO user_dream_likes (user_id, dream_id, from_favorite)
+                   VALUES (%s, %s, FALSE)
+                   ON CONFLICT (user_id, dream_id) DO NOTHING""",
+                (actor_id, dream_id),
+            )
+        conn.commit()
+        return {"ok": True}
+    except psycopg2.IntegrityError:
+        if conn:
+            conn.rollback()
+        raise HTTPException(status_code=404, detail="Мечта не найдена")
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        _return_conn(conn)
+
+
+@app.delete("/dreams/{dream_id}/like")
+def remove_dream_like(dream_id: int, user_id: int, request: Request):
+    """Снять свой лайк. Чужой user_id сессия не принимает."""
+    actor_id = _require_session_user(request, user_id)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM user_dream_likes WHERE user_id = %s AND dream_id = %s",
+                (actor_id, dream_id),
+            )
+        conn.commit()
+        return {"ok": True}
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        _return_conn(conn)
+
+
 @app.post("/dreams/{dream_id}/favorite")
-def add_dream_favorite(dream_id: int, body: ShowcaseActionBody):
+def add_dream_favorite(dream_id: int, body: ShowcaseActionBody, request: Request):
     """Добавить мечту в избранное. Владельцу создаётся запись в dream_favorite_notifications (для колокольчика)."""
+    actor_id = _require_session_user(request, body.user_id)
     conn = None
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 "INSERT INTO user_dream_favorites (user_id, dream_id) VALUES (%s, %s) ON CONFLICT (user_id, dream_id) DO NOTHING RETURNING id",
-                (body.user_id, dream_id),
+                (actor_id, dream_id),
             )
             inserted = cur.fetchone()
         conn.commit()
@@ -3164,7 +3242,7 @@ def add_dream_favorite(dream_id: int, body: ShowcaseActionBody):
                     row = cur2.fetchone()
                     if row:
                         owner_id = row["user_id"]
-                        if owner_id != body.user_id:
+                        if owner_id != actor_id:
                             cur2.execute(
                                 "INSERT INTO dream_favorite_notifications (owner_id, dream_id) VALUES (%s, %s)",
                                 (owner_id, dream_id),
@@ -3187,13 +3265,14 @@ def add_dream_favorite(dream_id: int, body: ShowcaseActionBody):
 
 
 @app.delete("/dreams/{dream_id}/favorite")
-def remove_dream_favorite(dream_id: int, user_id: int):
+def remove_dream_favorite(dream_id: int, user_id: int, request: Request):
     """Убрать мечту из избранного."""
+    actor_id = _require_session_user(request, user_id)
     conn = None
     try:
         conn = get_db_connection()
         with conn.cursor() as cur:
-            cur.execute("DELETE FROM user_dream_favorites WHERE user_id = %s AND dream_id = %s", (user_id, dream_id))
+            cur.execute("DELETE FROM user_dream_favorites WHERE user_id = %s AND dream_id = %s", (actor_id, dream_id))
         conn.commit()
         return {"ok": True}
     except Exception as e:
@@ -3536,6 +3615,7 @@ def get_dreams(
                            d.rule_code, d.settings, d.image_url, d.product_url,
                            d.measure_enabled, d.measure_unit, d.measure_initial, d.measure_current, d.measure_target,
                            (SELECT COUNT(*) FROM user_dream_favorites f WHERE f.dream_id = d.id) AS favorites_count,
+                           (SELECT COUNT(*) FROM user_dream_likes l WHERE l.dream_id = d.id) AS likes_count,
                            s.code AS status_code, s.label_ru AS status_label, s.icon AS status_icon,
                            c.code AS category_code, c.label_ru AS category_label, c.icon AS category_icon
                     FROM dreams d

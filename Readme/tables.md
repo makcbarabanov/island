@@ -292,6 +292,20 @@ UNIQUE(user_id, dream_id). Индексы: `idx_user_dream_favorites_user`, `idx
 
 ---
 
+### 9.0. `user_dream_likes`
+
+**Назначение:** Лайк мечты. Не избранное. Прежние строки `user_dream_favorites` перенесены сюда один раз (`from_favorite = true`) и из избранного убраны. Повторный перенос не создаёт лайки и не трогает новые отметки. Миграция `_sql/mig_user_dream_likes.sql`.
+
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| `id` | SERIAL PRIMARY KEY | |
+| `user_id` | INT NOT NULL | Кто лайкнул. REFERENCES users(id) ON DELETE CASCADE. |
+| `dream_id` | INT NOT NULL | Мечта. REFERENCES dreams(id) ON DELETE CASCADE. |
+| `created_at` | TIMESTAMP NOT NULL DEFAULT NOW() | Когда поставлен лайк. У перенесённых строк сохранена прежняя дата. |
+| `from_favorite` | BOOLEAN NOT NULL DEFAULT false | true только у строк, перенесённых из избранного. Откат удаляет лишь их. |
+
+UNIQUE(user_id, dream_id).
+
 ### 9.1. `dream_favorite_notifications`
 
 **Назначение:** Уведомления владельцу мечты о том, что мечту добавили в избранное. Одна запись — один факт «кто-то лайкнул»; в колокольчике показывается текст «Вашу мечту добавили в избранное» (имя того, кто добавил, не показываем). При снятии лайка запись не создаётся.

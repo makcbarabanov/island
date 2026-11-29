@@ -1134,6 +1134,12 @@
         .showcase-card .showcase-fav { position:static; background:none; border:none; padding:4px; cursor:pointer; font-size:1.4em; line-height:1; color:#9e9e9e; transition:color 0.2s; }
         .showcase-card .showcase-fav:hover { opacity:0.85; }
         .showcase-card .showcase-fav.showcase-fav-liked { color:#e74c3c; }
+        .showcase-reaction { display:inline-flex; align-items:center; gap:2px; }
+        .showcase-reaction-btn { width:auto; margin:0; padding:2px 4px; border:0; background:transparent; cursor:pointer; font-size:1.15em; line-height:1; color:#9e9e9e; }
+        .showcase-reaction-btn.is-on[data-kind="like"] { color:#e74c3c; }
+        .showcase-reaction-btn.is-on[data-kind="favorite"] { color:#e0a100; }
+        .showcase-reaction-count { font-size:0.9em; color:#666; min-width:1ch; }
+        .dream-reaction-counts { margin:0 0 8px; font-size:13px; color:#667085; line-height:1.2; }
         .showcase-card-row { display:flex; align-items:flex-start; gap:10px; min-width:0; }
         .showcase-card-main { flex:1 1 auto; min-width:0; }
         .showcase-cover { flex:0 0 72px; width:72px; height:72px; border-radius:10px; overflow:hidden; background:#edf0ec; }
@@ -2381,15 +2387,16 @@
                 </div>
             </nav>
             <div id="app-showcase-breadcrumbs" class="app-showcase-breadcrumbs hidden" style="display:none;">
-                <a href="#" id="app-showcase-title" class="app-showcase-title" style="font-weight:600;color:#000;text-decoration:none;">Все(<span class="showcase-count" data-count="all">0</span>)</a>
+                <a href="#" id="app-showcase-title" class="app-showcase-title active" style="font-weight:600;color:#000;text-decoration:none;">Все</a>
                 <span class="showcase-sep">·</span>
-                <a href="#" class="showcase-filter-link" data-filter="favorites" title="Избранные"><span class="showcase-fav-star" aria-hidden="true">★</span>(<span class="showcase-count" data-count="favorites">0</span>)</a>
+                <a href="#" class="showcase-filter-link" data-filter="likes" title="Лайки">❤️</a>
                 <span class="showcase-sep">·</span>
+                <a href="#" class="showcase-filter-link" data-filter="favorites" title="Избранное">⭐</a>
+                <span class="showcase-legacy-filters" hidden>
                 <a href="#" class="showcase-filter-link" data-filter="helped"><span class="showcase-p">П</span>омог(<span class="showcase-count" data-count="helped">0</span>)</a>
-                <span class="showcase-sep">·</span>
                 <a href="#" class="showcase-filter-link" data-filter="helping"><span class="showcase-p">П</span>омогаю(<span class="showcase-count" data-count="helping">0</span>)</a>
-                <span class="showcase-sep">·</span>
                 <a href="#" class="showcase-filter-link" data-filter="in_progress"><span class="showcase-p">П</span>омогают(<span class="showcase-count" data-count="in_progress">0</span>)</a>
+                </span>
             </div>
             </div>
                 </div>
@@ -3246,7 +3253,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">424</span>
+                    <span class="app-version" aria-hidden="true">425</span>
                 </div>
             </footer>
         </div>
@@ -5592,6 +5599,7 @@
             if (!showcaseDreamsCache || showcaseDreamsCache.length === 0) return [];
             var f = (filter || 'all').toLowerCase();
             if (f === 'favorites') return showcaseDreamsCache.filter(function(d) { return d.is_favorite; });
+            if (f === 'likes') return showcaseDreamsCache.filter(function(d) { return d.is_liked; });
             if (f === 'helped') return showcaseDreamsCache.filter(function(d) { return d.is_helped; });
             if (f === 'helping') return showcaseDreamsCache.filter(function(d) { return d.is_helping; });
             if (f === 'in_progress') return showcaseDreamsCache.filter(function(d) { return d.is_owner_view && (d.has_pending_completion || d.pending_completion_request); });
@@ -5630,18 +5638,7 @@
                 syncHeaderBellDot(counts);
                 showcaseDreamsCache = data.dreams || [];
                 var curFilter = showcaseFilter || 'all';
-                if (showcaseDreamsCache.length === 0 && (counts.all > 0 || counts.helped > 0 || counts.helping > 0 || counts.favorites > 0)) {
-                    var nextFilter = counts.helped > 0 ? 'helped' : (counts.helping > 0 ? 'helping' : (counts.favorites > 0 ? 'favorites' : 'all'));
-                    if (nextFilter !== curFilter) {
-                        showcaseFilter = nextFilter;
-                        document.querySelectorAll('.showcase-filter-link').forEach(function(l) {
-                            l.classList.toggle('active', (l.dataset.filter || '') === showcaseFilter);
-                        });
-                        loadShowcase();
-                        return;
-                    }
-                }
-                renderShowcase(showcaseDreamsCache);
+                renderShowcase(getCachedDreamsForFilter(curFilter));
                 if (showcaseDreamsCache.length === 0) emptyEl.classList.remove('hidden');
             }).catch(function(e) {
                 clearTimeout(timeoutId);
@@ -5697,6 +5694,7 @@
                     dreamText.textContent = (d.dream || '').slice(0, 200) + ((d.dream || '').length > 200 ? '…' : '');
                     host.appendChild(myLabel);
                     host.appendChild(dreamText);
+                    host.appendChild(showcaseReactionCounts(d));
                     if (d.has_pending_completion) {
                         var pendingP = document.createElement('p');
                         pendingP.style.fontSize = '12px'; pendingP.style.color = '#2e7d32'; pendingP.style.marginTop = '6px';
@@ -5781,25 +5779,8 @@
                     helpBtn.addEventListener('click', function() { openHelpModal(d); });
                     btnWrap.appendChild(helpBtn);
                 }
-                var favWrap = document.createElement('span');
-                favWrap.style.display = 'inline-flex';
-                favWrap.style.alignItems = 'center';
-                favWrap.style.gap = '4px';
-                var favBtn = document.createElement('button');
-                favBtn.type = 'button';
-                favBtn.className = 'showcase-fav' + (d.is_favorite ? ' showcase-fav-liked' : '');
-                favBtn.title = d.is_favorite ? 'Убрать из избранного' : 'В избранное';
-                favBtn.textContent = '♥';
-                favBtn.addEventListener('click', function(e) { e.stopPropagation(); toggleShowcaseFavorite(d.id, favBtn, countSpan); });
-                var countSpan = document.createElement('span');
-                countSpan.className = 'showcase-fav-count';
-                countSpan.style.fontSize = '0.9em';
-                countSpan.style.color = '#666';
-                var fc = (d.favorites_count != null ? d.favorites_count : 0);
-                countSpan.textContent = (fc >= 2) ? String(fc) : '';
-                favWrap.appendChild(favBtn);
-                favWrap.appendChild(countSpan);
-                btnWrap.appendChild(favWrap);
+                btnWrap.appendChild(showcaseReactionButton('like', d));
+                btnWrap.appendChild(showcaseReactionButton('favorite', d));
                 host.appendChild(btnWrap);
                 grid.appendChild(card);
                 recordDreamView(d.id);
@@ -5814,38 +5795,74 @@
                 body: JSON.stringify({ user_id: currentUser.id })
             }).catch(function() {});
         }
+        function showcaseReactionCounts(d) {
+            var line = document.createElement('div');
+            line.className = 'dream-reaction-counts';
+            var likes = Number(d && d.likes_count) || 0;
+            var favs = Number(d && d.favorites_count) || 0;
+            line.textContent = '❤️ ' + likes + '  ⭐ ' + favs;
+            return line;
+        }
+        function showcaseReactionButton(kind, d) {
+            var wrap = document.createElement('span');
+            wrap.className = 'showcase-reaction';
+            var on = kind === 'like' ? !!d.is_liked : !!d.is_favorite;
+            var count = kind === 'like' ? (Number(d.likes_count) || 0) : (Number(d.favorites_count) || 0);
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'showcase-reaction-btn' + (on ? ' is-on' : '');
+            btn.dataset.kind = kind;
+            btn.textContent = kind === 'like' ? '❤️' : '⭐';
+            btn.title = kind === 'like' ? (on ? 'Снять лайк' : 'Лайк') : (on ? 'Убрать из избранного' : 'В избранное');
+            var countEl = document.createElement('span');
+            countEl.className = 'showcase-reaction-count';
+            countEl.textContent = String(count);
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (kind === 'like') toggleShowcaseLike(d.id, btn);
+                else toggleShowcaseFavorite(d.id, btn);
+            });
+            wrap.appendChild(btn);
+            wrap.appendChild(countEl);
+            return wrap;
+        }
         function updateShowcaseCount(key, delta) {
             var el = document.querySelector('.showcase-count[data-count="' + key + '"]');
             if (el) { var n = parseInt(el.textContent, 10) || 0; el.textContent = Math.max(0, n + delta); }
         }
-        function toggleShowcaseFavorite(dreamId, btnEl, countEl) {
-            if (!currentUser || !currentUser.id) return;
-            var isFav = btnEl.classList.contains('showcase-fav-liked');
-            var url = API_BASE_URL + '/dreams/' + dreamId + '/favorite';
-            function applyUnliked() {
-                var d = showcaseDreamsCache.find(function(x) { return x.id === dreamId; });
-                if (d) { d.is_favorite = false; if (d.favorites_count != null && d.favorites_count > 0) d.favorites_count--; }
-                updateShowcaseCount('favorites', -1);
-                renderShowcase(showcaseDreamsCache);
-            }
-            function applyLiked() {
-                var d = showcaseDreamsCache.find(function(x) { return x.id === dreamId; });
-                if (d) { d.is_favorite = true; d.favorites_count = (d.favorites_count || 0) + 1; }
-                updateShowcaseCount('favorites', 1);
-                renderShowcase(showcaseDreamsCache);
-            }
-            if (isFav) {
-                applyUnliked();
-                fetch(url + '?user_id=' + currentUser.id, { method: 'DELETE' })
-                    .then(function(r) { if (!r.ok) throw new Error(r.statusText); })
-                    .catch(function() { applyLiked(); showToast('Не удалось убрать из избранного.'); });
-            } else {
-                applyLiked();
-                fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: currentUser.id }) })
-                    .then(function(r) { if (!r.ok) return r.json().then(function(j) { throw new Error(j.detail || r.statusText); }); })
-                    .catch(function() { applyUnliked(); showToast('Не удалось добавить в избранное.'); });
-            }
+        function refreshShowcaseReactions() {
+            renderShowcase(getCachedDreamsForFilter(showcaseFilter));
         }
+        function toggleShowcaseFlag(dreamId, kind) {
+            if (!currentUser || !currentUser.id) return;
+            var d = showcaseDreamsCache.find(function(x) { return x.id === dreamId; });
+            if (!d) return;
+            var liked = kind === 'like';
+            var on = liked ? !!d.is_liked : !!d.is_favorite;
+            var url = API_BASE_URL + '/dreams/' + dreamId + (liked ? '/like' : '/favorite');
+            function apply(nextOn) {
+                if (liked) {
+                    d.is_liked = nextOn;
+                    d.likes_count = Math.max(0, (Number(d.likes_count) || 0) + (nextOn ? 1 : -1));
+                } else {
+                    d.is_favorite = nextOn;
+                    d.favorites_count = Math.max(0, (Number(d.favorites_count) || 0) + (nextOn ? 1 : -1));
+                }
+                refreshShowcaseReactions();
+            }
+            apply(!on);
+            var opts = { credentials: 'same-origin' };
+            var req = on
+                ? fetch(url + '?user_id=' + currentUser.id, Object.assign({ method: 'DELETE' }, opts))
+                : fetch(url, Object.assign({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: currentUser.id }) }, opts));
+            req.then(function(r) { if (!r.ok) throw new Error(r.statusText); })
+                .catch(function() {
+                    apply(on);
+                    showToast(liked ? 'Не удалось изменить лайк.' : 'Не удалось изменить избранное.');
+                });
+        }
+        function toggleShowcaseLike(dreamId) { toggleShowcaseFlag(dreamId, 'like'); }
+        function toggleShowcaseFavorite(dreamId) { toggleShowcaseFlag(dreamId, 'favorite'); }
         function showToast(message, opts) {
             opts = opts || {};
             var container = document.getElementById('toast-container');
@@ -7523,7 +7540,7 @@
                     var isPublic = d.is_public !== false;
                     var stepsEditableHtml = buildDreamStepPagerHtml(dreamId, steps, titleCounterMap, { canManage: true, isReadOnly: false, compactSeries: true });
                     var cardOwnerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id) || '';
-                    card.innerHTML = buildDreamPhotoHeroHtml(d, buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, cardOwnerId)) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamCardProgressHtml(d, true) + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + '<div class="card-steps">' + stepsEditableHtml + '</div>';
+                    card.innerHTML = buildDreamPhotoHeroHtml(d, buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, cardOwnerId)) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + buildDreamCardProgressHtml(d, true) + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + '<div class="card-steps">' + stepsEditableHtml + '</div>';
                     wireDreamMeasureUpdate(card);
                     wireDreamPhotoControls(card, dreamId, d);
                     var isFinCatCard = !!(d.category_obj && d.category_obj.code === 'finance');
@@ -7542,7 +7559,7 @@
                         }
                     });
                 } else {
-                    card.innerHTML = buildDreamPhotoHeroHtml(d) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamCardProgressHtml(d, false) + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + '<div class="card-steps">' + readOnlyPagerHtml + '</div>';
+                    card.innerHTML = buildDreamPhotoHeroHtml(d) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + buildDreamCardProgressHtml(d, false) + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + '<div class="card-steps">' + readOnlyPagerHtml + '</div>';
                     wireDreamStepPager(card.querySelector('.dream-step-pager'));
                 }
                 track.appendChild(card);
@@ -10089,12 +10106,16 @@
             var eyeTitle = isPublic ? 'Мечта видна в витрине' : 'Мечта скрыта из витрины';
             return '<div class="dream-photo-tools"><div class="dream-photo-cluster"><button type="button" class="dream-eye dream-photo-tool' + (isPublic ? ' is-active' : '') + '" data-dream-id="' + dreamId + '" data-public="' + (isPublic ? '1' : '0') + '" data-owner-id="' + (ownerId == null ? '' : ownerId) + '" aria-label="Видимость мечты" title="' + eyeTitle + '"><span class="dream-photo-glyph">' + (isPublic ? '👁️' : '🙈') + '</span></button>' + statuses + '</div><button type="button" class="dream-edit-btn dream-photo-tool" title="Редактирование" aria-label="Редактирование"><span class="dream-photo-glyph">✏️</span></button></div>';
         }
+        function buildDreamReactionCountsHtml(d) {
+            var likes = Number((d && d.likes_count) || 0);
+            var favs = Number((d && d.favorites_count) || 0);
+            return '<div class="dream-reaction-counts">❤️ ' + likes + ' · ⭐ ' + favs + '</div>';
+        }
         function buildDreamPhotoHeroHtml(d, controlsHtml) {
             var hasPhoto = !!(d && d.has_photo && d.image_url);
             if (!hasPhoto && !controlsHtml) return '';
-            var count = Number((d && d.favorites_count) || 0);
             var photo = hasPhoto ? '<img src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="" loading="lazy">' : '';
-            return '<div class="dream-photo-hero' + (hasPhoto ? '' : ' dream-photo-hero--empty') + '">' + photo + (controlsHtml || '') + '<span class="dream-favorite-count" aria-label="В избранном: ' + count + '">♥ ' + count + '</span></div>';
+            return '<div class="dream-photo-hero' + (hasPhoto ? '' : ' dream-photo-hero--empty') + '">' + photo + (controlsHtml || '') + '</div>';
         }
         function wireDreamPhotoControls(card, dreamId, dream) {
             var edit = card.querySelector('.dream-edit-btn');
@@ -10412,7 +10433,7 @@
                 card.dataset.dreamId = dreamId;
                 var mobileOwnerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id) || '';
                 var progressHtml = (d && d.measure_enabled) ? buildDreamCardProgressHtml(d, true) : '';
-                card.innerHTML = buildDreamPhotoHeroHtml(d, '') + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + buildDreamSemanticStepsHtml(steps);
+                card.innerHTML = buildDreamPhotoHeroHtml(d, '') + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + buildDreamSemanticStepsHtml(steps);
                 wireDreamRestoreButtons(card);
                 wireDreamMeasureUpdate(card);
                 track.appendChild(card);
@@ -10495,7 +10516,7 @@
                 card.dataset.dreamId = dreamId;
                 var listProgress = dreamStepProgressMeta(d);
                 var thumbHtml = (d.has_photo && d.image_url) ? '<img class="dream-list-thumb" src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="" loading="lazy">' : '';
-                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main"><span class="card-text">' + escapeHtml(text) + '</span>' + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-meta-center"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + (d.measure_enabled ? (Math.round(listProgress.pct) + '%') : (stepsCount + ' шаг' + (stepsCount === 1 ? '' : (stepsCount >= 2 && stepsCount <= 4 ? 'а' : 'ов')))) + '</span></span><div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div></div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
+                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main"><span class="card-text">' + escapeHtml(text) + '</span>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-meta-center"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + (d.measure_enabled ? (Math.round(listProgress.pct) + '%') : (stepsCount + ' шаг' + (stepsCount === 1 ? '' : (stepsCount >= 2 && stepsCount <= 4 ? 'а' : 'ов')))) + '</span></span><div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div></div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
                 listEl.appendChild(card);
                 wireDreamRestoreButtons(card);
                 if (canEdit) {
