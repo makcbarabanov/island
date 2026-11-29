@@ -1134,8 +1134,12 @@
         .showcase-card .showcase-fav { position:static; background:none; border:none; padding:4px; cursor:pointer; font-size:1.4em; line-height:1; color:#9e9e9e; transition:color 0.2s; }
         .showcase-card .showcase-fav:hover { opacity:0.85; }
         .showcase-card .showcase-fav.showcase-fav-liked { color:#e74c3c; }
-        .showcase-card .showcase-author { font-size:0.9em; color:#666; margin-bottom:8px; }
-        .showcase-card .showcase-dream { font-weight:500; color:#333; margin-bottom:8px; line-height:1.4; }
+        .showcase-card-row { display:flex; align-items:flex-start; gap:10px; min-width:0; }
+        .showcase-card-main { flex:1 1 auto; min-width:0; }
+        .showcase-cover { flex:0 0 72px; width:72px; height:72px; border-radius:10px; overflow:hidden; background:#edf0ec; }
+        .showcase-cover img { width:72px; height:72px; object-fit:contain; object-position:center; display:block; background:#edf0ec; }
+        .showcase-card .showcase-author { font-size:0.9em; color:#666; margin-bottom:8px; overflow-wrap:anywhere; }
+        .showcase-card .showcase-dream { font-weight:500; color:#333; margin-bottom:8px; line-height:1.4; overflow-wrap:anywhere; }
         .showcase-card .showcase-help-btn { width:100%; padding:10px; background:#4CAF50; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600; margin-top:8px; }
         .showcase-card .showcase-help-btn:hover { opacity:0.9; }
         .showcase-card .showcase-sent-btn { width:100%; padding:10px; background:#e0e0e0; color:#666; border:1px solid #ccc; border-radius:4px; font-weight:600; margin-top:8px; cursor:default; }
@@ -3241,7 +3245,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">421</span>
+                    <span class="app-version" aria-hidden="true">422</span>
                 </div>
             </footer>
         </div>
@@ -5645,6 +5649,30 @@
                 errEl.classList.remove('hidden');
             });
         }
+        function showcaseCoverEl(d) {
+            var cover = document.createElement('div');
+            cover.className = 'showcase-cover';
+            if (d.has_photo && d.image_url) {
+                var img = document.createElement('img');
+                img.alt = '';
+                img.src = d.image_url.indexOf('http') === 0 ? d.image_url : (API_BASE_URL + d.image_url);
+                cover.appendChild(img);
+            } else {
+                cover.classList.add('showcase-cover-empty');
+                cover.setAttribute('aria-hidden', 'true');
+            }
+            return cover;
+        }
+        function showcaseCardShell(card, d) {
+            var row = document.createElement('div');
+            row.className = 'showcase-card-row';
+            var main = document.createElement('div');
+            main.className = 'showcase-card-main';
+            row.appendChild(showcaseCoverEl(d));
+            row.appendChild(main);
+            card.appendChild(row);
+            return main;
+        }
         function renderShowcase(dreams) {
             var grid = document.getElementById('showcase-grid');
             var emptyEl = document.getElementById('showcase-empty');
@@ -5655,6 +5683,7 @@
                 var card = document.createElement('div');
                 card.className = 'showcase-card';
                 card.dataset.dreamId = d.id;
+                var host = showcaseCardShell(card, d);
                 if (d.is_owner_view) {
                     var myLabel = document.createElement('div');
                     myLabel.className = 'showcase-author';
@@ -5662,13 +5691,13 @@
                     var dreamText = document.createElement('div');
                     dreamText.className = 'showcase-dream';
                     dreamText.textContent = (d.dream || '').slice(0, 200) + ((d.dream || '').length > 200 ? '…' : '');
-                    card.appendChild(myLabel);
-                    card.appendChild(dreamText);
+                    host.appendChild(myLabel);
+                    host.appendChild(dreamText);
                     if (d.has_pending_completion) {
                         var pendingP = document.createElement('p');
                         pendingP.style.fontSize = '12px'; pendingP.style.color = '#2e7d32'; pendingP.style.marginTop = '6px';
                         pendingP.textContent = 'Помощник(и) отметили «Готово!» — примите или отправьте на доработку.';
-                        card.appendChild(pendingP);
+                        host.appendChild(pendingP);
                     }
                     var btnWrap = document.createElement('div');
                     btnWrap.className = 'showcase-btns-wrap';
@@ -5686,7 +5715,7 @@
                     declineBtn.addEventListener('click', function() { declineHelp(d.id); });
                     btnWrap.appendChild(acceptBtn);
                     btnWrap.appendChild(declineBtn);
-                    card.appendChild(btnWrap);
+                    host.appendChild(btnWrap);
                     grid.appendChild(card);
                 } else {
                 var author = document.createElement('div');
@@ -5695,14 +5724,14 @@
                 var dreamText = document.createElement('div');
                 dreamText.className = 'showcase-dream';
                 dreamText.textContent = (d.dream || '').slice(0, 200) + ((d.dream || '').length > 200 ? '…' : '');
-                card.appendChild(author);
-                card.appendChild(dreamText);
+                host.appendChild(author);
+                host.appendChild(dreamText);
                 if (d.price != null && d.price !== '') {
                     var priceEl = document.createElement('div');
                     priceEl.style.fontSize = '0.9em';
                     priceEl.style.color = '#888';
                     priceEl.textContent = '💰 ' + d.price;
-                    card.appendChild(priceEl);
+                    host.appendChild(priceEl);
                 }
                 var btnWrap = document.createElement('div');
                 btnWrap.className = 'showcase-btns-wrap';
@@ -5744,7 +5773,7 @@
                     helpBtn.className = 'showcase-help-btn';
                     helpBtn.style.flex = '0 1 auto';
                     helpBtn.style.maxWidth = '180px';
-                    helpBtn.textContent = '🤝 Хочу помочь!';
+                    helpBtn.textContent = '🤝 Помочь';
                     helpBtn.addEventListener('click', function() { openHelpModal(d); });
                     btnWrap.appendChild(helpBtn);
                 }
@@ -5767,7 +5796,7 @@
                 favWrap.appendChild(favBtn);
                 favWrap.appendChild(countSpan);
                 btnWrap.appendChild(favWrap);
-                card.appendChild(btnWrap);
+                host.appendChild(btnWrap);
                 grid.appendChild(card);
                 recordDreamView(d.id);
                 }

@@ -2742,6 +2742,13 @@ def get_dreams_showcase_counts(user_id: Optional[int] = None):
         _return_conn(conn)
 
 
+def _showcase_photo_fields(row, dream_id: int) -> dict:
+    """Публичный адрес обложки. Сам файл по-прежнему отдаёт GET /dreams/{id}/photo."""
+    if not (row.get("image_url") or "").strip():
+        return {"has_photo": False, "image_url": None}
+    return {"has_photo": True, "image_url": f"/dreams/{dream_id}/photo"}
+
+
 @app.get("/dreams/showcase")
 def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional[str] = None):
     """Витрина мечт: публичные мечты. user_id — для флагов. showcase_filter: new, helping, all, favorites, viewed, in_progress."""
@@ -2753,7 +2760,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                 rows = []
                 try:
                     cur.execute("""
-                        SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id,
+                        SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                                u.name AS user_name, u.surname AS user_surname
                         FROM dreams d
                         JOIN users u ON u.id = d.user_id
@@ -2769,7 +2776,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                         pass
                     try:
                         cur.execute("""
-                            SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id
+                            SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url
                             FROM dreams d
                             WHERE d.user_id = %s
                               AND EXISTS (SELECT 1 FROM user_dream_help_intent h WHERE h.dream_id = d.id)
@@ -2799,6 +2806,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                         "date": str(r["date"]) if r.get("date") else None,
                         "user_id": r["user_id"],
                         "user_name": full_name,
+                        **_showcase_photo_fields(r, r["id"]),
                         "is_owner_view": True,
                         "has_pending_completion": r["id"] in completion_dreams,
                     })
@@ -2832,7 +2840,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                     return {"dreams": [], "counts": counts}
                 try:
                     cur.execute("""
-                        SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id,
+                        SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                                COALESCE(s.code, 'planned') AS status_code, s.label_ru AS status_label,
                                u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
                                u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
@@ -2846,7 +2854,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                 except psycopg2.ProgrammingError:
                     conn.rollback()
                     cur.execute("""
-                        SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id,
+                        SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                                u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
                                u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
                         FROM dreams d JOIN users u ON u.id = d.user_id
@@ -2902,6 +2910,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                         "telegram": (r.get("user_telegram") or "").strip() or None,
                         "vk": (r.get("user_vk") or "").strip() or None,
                         "phone": r.get("user_phone"),
+                        **_showcase_photo_fields(r, did),
                         "is_viewed": did in viewed,
                         "is_favorite": True,
                         "is_helping": did in helping and did not in helped,
@@ -2928,7 +2937,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                 return {"dreams": result, "counts": counts}
             try:
                 cur.execute("""
-                    SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id,
+                    SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                            COALESCE(s.code, 'planned') AS status_code,
                            s.label_ru AS status_label,
                            u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
@@ -2943,7 +2952,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
             except psycopg2.ProgrammingError:
                 conn.rollback()
                 cur.execute("""
-                    SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id,
+                    SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                            u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
                            u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
                     FROM dreams d
@@ -3030,6 +3039,7 @@ def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional
                     "telegram": (r.get("user_telegram") or "").strip() or None,
                     "vk": (r.get("user_vk") or "").strip() or None,
                     "phone": r.get("user_phone"),
+                    **_showcase_photo_fields(r, did),
                     "is_viewed": did in viewed,
                     "is_favorite": did in favorites,
                     "is_helping": did in helping and did not in helped,
