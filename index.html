@@ -1143,15 +1143,20 @@
         .showcase-card .showcase-fav { position:static; background:none; border:none; padding:4px; cursor:pointer; font-size:1.4em; line-height:1; color:#9e9e9e; transition:color 0.2s; }
         .showcase-card .showcase-fav:hover { opacity:0.85; }
         .showcase-card .showcase-fav.showcase-fav-liked { color:#e74c3c; }
-        .showcase-actions { display:flex; flex-wrap:nowrap; align-items:center; gap:4px; margin-top:8px; min-width:0; max-width:100%; }
+        .showcase-actions { display:grid; grid-template-columns:72px minmax(0,1fr) auto; align-items:center; column-gap:4px; margin-top:8px; min-width:0; max-width:100%; }
+        .showcase-money-slot { width:72px; min-height:44px; display:flex; align-items:center; justify-content:flex-start; overflow:hidden; white-space:nowrap; font-size:12px; line-height:1.1; font-weight:600; color:#5c6b76; }
+        .showcase-reactions-center { display:flex; align-items:center; justify-content:center; gap:2px; min-width:0; }
+        .showcase-actions-end { display:flex; flex-direction:column; align-items:flex-end; justify-content:center; gap:2px; min-width:0; }
         .showcase-actions .showcase-help-btn,
         .showcase-actions .showcase-sent-btn,
         .showcase-actions .showcase-revert-btn { width:auto; max-width:100%; margin-top:0; min-height:44px; padding:0 12px; flex:0 0 auto; white-space:nowrap; }
-        .showcase-reaction { display:inline-flex; align-items:center; gap:2px; flex:0 0 auto; min-height:44px; }
-        .showcase-reaction-btn { width:44px; min-width:44px; min-height:44px; margin:0; padding:0; border:0; background:transparent; cursor:pointer; font-size:1.25em; line-height:1; color:#9e9e9e; display:inline-flex; align-items:center; justify-content:center; }
+        .showcase-card .showcase-actions .showcase-help-link { width:auto; margin:0; min-height:44px; padding:0 2px; border:0; border-radius:0; background:transparent; color:#2e7d32; font-size:14px; font-weight:700; line-height:1.1; cursor:pointer; white-space:nowrap; }
+        .showcase-card .showcase-actions .showcase-help-link:hover { color:#1b5e20; }
+        .showcase-reaction { display:inline-flex; align-items:center; flex:0 0 auto; min-height:44px; }
+        .showcase-reaction-btn { position:relative; width:44px; min-width:44px; min-height:44px; margin:0; padding:0; border:0; background:transparent; cursor:pointer; font-size:1.25em; line-height:1; color:#9e9e9e; display:inline-flex; align-items:center; justify-content:center; }
         .showcase-reaction-btn.is-on[data-kind="like"] { color:#e74c3c; }
         .showcase-reaction-btn.is-on[data-kind="favorite"] { color:#e0a100; }
-        .showcase-reaction-count { font-size:0.9em; color:#666; min-width:1ch; }
+        .showcase-reaction-count { position:absolute; right:0; bottom:1px; min-width:0; padding:0 2px; border-radius:6px; background:rgba(255,255,255,0.94); color:#4b5563; font-size:9px; font-weight:700; line-height:1.2; pointer-events:none; }
         .dream-reaction-counts { margin:0 0 8px; font-size:13px; color:#667085; line-height:1.2; }
         .showcase-card-row { display:flex; align-items:flex-start; gap:10px; min-width:0; }
         .showcase-card-main { flex:1 1 auto; min-width:0; }
@@ -1162,6 +1167,9 @@
         .showcase-card .showcase-dream { font-size:17px; font-weight:700; color:#1f2933; margin:2px 0 6px; line-height:1.35; overflow-wrap:break-word; word-break:normal; }
         .showcase-card .dream-reaction-counts { white-space:nowrap; }
         .showcase-card .showcase-help-btn { width:100%; padding:10px; background:#4CAF50; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600; margin-top:8px; }
+        .showcase-card .showcase-actions .showcase-help-btn,
+        .showcase-card .showcase-actions .showcase-sent-btn,
+        .showcase-card .showcase-actions .showcase-revert-btn { width:auto; margin-top:0; padding:0 4px; font-size:12px; min-height:32px; }
         @media (max-width: 768px) {
             #showcase-grid { grid-template-columns: 1fr !important; }
         }
@@ -3270,7 +3278,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">430</span>
+                    <span class="app-version" aria-hidden="true">431</span>
                 </div>
             </footer>
         </div>
@@ -5754,8 +5762,14 @@
                 host.appendChild(dreamText);
                 var actions = document.createElement('div');
                 actions.className = 'showcase-actions';
-                actions.appendChild(showcaseReactionButton('like', d));
-                actions.appendChild(showcaseReactionButton('favorite', d));
+                actions.appendChild(showcaseMoneySlot(d));
+                var reactions = document.createElement('div');
+                reactions.className = 'showcase-reactions-center';
+                reactions.appendChild(showcaseReactionButton('like', d));
+                reactions.appendChild(showcaseReactionButton('favorite', d));
+                actions.appendChild(reactions);
+                var actionsEnd = document.createElement('div');
+                actionsEnd.className = 'showcase-actions-end';
                 if (d.is_helping || d.is_helped) {
                     if (d.is_helping) {
                         if (d.pending_completion_request) {
@@ -5764,14 +5778,14 @@
                             sentBtn.className = 'showcase-sent-btn';
                             sentBtn.textContent = 'Отправлено';
                             sentBtn.disabled = true;
-                            actions.appendChild(sentBtn);
+                            actionsEnd.appendChild(sentBtn);
                         } else {
                             var readyBtn = document.createElement('button');
                             readyBtn.type = 'button';
                             readyBtn.className = 'showcase-help-btn';
                             readyBtn.textContent = 'Готово!';
                             readyBtn.addEventListener('click', function() { requestCompletion(d); });
-                            actions.appendChild(readyBtn);
+                            actionsEnd.appendChild(readyBtn);
                         }
                     }
                     var revertBtn = document.createElement('button');
@@ -5782,33 +5796,17 @@
                     revertBtn.style.color = '#666';
                     revertBtn.style.border = '1px solid #ccc';
                     revertBtn.addEventListener('click', function() { revertHelp(d.id); });
-                    actions.appendChild(revertBtn);
+                    actionsEnd.appendChild(revertBtn);
                 } else {
                     var helpBtn = document.createElement('button');
                     helpBtn.type = 'button';
-                    helpBtn.className = 'showcase-help-btn';
-                    helpBtn.style.flex = '0 0 auto';
-                    helpBtn.style.width = 'fit-content';
-                    helpBtn.style.maxWidth = '100%';
-                    helpBtn.style.marginTop = '0';
-                    helpBtn.style.minHeight = '44px';
-                    helpBtn.style.padding = '0 12px';
-                    helpBtn.style.borderRadius = '8px';
-                    helpBtn.style.fontSize = '14px';
-                    helpBtn.textContent = '🤝 Помочь';
+                    helpBtn.className = 'showcase-help-link';
+                    helpBtn.textContent = 'Помочь';
                     helpBtn.addEventListener('click', function() { openHelpModal(d); });
-                    actions.appendChild(helpBtn);
+                    actionsEnd.appendChild(helpBtn);
                 }
+                actions.appendChild(actionsEnd);
                 card.appendChild(actions);
-                if (d.price != null && d.price !== '') {
-                    var priceEl = document.createElement('div');
-                    priceEl.style.fontSize = '0.9em';
-                    priceEl.style.color = '#888';
-                    priceEl.style.marginTop = '8px';
-                    priceEl.style.overflowWrap = 'break-word';
-                    priceEl.textContent = '💰 ' + d.price;
-                    card.appendChild(priceEl);
-                }
                 grid.appendChild(card);
                 recordDreamView(d.id);
                 }
@@ -5830,6 +5828,32 @@
             line.textContent = '❤️ ' + likes + '  ⭐ ' + favs;
             return line;
         }
+        function formatShowcasePrice(price) {
+            if (price == null) return '';
+            var raw = String(price).replace(/\s/g, '').replace(',', '.');
+            if (!raw) return '';
+            var n = Number(raw);
+            if (!isFinite(n)) return '';
+            var sign = n < 0 ? '-' : '';
+            n = Math.abs(n);
+            function unit(value, suffix) {
+                var rounded = Math.round(value * 10) / 10;
+                var text = Math.abs(rounded - Math.round(rounded)) < 0.001
+                    ? String(Math.round(rounded))
+                    : rounded.toFixed(1).replace('.', ',');
+                return sign + text + suffix;
+            }
+            if (n < 999.95) return sign + String(Math.round(n)) + ' ₽';
+            if (n < 999950) return unit(n / 1000, ' т.р.');
+            if (n < 999950000) return unit(n / 1000000, ' млн');
+            return unit(n / 1000000000, ' млрд');
+        }
+        function showcaseMoneySlot(d) {
+            var slot = document.createElement('div');
+            slot.className = 'showcase-money-slot';
+            slot.textContent = formatShowcasePrice(d && d.price);
+            return slot;
+        }
         function showcaseReactionButton(kind, d) {
             var wrap = document.createElement('span');
             wrap.className = 'showcase-reaction';
@@ -5841,6 +5865,7 @@
             btn.dataset.kind = kind;
             btn.textContent = kind === 'like' ? '❤️' : '⭐';
             btn.title = kind === 'like' ? (on ? 'Снять лайк' : 'Лайк') : (on ? 'Убрать из избранного' : 'В избранное');
+            btn.setAttribute('aria-label', btn.title + ', ' + count);
             var countEl = document.createElement('span');
             countEl.className = 'showcase-reaction-count';
             countEl.textContent = String(count);
@@ -5849,8 +5874,8 @@
                 if (kind === 'like') toggleShowcaseLike(d.id, btn);
                 else toggleShowcaseFavorite(d.id, btn);
             });
+            btn.appendChild(countEl);
             wrap.appendChild(btn);
-            wrap.appendChild(countEl);
             return wrap;
         }
         function updateShowcaseCount(key, delta) {
