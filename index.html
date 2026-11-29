@@ -2178,7 +2178,8 @@
             #dreams-block .dream-card-side > .dream-result-row,
             #dreams-block .dream-card-side > .dream-measure-form,
             #dreams-block .dream-card-side > .dream-product-link,
-            #dreams-block .dream-card-side > .dream-card-price { flex: 0 0 auto; }
+            #dreams-block .dream-card-side > .dream-card-price,
+            #dreams-block .dream-card-side > .dream-semantic-row { flex: 0 0 auto; }
             #dreams-block .dream-card-side .card-dream-text {
                 margin-bottom: 6px;
                 -webkit-line-clamp: 3;
@@ -2195,6 +2196,57 @@
             #dreams-block .dream-card-side .dream-step-page:not(.hidden) {
                 grid-template-columns: 1fr;
             }
+            #dreams-block .dream-semantic-row {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-top: 8px;
+                min-width: 0;
+            }
+            #dreams-block .dream-semantic-toggle,
+            #dreams-block .dream-semantic-add {
+                width: auto;
+                max-width: 100%;
+                margin: 0;
+                min-height: 32px;
+                padding: 4px 10px;
+                border-radius: 999px;
+                font-size: 13px;
+                line-height: 1.2;
+                white-space: nowrap;
+            }
+            #dreams-block .dream-semantic-toggle {
+                background: #f3f6f3;
+                color: #243028;
+                border: 1px solid #d7e6d8;
+            }
+            #dreams-block .dream-semantic-add {
+                background: #fff;
+                color: #2e7d32;
+                border: 1px solid #cfe3d1;
+            }
+            #dreams-block .dream-semantic-list {
+                flex: 1 1 auto;
+                min-height: 0;
+                overflow: auto;
+                margin-top: 4px;
+            }
+            #dreams-block .dream-semantic-step {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                padding: 6px 0;
+                border-top: 1px solid #e6eee7;
+                min-width: 0;
+            }
+            #dreams-block .dream-semantic-title {
+                font-size: 13px;
+                font-weight: 600;
+                color: #243028;
+                overflow-wrap: anywhere;
+            }
+            #dreams-block .dream-semantic-dates { font-size: 12px; color: #667085; }
+            #dreams-block .dream-semantic-empty { margin: 6px 0 0; font-size: 13px; color: #667085; }
         }
         @media (max-width: 768px) and (max-height: 700px) {
             #dreams-block .dreams-mobile-card > .dream-photo-hero {
@@ -3243,7 +3295,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">417</span>
+                    <span class="app-version" aria-hidden="true">418</span>
                 </div>
             </footer>
         </div>
@@ -10307,6 +10359,49 @@
                 if (res.ok) { dreamIdToRestoreAfterRefresh = dreamId; refreshAfterDreamChange(); } else alert('Ошибка удаления');
             } catch (e) { alert('Ошибка сети'); }
         }
+        function dreamSemanticDateLabel(minIso, maxIso) {
+            function dm(iso) {
+                var p = (iso || '').toString().slice(0, 10).split('-');
+                if (p.length < 3 || !p[0] || !p[1] || !p[2]) return '';
+                return p[2] + '.' + p[1];
+            }
+            var a = dm(minIso);
+            var b = dm(maxIso);
+            if (!a) return '';
+            if (!b || a === b) return a;
+            return a + '–' + b;
+        }
+        /** Смысловой шаг = одна серия (series_id). Строка без серии считается отдельным шагом и не склеивается по названию. */
+        function dreamSemanticStepGroups(steps) {
+            var map = {};
+            var order = [];
+            (steps || []).forEach(function(s) {
+                if (!s || s.deleted) return;
+                var sid = (s.series_id || '').toString().trim();
+                var key = sid ? ('series:' + sid) : ('step:' + String(s.id));
+                if (!map[key]) {
+                    map[key] = { title: (s.title || '').trim() || 'Шаг', min: '', max: '' };
+                    order.push(key);
+                }
+                var g = map[key];
+                var day = (s.deadline || '').toString().slice(0, 10);
+                if (day && (!g.min || day < g.min)) g.min = day;
+                if (day && (!g.max || day > g.max)) g.max = day;
+            });
+            return order.map(function(k) { return map[k]; }).sort(function(a, b) {
+                if (a.min !== b.min) return a.min < b.min ? -1 : 1;
+                return a.title.localeCompare(b.title, 'ru');
+            });
+        }
+        function buildDreamSemanticStepsHtml(steps) {
+            var groups = dreamSemanticStepGroups(steps);
+            var rows = groups.map(function(g) {
+                var dates = dreamSemanticDateLabel(g.min, g.max);
+                return '<div class="dream-semantic-step"><span class="dream-semantic-title">' + escapeHtml(g.title) + '</span>' + (dates ? ('<span class="dream-semantic-dates">' + escapeHtml(dates) + '</span>') : '') + '</div>';
+            }).join('');
+            if (!rows) rows = '<p class="dream-semantic-empty">Пока нет шагов</p>';
+            return '<div class="dream-semantic-row"><button type="button" class="dream-semantic-toggle" aria-expanded="false">' + escapeHtml(stepsCountWordRu(groups.length)) + '</button><button type="button" class="dream-semantic-add">+ Шаг</button></div><div class="dream-semantic-list hidden">' + rows + '</div>';
+        }
         function renderDreamsMobileCards(dreams) {
             var block = document.getElementById('dreams-mobile-swipe');
             var track = block && block.querySelector('.dreams-mobile-track');
@@ -10333,32 +10428,34 @@
                 var categoryTitle = categoryLabel || 'Категория';
                 var isPublic = d.is_public !== false;
                 var steps = sortStepsByDeadline((d.steps || []).filter(function(s) { return !s.deleted; }));
-                var titleCounterMap = buildStepTitleCounterMap(steps);
-                var stepPagerHtml = buildDreamStepPagerHtml(dreamId, steps, titleCounterMap, { canManage: true, isReadOnly: false, compactSeries: true });
                 var card = document.createElement('div');
                 card.className = 'dreams-mobile-card';
                 card.dataset.dreamId = dreamId;
                 var mobileOwnerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id) || '';
-                card.innerHTML = buildDreamPhotoHeroHtml(d, '') + '<div class="dream-card-side">' + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + dreamRestoreButtonHtml(dreamId) + buildDreamCardProgressHtml(d, true) + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + '<div class="card-steps">' + stepPagerHtml + '</div></div>';
+                var progressHtml = (d && d.measure_enabled) ? buildDreamCardProgressHtml(d, true) : '';
+                card.innerHTML = buildDreamPhotoHeroHtml(d, '') + '<div class="dream-card-side">' + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + buildDreamSemanticStepsHtml(steps) + '</div>';
                 wireDreamRestoreButtons(card);
                 wireDreamMeasureUpdate(card);
                 track.appendChild(card);
                 wireDreamPhotoControls(card, dreamId, d);
                 var isFinCatMobile = !!(d.category_obj && d.category_obj.code === 'finance');
-                card.querySelectorAll('.add-step-btn').forEach(function(btn) {
-                    btn.addEventListener('click', function(ev) { ev.stopPropagation(); if (ENABLE_SPECIAL_STEPS_BOOKS_FINANCE && isFinCatMobile) openAddStepFinanceModal(dreamId, d); else openAddStepModal(dreamId); });
-                });
-                var swipeListRoot = card.querySelector('.steps-list');
-                wireDreamStepPager(card.querySelector('.dream-step-pager'));
-                wireDreamStepsCompact(swipeListRoot, dreamId, steps, {
-                    canManage: true,
-                    isReadOnly: false,
-                    useAccordionDelete: true,
-                    onRefresh: function() {
-                        dreamIdToRestoreAfterRefresh = dreamId;
-                        refreshAfterDreamChange();
-                    }
-                });
+                var semanticToggle = card.querySelector('.dream-semantic-toggle');
+                var semanticList = card.querySelector('.dream-semantic-list');
+                if (semanticToggle && semanticList) {
+                    semanticToggle.addEventListener('click', function(ev) {
+                        ev.stopPropagation();
+                        var open = semanticList.classList.toggle('hidden') === false;
+                        semanticToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    });
+                }
+                var semanticAdd = card.querySelector('.dream-semantic-add');
+                if (semanticAdd) {
+                    semanticAdd.addEventListener('click', function(ev) {
+                        ev.stopPropagation();
+                        if (ENABLE_SPECIAL_STEPS_BOOKS_FINANCE && isFinCatMobile) openAddStepFinanceModal(dreamId, d);
+                        else openAddStepModal(dreamId);
+                    });
+                }
             });
             counterEl.textContent = '1 / ' + dreams.length;
             var fc1 = document.getElementById('app-footer-counter'); if (fc1) fc1.textContent = counterEl.textContent;
