@@ -1451,10 +1451,7 @@
         .dream-step-dot { width: 5px; height: 5px; border-radius: 50%; background: #c5cec7; }
         .dream-step-dot.active { background: #4f9d62; }
         .dream-step-page.hidden { display: none; }
-        .dreams-mobile-list-card .dream-list-thumb { width: 58px; height: 58px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
-        #dreams-block .dreams-mobile-list-card .card-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; margin-bottom: 0; }
-        #dreams-block .dreams-mobile-list-card .dream-list-thumb-frame { position: relative; height: 100%; width: auto; aspect-ratio: 1 / 1; border-radius: 10px; overflow: hidden; background: #edf0ec; }
-        #dreams-block .dreams-mobile-list-card .dream-list-thumb-frame .dream-list-thumb { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border-radius: 0; object-fit: contain; object-position: center; }
+        .dreams-mobile-list-card .dream-list-thumb { width: 72px; height: 72px; border-radius: 10px; object-fit: contain; object-position: center; flex-shrink: 0; background: #edf0ec; }
         .dreams-mobile-list-card .dream-list-main { flex: 1; min-width: 0; }
         .dreams-mobile-list-card .dream-list-progress { height: 5px; margin-top: 7px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
         .dreams-mobile-list-card .dream-list-progress > span { display: block; height: 100%; background: #55a86b; }
@@ -2113,102 +2110,44 @@
         /* Десктоп: мобильный блок скрыт */
         .dreams-mobile-swipe { display: none; }
         .dreams-mobile-list { display: none; }
-        /* Карточка мечты на телефоне: обложка слева на всю внутреннюю высоту, сведения справа. Высота карточки прежняя. */
+        /* Обложка в карточке: тот же квадрат 72×72, что в списке. Карточка остаётся столбиком. */
         @media (max-width: 768px) {
-            #dreams-block .dreams-mobile-card:not(.dreams-mobile-card-empty) {
-                flex-direction: row;
-                align-items: flex-start;
-                gap: 8px;
-                padding: 8px;
-                overflow: hidden;
-                min-width: 0;
-                max-width: 100%;
-                container-type: size;
-            }
             #dreams-block .dreams-mobile-card > .dream-photo-hero {
-                --cover-side: min(100cqh, 100cqw - 184px);
-                flex: 0 0 auto;
-                width: var(--cover-side);
-                height: var(--cover-side);
-                min-width: 0;
-                min-height: 0;
-                max-width: calc(100% - 168px);
-                max-height: 100%;
-                aspect-ratio: 1 / 1;
-                margin: 0;
+                flex: 0 0 72px;
+                width: 72px;
+                height: 72px;
+                min-width: 72px;
+                min-height: 72px;
+                max-width: 72px;
+                max-height: 72px;
+                margin: 0 0 8px;
                 align-self: flex-start;
-                border-radius: 12px;
+                border-radius: 10px;
+                overflow: hidden;
             }
             #dreams-block .dreams-mobile-card > .dream-photo-hero img {
-                position: absolute;
-                inset: 0;
-                width: 100%;
-                height: 100%;
-                min-width: 0;
-                max-width: none;
+                position: static;
+                width: 72px;
+                height: 72px;
+                max-width: 72px;
                 object-fit: contain;
                 object-position: center;
+                display: block;
             }
-            #dreams-block .dream-card-side {
-                flex: 1 1 0%;
-                width: 0;
-                min-width: 0;
-                min-height: 0;
-                height: auto;
-                display: flex;
-                flex-direction: column;
-                overflow: hidden;
-            }
-            #dreams-block .dream-card-side > .dream-photo-tools {
+            #dreams-block .dreams-mobile-card > .dream-photo-tools {
                 position: static;
                 top: auto;
                 left: auto;
                 right: auto;
-                flex: 0 0 auto;
-                width: 100%;
+                width: auto;
                 max-width: 100%;
-                margin: 0 0 6px;
+                margin: 0 0 8px;
                 pointer-events: auto;
-                box-sizing: border-box;
+                flex-wrap: wrap;
             }
-            #dreams-block .dream-card-side > .dream-photo-tools {
-                flex-wrap: nowrap;
-            }
-            #dreams-block .dream-card-side .dream-photo-cluster {
-                max-width: none;
-                flex: 1 1 auto;
+            #dreams-block .dreams-mobile-card .card-dream-text {
+                overflow-wrap: anywhere;
                 min-width: 0;
-                flex-wrap: nowrap;
-            }
-            #dreams-block .dream-card-side .dream-photo-tool {
-                width: 30px;
-                height: 30px;
-                min-width: 30px;
-                min-height: 30px;
-                border-radius: 10px;
-            }
-            #dreams-block .dream-card-side > .dream-card-title-row,
-            #dreams-block .dream-card-side > .dream-progress-track,
-            #dreams-block .dream-card-side > .dream-result-row,
-            #dreams-block .dream-card-side > .dream-measure-form,
-            #dreams-block .dream-card-side > .dream-product-link,
-            #dreams-block .dream-card-side > .dream-card-price,
-            #dreams-block .dream-card-side > .dream-semantic-row { flex: 0 0 auto; }
-            #dreams-block .dream-card-side .card-dream-text {
-                margin-bottom: 6px;
-                -webkit-line-clamp: 3;
-            }
-            #dreams-block .dream-card-side > .card-steps {
-                flex: 1 1 auto;
-                height: auto;
-                min-height: 0;
-                max-height: none;
-                margin-top: 6px;
-                padding-top: 6px;
-                overflow: hidden;
-            }
-            #dreams-block .dream-card-side .dream-step-page:not(.hidden) {
-                grid-template-columns: 1fr;
             }
             #dreams-block .dream-semantic-row {
                 display: flex;
@@ -2263,18 +2202,12 @@
             #dreams-block .dream-semantic-empty { margin: 6px 0 0; font-size: 13px; color: #667085; }
         }
         @media (max-width: 768px) and (max-height: 700px) {
-            #dreams-block .dreams-mobile-card > .dream-photo-hero {
-                min-height: 0;
-                max-height: 100%;
-            }
-            #dreams-block .dream-card-side > .card-steps {
-                flex-basis: auto;
-                height: auto;
-                min-height: 0;
-                max-height: none;
-            }
-            #dreams-block .dreams-mobile-card:not(.dreams-mobile-card-empty) {
-                overflow: hidden;
+            #dreams-block .dreams-mobile-card > .dream-photo-hero,
+            #dreams-block .dreams-mobile-card > .dream-photo-hero img {
+                width: 72px;
+                height: 72px;
+                min-height: 72px;
+                max-height: 72px;
             }
         }
         @media (max-width: 480px) {
@@ -3308,7 +3241,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">420</span>
+                    <span class="app-version" aria-hidden="true">421</span>
                 </div>
             </footer>
         </div>
@@ -10446,7 +10379,7 @@
                 card.dataset.dreamId = dreamId;
                 var mobileOwnerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id) || '';
                 var progressHtml = (d && d.measure_enabled) ? buildDreamCardProgressHtml(d, true) : '';
-                card.innerHTML = buildDreamPhotoHeroHtml(d, '') + '<div class="dream-card-side">' + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + buildDreamSemanticStepsHtml(steps) + '</div>';
+                card.innerHTML = buildDreamPhotoHeroHtml(d, '') + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + buildDreamSemanticStepsHtml(steps);
                 wireDreamRestoreButtons(card);
                 wireDreamMeasureUpdate(card);
                 track.appendChild(card);
@@ -10528,7 +10461,7 @@
                 card.className = 'dreams-mobile-list-card';
                 card.dataset.dreamId = dreamId;
                 var listProgress = dreamStepProgressMeta(d);
-                var thumbHtml = (d.has_photo && d.image_url) ? '<div class="dream-list-thumb-frame"><img class="dream-list-thumb" src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="" loading="lazy"></div>' : '';
+                var thumbHtml = (d.has_photo && d.image_url) ? '<img class="dream-list-thumb" src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="" loading="lazy">' : '';
                 card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main"><span class="card-text">' + escapeHtml(text) + '</span>' + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-meta-center"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + (d.measure_enabled ? (Math.round(listProgress.pct) + '%') : (stepsCount + ' шаг' + (stepsCount === 1 ? '' : (stepsCount >= 2 && stepsCount <= 4 ? 'а' : 'ов')))) + '</span></span><div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div></div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
                 listEl.appendChild(card);
                 wireDreamRestoreButtons(card);
