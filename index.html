@@ -1139,7 +1139,6 @@
         .showcase-cover { flex:0 0 72px; width:72px; height:72px; border-radius:10px; overflow:hidden; background:#edf0ec; }
         .showcase-cover img { width:72px; height:72px; object-fit:contain; object-position:center; display:block; background:#edf0ec; }
         .showcase-cover-empty { display:flex; align-items:center; justify-content:center; }
-        .showcase-cover-empty svg { width:28px; height:28px; display:block; }
         .showcase-card .showcase-author { font-size:0.9em; color:#666; margin-bottom:8px; overflow-wrap:anywhere; }
         .showcase-card .showcase-dream { font-weight:500; color:#333; margin-bottom:8px; line-height:1.4; overflow-wrap:anywhere; }
         .showcase-card .showcase-help-btn { width:100%; padding:10px; background:#4CAF50; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600; margin-top:8px; }
@@ -3247,7 +3246,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">423</span>
+                    <span class="app-version" aria-hidden="true">424</span>
                 </div>
             </footer>
         </div>
@@ -5661,8 +5660,10 @@
                 cover.appendChild(img);
             } else {
                 cover.classList.add('showcase-cover-empty');
-                cover.setAttribute('aria-hidden', 'true');
-                cover.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#7f8f7e" d="M12 2c.4 3.2 2.2 5.2 5.8 6-3.6.8-5.4 2.8-5.8 6-.4-3.2-2.2-5.2-5.8-6 3.6-.8 5.4-2.8 5.8-6z"/></svg>';
+                var mark = document.createElement('img');
+                mark.alt = '';
+                mark.src = API_BASE_URL + '/assets/ui/showcase-dream-placeholder.png';
+                cover.appendChild(mark);
             }
             return cover;
         }
