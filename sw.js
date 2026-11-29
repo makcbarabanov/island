@@ -64,6 +64,23 @@ self.addEventListener("fetch", function (event) {
     return;
   }
 
+  // Росток уже маленький и не меняется внутри версии. Сразу из кэша, сеть — только в первый раз.
+  var placeholderPath = "/assets/ui/showcase-dream-placeholder.png";
+  if (new URL(req.url).pathname === placeholderPath) {
+    event.respondWith(
+      caches.open(CACHE).then(function (cache) {
+        return cache.match(placeholderPath).then(function (hit) {
+          var fresh = fetch(req).then(function (res) {
+            if (res && res.ok) cache.put(placeholderPath, res.clone());
+            return res;
+          });
+          return hit || fresh;
+        });
+      })
+    );
+    return;
+  }
+
   // Остальное: сеть → при сбое кэш (офлайн).
   event.respondWith(
     fetch(req).catch(function () {

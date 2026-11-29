@@ -330,6 +330,16 @@ app.mount("/media", StaticFiles(directory=str(MEDIA_DIR)), name="media")
 if EXAMPLES_DIR.is_dir():
     app.mount("/examples", StaticFiles(directory=str(EXAMPLES_DIR)), name="examples")
 ASSETS_UI_DIR = BASE_DIR / "assets" / "ui"
+
+@app.get("/assets/ui/showcase-dream-placeholder.png", include_in_schema=False)
+def showcase_placeholder_image():
+    """Готовый файл ростка, без перекодирования. Браузер может держать его неделю."""
+    return FileResponse(
+        ASSETS_UI_DIR / "showcase-dream-placeholder.png",
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=604800"},
+    )
+
 if ASSETS_UI_DIR.is_dir():
     app.mount("/assets/ui", StaticFiles(directory=str(ASSETS_UI_DIR)), name="assets_ui")
 ASSETS_ICONS_DIR = BASE_DIR / "assets" / "icons"
