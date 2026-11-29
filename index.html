@@ -3253,7 +3253,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">425</span>
+                    <span class="app-version" aria-hidden="true">426</span>
                 </div>
             </footer>
         </div>
@@ -5679,6 +5679,10 @@
             var emptyEl = document.getElementById('showcase-empty');
             if (!grid) return;
             grid.innerHTML = '';
+            if (!dreams.length) {
+                emptyEl.classList.remove('hidden');
+                return;
+            }
             emptyEl.classList.add('hidden');
             dreams.forEach(function(d) {
                 var card = document.createElement('div');
