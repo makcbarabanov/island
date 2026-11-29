@@ -1143,8 +1143,8 @@
         .showcase-card .showcase-fav { position:static; background:none; border:none; padding:4px; cursor:pointer; font-size:1.4em; line-height:1; color:#9e9e9e; transition:color 0.2s; }
         .showcase-card .showcase-fav:hover { opacity:0.85; }
         .showcase-card .showcase-fav.showcase-fav-liked { color:#e74c3c; }
-        .showcase-actions { display:grid; grid-template-columns:72px minmax(0,1fr) auto; align-items:center; column-gap:4px; margin-top:8px; min-width:0; max-width:100%; }
-        .showcase-money-slot { width:72px; min-height:44px; display:flex; align-items:center; justify-content:flex-start; overflow:hidden; white-space:nowrap; font-size:12px; line-height:1.1; font-weight:600; color:#5c6b76; }
+        .showcase-actions { display:grid; grid-template-columns:72px minmax(0,1fr) auto; align-items:center; column-gap:4px; margin-top:2px; min-width:0; max-width:100%; }
+        .showcase-money-slot { width:80px; margin-left:-8px; min-height:44px; display:flex; align-items:flex-start; justify-content:center; overflow:hidden; white-space:nowrap; font-size:12px; line-height:1.1; font-weight:600; color:#e65100; }
         .showcase-reactions-center { display:flex; align-items:center; justify-content:center; gap:2px; min-width:0; }
         .showcase-actions-end { display:flex; flex-direction:column; align-items:flex-end; justify-content:center; gap:2px; min-width:0; }
         .showcase-actions .showcase-help-btn,
@@ -1160,7 +1160,7 @@
         .dream-reaction-counts { margin:0 0 8px; font-size:13px; color:#667085; line-height:1.2; }
         .showcase-card-row { display:flex; align-items:flex-start; gap:10px; min-width:0; }
         .showcase-card-main { flex:1 1 auto; min-width:0; }
-        .showcase-cover { flex:0 0 72px; width:72px; height:72px; border-radius:10px; overflow:hidden; background:#edf0ec; }
+        .showcase-cover { flex:0 0 72px; width:72px; height:72px; border-radius:10px; overflow:hidden; background:#edf0ec; transform:scale(1.111); transform-origin:right bottom; }
         .showcase-cover img { width:72px; height:72px; object-fit:contain; object-position:center; display:block; background:#edf0ec; }
         .showcase-cover-empty { display:flex; align-items:center; justify-content:center; }
         .showcase-card .showcase-author { font-size:13px; color:#7a8490; margin-bottom:2px; line-height:1.3; overflow-wrap:break-word; word-break:normal; }
@@ -3278,7 +3278,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">431</span>
+                    <span class="app-version" aria-hidden="true">432</span>
                 </div>
             </footer>
         </div>
