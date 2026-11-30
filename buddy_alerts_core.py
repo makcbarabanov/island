@@ -221,18 +221,8 @@ def insert_buddy_notification(
     report_date: date,
     payload: dict,
 ) -> bool:
-    """Insert notification; return True if a new row was created."""
-    cur.execute(
-        """
-        INSERT INTO buddy_alert_notifications
-            (recipient_id, subject_id, alert_type, report_date, payload)
-        VALUES (%s, %s, %s, %s, %s)
-        ON CONFLICT (recipient_id, subject_id, alert_type, report_date) DO NOTHING
-        RETURNING id
-        """,
-        (recipient_id, subject_id, alert_type, report_date.isoformat(), Json(payload)),
-    )
-    return cur.fetchone() is not None
+    """Устаревшие уведомления о шагах и отчётах больше не создаются. Старые строки остаются."""
+    return False
 
 
 def record_digest_run(cur, subject_id: int, report_date: date, digest_kind: str) -> bool:

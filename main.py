@@ -55,6 +55,8 @@ from feed_core import (
     list_own_posts,
     publish_achievement,
 )
+from feed_demo import bell_keeps, list_demo, set_demo_reaction
+from feed_demo_data import REACTIONS as DEMO_REACTIONS
 
 # bcrypt принимает пароль не длиннее 72 байт; длинные обрезаем, чтобы не было 500 при входе/регистрации
 def _step_title_series_key(title: Optional[str]) -> str:
@@ -638,6 +640,10 @@ class FeedAchievementBody(BaseModel):
     dream_id: int
     old_value: Optional[float] = None
     new_value: float
+
+class FeedDemoReactionBody(BaseModel):
+    post_id: int
+    reaction: str
 
 class StepCreate(BaseModel):
     title: str
@@ -3219,9 +3225,24 @@ def add_dream_like(dream_id: int, body: ShowcaseActionBody, request: Request):
             cur.execute(
                 """INSERT INTO user_dream_likes (user_id, dream_id, from_favorite)
                    VALUES (%s, %s, FALSE)
-                   ON CONFLICT (user_id, dream_id) DO NOTHING""",
+                   ON CONFLICT (user_id, dream_id) DO NOTHING
+                   RETURNING id""",
                 (actor_id, dream_id),
             )
+            inserted = cur.fetchone()
+            if inserted:
+                cur.execute("SELECT user_id FROM dreams WHERE id = %s", (dream_id,))
+                owner = cur.fetchone()
+                owner_id = owner.get("user_id") if isinstance(owner, dict) else (owner[0] if owner else None)
+                if owner_id and int(owner_id) != int(actor_id):
+                    try:
+                        cur.execute(
+                            "INSERT INTO dream_like_notifications (owner_id, dream_id) VALUES (%s, %s)",
+                            (owner_id, dream_id),
+                        )
+                    except psycopg2.ProgrammingError:
+                        conn.rollback()
+                        raise
         conn.commit()
         return {"ok": True}
     except psycopg2.IntegrityError:
@@ -3465,10 +3486,32 @@ def get_dreams_notifications(user_id: int):
                     })
             except Exception:
                 pass
-            out.sort(key=lambda x: x.get("_at") or "", reverse=True)
-            for o in out:
-                o.pop("_at", None)
-            return {"notifications": out}
+            try:
+                cur.execute(
+                    """
+                    SELECT n.dream_id, n.created_at, d.dream, d.deadline
+                    FROM dream_like_notifications n
+                    JOIN dreams d ON d.id = n.dream_id AND d.user_id = %s
+                    ORDER BY n.created_at DESC
+                    """,
+                    (user_id,),
+                )
+                for r in cur.fetchall():
+                    at_val = r.get("created_at")
+                    out.append({
+                        "type": "like",
+                        "dream_id": r["dream_id"],
+                        "dream": r.get("dream") or "",
+                        "deadline": str(r["deadline"]) if r.get("deadline") else None,
+                        "_at": at_val.isoformat() if at_val and hasattr(at_val, "isoformat") else str(at_val or ""),
+                    })
+            except psycopg2.ProgrammingError:
+                conn.rollback()
+            visible = [item for item in out if bell_keeps(item.get("type"))]
+            visible.sort(key=lambda x: x.get("_at") or "", reverse=True)
+            for item in visible:
+                item.pop("_at", None)
+            return {"notifications": visible}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
@@ -3936,8 +3979,6 @@ def update_dream_measure(dream_id: int, body: MeasureUpdate, user_id: int, viewe
             if new_value is None:
                 raise HTTPException(status_code=400, detail="Введите число")
             old_value = _measure_decimal(existing.get("measure_current"))
-            if old_value is not None and new_value == old_value:
-                raise HTTPException(status_code=400, detail="Значение не изменилось")
             unit = existing.get("measure_unit")
             cur.execute(
                 "UPDATE dreams SET measure_current = %s WHERE id = %s",
@@ -3985,6 +4026,39 @@ def list_feed(request: Request):
             ensure_feed_posts(cur)
             conn.commit()
             return {"posts": list_own_posts(cur, actor_id)}
+    finally:
+        _return_conn(conn)
+
+
+@app.get("/feed/demo")
+def list_feed_demo(request: Request):
+    """Демонстрация для вошедшего. Дату не принимает и с настоящей лентой не смешивает."""
+    actor_id = _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            return list_demo(cur, actor_id)
+    finally:
+        _return_conn(conn)
+
+
+@app.post("/feed/demo/reactions")
+def react_feed_demo(body: FeedDemoReactionBody, request: Request):
+    """Одна реакция зрителя на демо-пост. Пишет только демо-таблицы."""
+    actor_id = _require_session_user(request)
+    if body.reaction not in DEMO_REACTIONS:
+        raise HTTPException(status_code=400, detail="Неизвестная реакция")
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            result = set_demo_reaction(cur, actor_id, body.post_id, body.reaction)
+            if not result.get("ok"):
+                conn.rollback()
+                raise HTTPException(status_code=404, detail="Публикация не найдена")
+            conn.commit()
+            return result
     finally:
         _return_conn(conn)
 

@@ -1120,6 +1120,14 @@
         .island-dream { margin: 8px 0 0; }
         .island-dream b { display: block; margin-bottom: 2px; }
         .island-step { margin: 0; font-size: 14px; color: #384250; }
+        .island-demo-head { margin: 0 2px 8px; color: #667085; font-size: 13px; }
+        .island-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 8px; }
+        .island-slide { flex: 0 0 100%; scroll-snap-align: start; box-sizing: border-box; }
+        .island-demo-badge { display: inline-block; margin: 0 0 6px; padding: 2px 8px; border-radius: 999px; background: #fff3cd; color: #7a5b00; font-size: 12px; font-weight: 700; }
+        .island-mark-done { color: #2e7d32; }
+        .island-photo { width: 100%; max-height: 180px; object-fit: cover; border-radius: 8px; margin: 6px 0; }
+        .island-reactions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .island-reactions button { width: auto; }
         #modal-feed-post .modal { max-width: 280px; text-align: center; }
         #modal-feed-post h3 { margin-bottom: 14px; }
         #modal-feed-post .modal-actions { justify-content: center; }
@@ -3351,7 +3359,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">444</span>
+                    <span class="app-version" aria-hidden="true">445</span>
                 </div>
             </footer>
         </div>
@@ -5592,9 +5600,7 @@
         function syncHeaderBellDot(data) {
             var dot = document.getElementById('header-bell-dot');
             if (!dot) return;
-            var pending = data && Number(data.pending_completion) > 0;
-            var buddyUnread = data && Number(data.buddy_alerts_unread) > 0;
-            dot.classList.toggle('hidden', !(pending || buddyUnread));
+            dot.classList.add('hidden');
         }
 
         function loadProfileEditForm() {
@@ -5662,7 +5668,9 @@
                     var emptyEl = document.getElementById('notifications-empty');
                     if (!list) return;
                     list.innerHTML = '';
-                    var notifications = data.notifications || [];
+                    var notifications = (data.notifications || []).filter(function(n) {
+                        return n.type !== 'completion' && n.type !== 'steps_success_100' && n.type !== 'steps_missed' && n.type !== 'report_not_sent';
+                    });
                     if (notifications.length === 0) {
                         emptyEl.classList.remove('hidden');
                         return;
@@ -5678,6 +5686,8 @@
                         label.style.marginBottom = '6px';
                         if (n.type === 'favorite') {
                             label.textContent = 'Вашу мечту добавили в избранное';
+                        } else if (n.type === 'like') {
+                            label.textContent = 'Вашу мечту лайкнули';
                         } else if (isBuddyAlertNotificationType(n.type)) {
                             label.textContent = buildBuddyNotificationTitle(n);
                             if (n.id) markBuddyAlertNotificationRead(n.id);
@@ -6559,6 +6569,7 @@
                 var midD = Number(dreamId), midS = Number(stepId);
                 patchStep(dreamId, stepId, { waived: true }).then(function() {
                     finishStepWaivedSuccess(dreamId, midD, midS, onSuccess);
+                    maybeOfferDayPost();
                 }).catch(function() { alert('Не удалось сохранить'); });
                 return;
             }
@@ -7875,6 +7886,7 @@
             patchStep(stepWaivedModal.dreamId, stepWaivedModal.stepId, body).then(function() {
                 finishStepWaivedSuccess(did, midD, midS, onSuccess);
                 closeStepWaivedModal();
+                maybeOfferDayPost();
             }).catch(function() { alert('Не удалось сохранить'); });
         }
         var stepWaivedSkip = document.getElementById('step-waived-skip');
@@ -13167,10 +13179,77 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 return '<article class="island-card">' + head + dreams + '</article>';
             }).join('');
         }
+        function demoBadge() { return '<span class="island-demo-badge">ДЕМО</span>'; }
+        function demoStepMark(step) {
+            if (step.state === 'done') return '<span class="island-mark-done">✓</span> ' + escapeHtml(step.title || 'Шаг');
+            if (step.state === 'skipped') return '○ ' + escapeHtml(step.title || 'Шаг');
+            return '○ ' + escapeHtml(step.title || 'Шаг') + ' — Нет отметки';
+        }
+        function demoDreamPhoto(dream) {
+            if (!dream || !dream.dream_id) return '';
+            return '<img class="island-photo" alt="" src="' + API_BASE_URL + '/dreams/' + encodeURIComponent(dream.dream_id) + '/photo" onerror="this.remove()">';
+        }
+        function demoSlides(post) {
+            var payload = post.payload || {};
+            if (post.type === 'event') {
+                var unit = payload.unit ? ' ' + payload.unit : '';
+                var percent = payload.percent == null ? '' : '<p class="island-step">Путь: ' + escapeHtml(String(payload.percent)) + '%</p>';
+                return '<div class="island-slide"><article class="island-card">' + demoBadge() + '<h3>Событие</h3><p class="island-dream"><b>' + escapeHtml(payload.title || 'Мечта') + '</b></p>' + demoDreamPhoto(payload) + '<p class="island-step">Было: ' + escapeHtml(String(payload.old == null ? '—' : payload.old)) + escapeHtml(unit) + '</p><p class="island-step">Стало: ' + escapeHtml(String(payload.new == null ? '—' : payload.new)) + escapeHtml(unit) + '</p><p class="island-step">Изменение: ' + escapeHtml(formatFeedDelta(payload.delta) || '0') + escapeHtml(unit) + '</p>' + percent + '</article></div>';
+            }
+            if (post.type === 'news') {
+                return '<div class="island-slide"><article class="island-card">' + demoBadge() + '<h3>' + escapeHtml(payload.title || 'Новость') + '</h3><p class="island-step">Жителей: ' + escapeHtml(String(payload.residents)) + ' (' + escapeHtml(formatFeedDelta(payload.residents_delta) || '0') + ')</p><p class="island-step">Мечт: ' + escapeHtml(String(payload.dreams)) + ' (' + escapeHtml(formatFeedDelta(payload.dreams_delta) || '0') + ')</p></article></div>';
+            }
+            var slides = (payload.dreams || []).map(function(dream) {
+                var steps = (dream.steps || []).map(function(step) { return '<p class="island-step">' + demoStepMark(step) + '</p>'; }).join('');
+                var summary = payload.summary || {};
+                var ratio = (summary.done || 0) + ' из ' + (summary.total || 0);
+                return '<div class="island-slide"><article class="island-card">' + demoBadge() + '<h3>День в пути</h3><p class="island-dream"><b>' + escapeHtml(dream.title || 'Мечта') + '</b></p>' + demoDreamPhoto(dream) + '<p class="island-meta">' + escapeHtml(ratio) + '</p>' + steps + '</article></div>';
+            });
+            var summary = payload.summary || {};
+            slides.push('<div class="island-slide"><article class="island-card">' + demoBadge() + '<h3>Итог дня</h3><p class="island-step">Выполнено: ' + escapeHtml(String(summary.done || 0)) + '</p><p class="island-step">Не выполнено: ' + escapeHtml(String(summary.skipped || 0)) + '</p><p class="island-step">Нет отметки: ' + escapeHtml(String(summary.unmarked || 0)) + '</p></article></div>');
+            return slides.join('');
+        }
+        function renderDemoFeed(data) {
+            var host = document.getElementById('island-feed');
+            if (!host) return;
+            var notices = (data.notices || []).map(function(item) {
+                return '<p class="island-step">' + escapeHtml(item.text || '') + '</p>';
+            }).join('');
+            var posts = (data.posts || []).map(function(post) {
+                var reactions = ['proud', 'believe', 'with_you'].map(function(key) {
+                    var label = key === 'proud' ? 'Горжусь тобой' : (key === 'believe' ? 'Верю в тебя' : 'Я с тобой');
+                    var count = (post.reactions && post.reactions[key]) || 0;
+                    var mine = post.my_reaction === key ? ' is-mine' : '';
+                    return '<button type="button" class="island-reaction' + mine + '" data-post="' + post.id + '" data-reaction="' + key + '">' + label + (count ? ' ' + count : '') + '</button>';
+                }).join('');
+                var avatar = post.avatar_path ? '<img alt="" width="40" height="40" style="width:40px;height:40px;object-fit:cover;border-radius:50%;" src="' + escapeHtml(buildMediaUrl(post.avatar_path, '')) + '">' : '';
+                return '<section class="island-card"><p class="island-meta">' + escapeHtml(post.author || '') + ' · ' + escapeHtml(post.date || '') + '</p>' + avatar + '<div class="island-carousel">' + demoSlides(post) + '</div><div class="island-reactions">' + reactions + '</div></section>';
+            }).join('');
+            host.innerHTML = '<p class="island-demo-head">Демонстрация. Конец дня 30 декабря 2026</p>' + (notices ? '<article class="island-card">' + demoBadge() + '<h3>Уведомления демонстрации</h3>' + notices + '</article>' : '') + posts;
+            host.querySelectorAll('.island-reaction').forEach(function(button) {
+                button.addEventListener('click', function() { sendDemoReaction(button.dataset.post, button.dataset.reaction); });
+            });
+        }
+        async function sendDemoReaction(postId, reaction) {
+            try {
+                var res = await fetch(API_BASE_URL + '/feed/demo/reactions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ post_id: Number(postId), reaction: reaction })
+                });
+                if (res.ok) loadIslandFeed();
+            } catch (e) {}
+        }
         async function loadIslandFeed() {
             var host = document.getElementById('island-feed');
             if (!currentUser) return;
             try {
+                var demo = await fetch(API_BASE_URL + '/feed/demo', { cache: 'no-store' });
+                if (demo.status === 401) { if (host) host.innerHTML = '<p class="island-empty">Войдите снова, чтобы открыть ленту.</p>'; return; }
+                if (demo.ok) {
+                    var demoData = await demo.json();
+                    if (demoData && demoData.enabled) { renderDemoFeed(demoData); return; }
+                }
                 var res = await fetch(API_BASE_URL + '/feed', { cache: 'no-store' });
                 if (res.status === 401) { if (host) host.innerHTML = '<p class="island-empty">Войдите снова, чтобы открыть ленту.</p>'; return; }
                 if (!res.ok) { if (host) host.innerHTML = '<p class="island-empty">Не удалось открыть ленту.</p>'; return; }
@@ -13216,7 +13295,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }
         async function maybeOfferAchievement(dreamId, oldValue, newValue) {
             if (!currentUser || (dreamEditContext && dreamEditContext.viewerId != null)) return;
-            if (oldValue != null && Number(oldValue) === Number(newValue)) return;
             try {
                 var res = await fetch(API_BASE_URL + '/feed', { cache: 'no-store' });
                 if (!res.ok) return;

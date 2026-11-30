@@ -1,0 +1,39 @@
+"""Демонстрационная лента и фильтр колокольчика. База не нужна."""
+from pathlib import Path
+import json
+
+from feed_demo import bell_keeps
+from feed_demo_data import parse_scenario
+
+
+def test_seed_counts():
+    data = json.loads(Path("data/feed_demo_dec2026.json").read_text(encoding="utf-8"))
+    kinds = {}
+    for post in data["posts"]:
+        kinds[post["post_type"]] = kinds.get(post["post_type"], 0) + 1
+    assert kinds == {"day": 40, "event": 27, "news": 7}
+    assert len(data["reactions"]) == 3
+    assert data["virtual_date"] == "2026-12-30"
+    days = {(post["author_key"], post["post_date"]) for post in data["posts"] if post["post_type"] == "day"}
+    assert ("max", "2026-12-10") not in days
+    assert ("timur", "2026-12-11") not in days
+    assert not any(post["author_key"] == "svetlana" and post["post_type"] == "day" for post in data["posts"])
+
+
+def test_parser_matches_seed():
+    scenario = Path("/tmp/scenario.md")
+    if not scenario.exists():
+        return
+    parsed = parse_scenario(scenario.read_text(encoding="utf-8"))
+    saved = json.loads(Path("data/feed_demo_dec2026.json").read_text(encoding="utf-8"))
+    assert len(parsed["posts"]) == len(saved["posts"])
+
+
+def test_bell_hides_obsolete_types():
+    assert bell_keeps("like")
+    assert bell_keeps("favorite")
+    assert bell_keeps("proud")
+    assert not bell_keeps("completion")
+    assert not bell_keeps("steps_success_100")
+    assert not bell_keeps("steps_missed")
+    assert not bell_keeps("report_not_sent")

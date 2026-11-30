@@ -1,0 +1,2731 @@
+{
+  "run_id": "dec2026",
+  "virtual_date": "2026-12-30",
+  "label": "ДЕМО",
+  "posts": [
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-01",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "done"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "done"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "done"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 10,
+          "done": 10,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-01",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 2,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-02",
+      "payload": {
+        "code": "P",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Разработка соцсети Остров (17:00–19:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "skipped"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "done"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "skipped"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "done"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 11,
+          "done": 9,
+          "skipped": 2,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-02",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 2,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-03",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              },
+              {
+                "title": "Учёт финансов",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "done"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "done"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "done"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 11,
+          "done": 11,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-03",
+      "payload": {
+        "code": "P",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "skipped"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 1,
+          "skipped": 1,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-04",
+      "payload": {
+        "code": "P",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Разработка соцсети Остров (17:00–19:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "skipped"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "done"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "skipped"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 11,
+          "done": 9,
+          "skipped": 2,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-04",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 2,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-05",
+      "payload": {
+        "code": "Z",
+        "dreams": [
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "skipped"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "skipped"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "skipped"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "skipped"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "skipped"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "skipped"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "skipped"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "skipped"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "skipped"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 9,
+          "done": 0,
+          "skipped": 9,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-05",
+      "payload": {
+        "code": "U",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "unmarked"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "unmarked"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 0,
+          "skipped": 0,
+          "unmarked": 2
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-06",
+      "payload": {
+        "code": "U",
+        "dreams": [
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Созвон с Творцами мечты (11:00–12:30)",
+                "state": "unmarked"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "unmarked"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "unmarked"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "unmarked"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "unmarked"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "unmarked"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "unmarked"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "unmarked"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "unmarked"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 9,
+          "done": 0,
+          "skipped": 0,
+          "unmarked": 9
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-06",
+      "payload": {
+        "code": "P",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "skipped"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 1,
+          "skipped": 1,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-07",
+      "payload": {
+        "code": "M",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              },
+              {
+                "title": "Учёт финансов",
+                "state": "skipped"
+              }
+            ]
+          },
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Разработка соцсети Остров (17:00–19:00)",
+                "state": "unmarked"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "unmarked"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "unmarked"
+              },
+              {
+                "title": "Пищевая пауза",
+                "state": "unmarked"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "unmarked"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "unmarked"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "unmarked"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "unmarked"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 10,
+          "done": 1,
+          "skipped": 1,
+          "unmarked": 8
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-07",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 2,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-08",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "done"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "done"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "done"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 10,
+          "done": 10,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-08",
+      "payload": {
+        "code": "Z",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "skipped"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "skipped"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 0,
+          "skipped": 2,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-09",
+      "payload": {
+        "code": "P",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Разработка соцсети Остров (17:00–19:00)",
+                "state": "skipped"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "done"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "done"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "done"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "skipped"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 11,
+          "done": 9,
+          "skipped": 2,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-09",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 2,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-10",
+      "payload": {
+        "code": "P",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "skipped"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 1,
+          "skipped": 1,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-11",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Разработка соцсети Остров (17:00–19:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "done"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "done"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "done"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 11,
+          "done": 11,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-12",
+      "payload": {
+        "code": "P",
+        "dreams": [
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "done"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "skipped"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "done"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "skipped"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 9,
+          "done": 7,
+          "skipped": 2,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-12",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 2,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-13",
+      "payload": {
+        "code": "U",
+        "dreams": [
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Созвон с Творцами мечты (11:00–12:30)",
+                "state": "unmarked"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "unmarked"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "unmarked"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "unmarked"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "unmarked"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "unmarked"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "unmarked"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "unmarked"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "unmarked"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 9,
+          "done": 0,
+          "skipped": 0,
+          "unmarked": 9
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-13",
+      "payload": {
+        "code": "M",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "unmarked"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 1,
+          "skipped": 0,
+          "unmarked": 1
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-14",
+      "payload": {
+        "code": "M",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              },
+              {
+                "title": "Учёт финансов",
+                "state": "skipped"
+              }
+            ]
+          },
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Разработка соцсети Остров (17:00–19:00)",
+                "state": "unmarked"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "unmarked"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "unmarked"
+              },
+              {
+                "title": "Пищевая пауза",
+                "state": "unmarked"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "unmarked"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "unmarked"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "unmarked"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "unmarked"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 10,
+          "done": 1,
+          "skipped": 1,
+          "unmarked": 8
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-14",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 2,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-15",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "done"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "done"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "done"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 10,
+          "done": 10,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-15",
+      "payload": {
+        "code": "P",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "skipped"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 1,
+          "skipped": 1,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-16",
+      "payload": {
+        "code": "P",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Разработка соцсети Остров (17:00–19:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "done"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "skipped"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "done"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "skipped"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 11,
+          "done": 9,
+          "skipped": 2,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-16",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 2,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-17",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              },
+              {
+                "title": "Учёт финансов",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "done"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "done"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "done"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 11,
+          "done": 11,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-17",
+      "payload": {
+        "code": "U",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "unmarked"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "unmarked"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 0,
+          "skipped": 0,
+          "unmarked": 2
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-18",
+      "payload": {
+        "code": "P",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Разработка соцсети Остров (17:00–19:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "done"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "done"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "skipped"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "skipped"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 11,
+          "done": 9,
+          "skipped": 2,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-18",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 2,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-19",
+      "payload": {
+        "code": "Z",
+        "dreams": [
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "skipped"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "skipped"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "skipped"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "skipped"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "skipped"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "skipped"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "skipped"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "skipped"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "skipped"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 9,
+          "done": 0,
+          "skipped": 9,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-19",
+      "payload": {
+        "code": "P",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "skipped"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 1,
+          "skipped": 1,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-20",
+      "payload": {
+        "code": "M",
+        "dreams": [
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Созвон с Творцами мечты (11:00–12:30)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "skipped"
+              },
+              {
+                "title": "Интервальное питание 11:30–19:30",
+                "state": "unmarked"
+              },
+              {
+                "title": "Кофе не более одной чашки",
+                "state": "unmarked"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "unmarked"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "unmarked"
+              },
+              {
+                "title": "Паста Амосова — факт приёма",
+                "state": "unmarked"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "unmarked"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "unmarked"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 9,
+          "done": 1,
+          "skipped": 1,
+          "unmarked": 7
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-20",
+      "payload": {
+        "code": "M",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "unmarked"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 1,
+          "skipped": 0,
+          "unmarked": 1
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "day",
+      "post_date": "2026-12-21",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Скопить миллион рублей",
+            "steps": [
+              {
+                "title": "Работа руками на стройке (12:00–16:00)",
+                "state": "done"
+              },
+              {
+                "title": "Учёт финансов",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Создать соцсеть для целеустремлённых людей",
+            "steps": [
+              {
+                "title": "Разработка соцсети Остров (17:00–19:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Обрести здоровое самочувствие",
+            "steps": [
+              {
+                "title": "Выпить 2 литра воды",
+                "state": "done"
+              },
+              {
+                "title": "Зарядка 30 минут (08:00–08:30)",
+                "state": "done"
+              },
+              {
+                "title": "Пищевая пауза",
+                "state": "done"
+              },
+              {
+                "title": "Подъём (начало 07:30)",
+                "state": "done"
+              },
+              {
+                "title": "Отбой (начало 23:00)",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "Выковать в себе железную волю спартанца",
+            "steps": [
+              {
+                "title": "Аскеза на силу воли",
+                "state": "done"
+              },
+              {
+                "title": "Аскеза на игры",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 10,
+          "done": 10,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "day",
+      "post_date": "2026-12-21",
+      "payload": {
+        "code": "A",
+        "dreams": [
+          {
+            "title": "Пройти курс чат GPT",
+            "steps": [
+              {
+                "title": "1 урок по чату GPT в день",
+                "state": "done"
+              }
+            ]
+          },
+          {
+            "title": "100 подписчиков в ВК",
+            "steps": [
+              {
+                "title": "2-3 поста в неделю",
+                "state": "done"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "done": 2,
+          "skipped": 0,
+          "unmarked": 0
+        }
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "event",
+      "post_date": "2026-12-01",
+      "payload": {
+        "title": "Скопить миллион рублей",
+        "unit": "руб.",
+        "start": 100,
+        "old": 111,
+        "new": 111,
+        "target": 1000000,
+        "delta": 0,
+        "percent": 0
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "event",
+      "post_date": "2026-12-03",
+      "payload": {
+        "title": "Скопить миллион рублей",
+        "unit": "руб.",
+        "start": 100,
+        "old": 111,
+        "new": 50111,
+        "target": 1000000,
+        "delta": 50000,
+        "percent": 5
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "event",
+      "post_date": "2026-12-07",
+      "payload": {
+        "title": "Скопить миллион рублей",
+        "unit": "руб.",
+        "start": 100,
+        "old": 50111,
+        "new": 150000,
+        "target": 1000000,
+        "delta": 99889,
+        "percent": 15
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "event",
+      "post_date": "2026-12-10",
+      "payload": {
+        "title": "Скопить миллион рублей",
+        "unit": "руб.",
+        "start": 100,
+        "old": 150000,
+        "new": 120000,
+        "target": 1000000,
+        "delta": -30000,
+        "percent": 12
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "event",
+      "post_date": "2026-12-14",
+      "payload": {
+        "title": "Скопить миллион рублей",
+        "unit": "руб.",
+        "start": 100,
+        "old": 120000,
+        "new": 300000,
+        "target": 1000000,
+        "delta": 180000,
+        "percent": 30
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "event",
+      "post_date": "2026-12-17",
+      "payload": {
+        "title": "Скопить миллион рублей",
+        "unit": "руб.",
+        "start": 100,
+        "old": 300000,
+        "new": 300000,
+        "target": 1000000,
+        "delta": 0,
+        "percent": 30
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "event",
+      "post_date": "2026-12-21",
+      "payload": {
+        "title": "Скопить миллион рублей",
+        "unit": "руб.",
+        "start": 100,
+        "old": 300000,
+        "new": 550000,
+        "target": 1000000,
+        "delta": 250000,
+        "percent": 55
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "event",
+      "post_date": "2026-12-26",
+      "payload": {
+        "title": "Скопить миллион рублей",
+        "unit": "руб.",
+        "start": 100,
+        "old": 550000,
+        "new": 850000,
+        "target": 1000000,
+        "delta": 300000,
+        "percent": 85
+      }
+    },
+    {
+      "author_key": "max",
+      "user_id": 1,
+      "post_type": "event",
+      "post_date": "2026-12-30",
+      "payload": {
+        "title": "Скопить миллион рублей",
+        "unit": "руб.",
+        "start": 100,
+        "old": 850000,
+        "new": 1000000,
+        "target": 1000000,
+        "delta": 150000,
+        "percent": 100
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "event",
+      "post_date": "2026-12-01",
+      "payload": {
+        "title": "100 подписчиков в ВК",
+        "unit": "подп.",
+        "start": 3,
+        "old": 3,
+        "new": 3,
+        "target": 100,
+        "delta": 0,
+        "percent": 0
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "event",
+      "post_date": "2026-12-04",
+      "payload": {
+        "title": "100 подписчиков в ВК",
+        "unit": "подп.",
+        "start": 3,
+        "old": 3,
+        "new": 8,
+        "target": 100,
+        "delta": 5,
+        "percent": 5
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "event",
+      "post_date": "2026-12-07",
+      "payload": {
+        "title": "100 подписчиков в ВК",
+        "unit": "подп.",
+        "start": 3,
+        "old": 8,
+        "new": 15,
+        "target": 100,
+        "delta": 7,
+        "percent": 12
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "event",
+      "post_date": "2026-12-10",
+      "payload": {
+        "title": "100 подписчиков в ВК",
+        "unit": "подп.",
+        "start": 3,
+        "old": 15,
+        "new": 14,
+        "target": 100,
+        "delta": -1,
+        "percent": 11
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "event",
+      "post_date": "2026-12-13",
+      "payload": {
+        "title": "100 подписчиков в ВК",
+        "unit": "подп.",
+        "start": 3,
+        "old": 14,
+        "new": 25,
+        "target": 100,
+        "delta": 11,
+        "percent": 23
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "event",
+      "post_date": "2026-12-16",
+      "payload": {
+        "title": "100 подписчиков в ВК",
+        "unit": "подп.",
+        "start": 3,
+        "old": 25,
+        "new": 40,
+        "target": 100,
+        "delta": 15,
+        "percent": 38
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "event",
+      "post_date": "2026-12-19",
+      "payload": {
+        "title": "100 подписчиков в ВК",
+        "unit": "подп.",
+        "start": 3,
+        "old": 40,
+        "new": 55,
+        "target": 100,
+        "delta": 15,
+        "percent": 54
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "event",
+      "post_date": "2026-12-21",
+      "payload": {
+        "title": "100 подписчиков в ВК",
+        "unit": "подп.",
+        "start": 3,
+        "old": 55,
+        "new": 70,
+        "target": 100,
+        "delta": 15,
+        "percent": 69
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "event",
+      "post_date": "2026-12-25",
+      "payload": {
+        "title": "100 подписчиков в ВК",
+        "unit": "подп.",
+        "start": 3,
+        "old": 70,
+        "new": 83,
+        "target": 100,
+        "delta": 13,
+        "percent": 82
+      }
+    },
+    {
+      "author_key": "timur",
+      "user_id": 29,
+      "post_type": "event",
+      "post_date": "2026-12-30",
+      "payload": {
+        "title": "100 подписчиков в ВК",
+        "unit": "подп.",
+        "start": 3,
+        "old": 83,
+        "new": 100,
+        "target": 100,
+        "delta": 17,
+        "percent": 100
+      }
+    },
+    {
+      "author_key": "svetlana",
+      "user_id": 17,
+      "post_type": "event",
+      "post_date": "2026-12-01",
+      "payload": {
+        "title": "Снизить вес",
+        "unit": "кг",
+        "start": 80,
+        "old": 80,
+        "new": 80,
+        "target": 60,
+        "delta": 0,
+        "percent": 0
+      }
+    },
+    {
+      "author_key": "svetlana",
+      "user_id": 17,
+      "post_type": "event",
+      "post_date": "2026-12-04",
+      "payload": {
+        "title": "Снизить вес",
+        "unit": "кг",
+        "start": 80,
+        "old": 80,
+        "new": 78,
+        "target": 60,
+        "delta": -2,
+        "percent": 10
+      }
+    },
+    {
+      "author_key": "svetlana",
+      "user_id": 17,
+      "post_type": "event",
+      "post_date": "2026-12-07",
+      "payload": {
+        "title": "Снизить вес",
+        "unit": "кг",
+        "start": 80,
+        "old": 78,
+        "new": 79,
+        "target": 60,
+        "delta": 1,
+        "percent": 5
+      }
+    },
+    {
+      "author_key": "svetlana",
+      "user_id": 17,
+      "post_type": "event",
+      "post_date": "2026-12-10",
+      "payload": {
+        "title": "Снизить вес",
+        "unit": "кг",
+        "start": 80,
+        "old": 79,
+        "new": 75,
+        "target": 60,
+        "delta": -4,
+        "percent": 25
+      }
+    },
+    {
+      "author_key": "svetlana",
+      "user_id": 17,
+      "post_type": "event",
+      "post_date": "2026-12-13",
+      "payload": {
+        "title": "Снизить вес",
+        "unit": "кг",
+        "start": 80,
+        "old": 75,
+        "new": 73,
+        "target": 60,
+        "delta": -2,
+        "percent": 35
+      }
+    },
+    {
+      "author_key": "svetlana",
+      "user_id": 17,
+      "post_type": "event",
+      "post_date": "2026-12-16",
+      "payload": {
+        "title": "Снизить вес",
+        "unit": "кг",
+        "start": 80,
+        "old": 73,
+        "new": 73,
+        "target": 60,
+        "delta": 0,
+        "percent": 35
+      }
+    },
+    {
+      "author_key": "svetlana",
+      "user_id": 17,
+      "post_type": "event",
+      "post_date": "2026-12-19",
+      "payload": {
+        "title": "Снизить вес",
+        "unit": "кг",
+        "start": 80,
+        "old": 73,
+        "new": 69,
+        "target": 60,
+        "delta": -4,
+        "percent": 55
+      }
+    },
+    {
+      "author_key": "svetlana",
+      "user_id": 17,
+      "post_type": "event",
+      "post_date": "2026-12-22",
+      "payload": {
+        "title": "Снизить вес",
+        "unit": "кг",
+        "start": 80,
+        "old": 69,
+        "new": 66,
+        "target": 60,
+        "delta": -3,
+        "percent": 70
+      }
+    },
+    {
+      "author_key": "island",
+      "user_id": null,
+      "post_type": "news",
+      "post_date": "2026-12-01",
+      "payload": {
+        "title": "Сегодня Остров стал больше",
+        "residents": 106,
+        "residents_delta": 0,
+        "dreams": 387,
+        "dreams_delta": 0
+      }
+    },
+    {
+      "author_key": "island",
+      "user_id": null,
+      "post_type": "news",
+      "post_date": "2026-12-04",
+      "payload": {
+        "title": "Сегодня Остров стал больше",
+        "residents": 109,
+        "residents_delta": 3,
+        "dreams": 395,
+        "dreams_delta": 8
+      }
+    },
+    {
+      "author_key": "island",
+      "user_id": null,
+      "post_type": "news",
+      "post_date": "2026-12-09",
+      "payload": {
+        "title": "Сегодня Остров стал больше",
+        "residents": 115,
+        "residents_delta": 6,
+        "dreams": 410,
+        "dreams_delta": 15
+      }
+    },
+    {
+      "author_key": "island",
+      "user_id": null,
+      "post_type": "news",
+      "post_date": "2026-12-15",
+      "payload": {
+        "title": "Сегодня Остров стал больше",
+        "residents": 122,
+        "residents_delta": 7,
+        "dreams": 428,
+        "dreams_delta": 18
+      }
+    },
+    {
+      "author_key": "island",
+      "user_id": null,
+      "post_type": "news",
+      "post_date": "2026-12-21",
+      "payload": {
+        "title": "Сегодня Остров стал больше",
+        "residents": 130,
+        "residents_delta": 8,
+        "dreams": 450,
+        "dreams_delta": 22
+      }
+    },
+    {
+      "author_key": "island",
+      "user_id": null,
+      "post_type": "news",
+      "post_date": "2026-12-27",
+      "payload": {
+        "title": "Сегодня Остров стал больше",
+        "residents": 137,
+        "residents_delta": 7,
+        "dreams": 468,
+        "dreams_delta": 18
+      }
+    },
+    {
+      "author_key": "island",
+      "user_id": null,
+      "post_type": "news",
+      "post_date": "2026-12-30",
+      "payload": {
+        "title": "Сегодня Остров стал больше",
+        "residents": 145,
+        "residents_delta": 8,
+        "dreams": 490,
+        "dreams_delta": 22
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "post_author": "max",
+      "post_type": "day",
+      "post_date": "2026-12-01",
+      "viewer_id": 29,
+      "reaction": "proud"
+    },
+    {
+      "post_author": "timur",
+      "post_type": "event",
+      "post_date": "2026-12-07",
+      "viewer_id": 1,
+      "reaction": "believe"
+    },
+    {
+      "post_author": "svetlana",
+      "post_type": "event",
+      "post_date": "2026-12-16",
+      "viewer_id": 1,
+      "reaction": "with_you"
+    }
+  ]
+}

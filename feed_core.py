@@ -54,6 +54,7 @@ def day_groups(cur, user_id: int, day) -> list:
         FROM dreams d
         JOIN dreams_steps s ON s.dream_id = d.id
         WHERE d.user_id = %s
+          AND d.is_public IS TRUE
           AND COALESCE(d.archived, false) = false
           AND COALESCE(s.deleted, false) = false
           AND s.deadline = %s
@@ -76,9 +77,10 @@ def day_groups(cur, user_id: int, day) -> list:
     return groups
 
 
-def day_is_complete(groups: list) -> bool:
+def day_is_explicit(groups: list) -> bool:
+    """Каждый открытый шаг дня явно выполнен или явно не выполнен."""
     steps = [step for dream in groups for step in dream["steps"]]
-    return bool(steps) and all(step["completed"] and not step["waived"] for step in steps)
+    return bool(steps) and all(step["completed"] or step["waived"] for step in steps)
 
 
 def _existing(cur, user_id: int, post_type: str, day):
@@ -97,7 +99,7 @@ def day_offer(cur, user_id: int, day=None) -> dict:
     groups = day_groups(cur, user_id, day)
     existing = _existing(cur, user_id, "day", day)
     return {
-        "ask": day_is_complete(groups) and existing is None,
+        "ask": day_is_explicit(groups) and existing is None,
         "date": day.isoformat(),
         "preview": {"dreams": groups},
     }
@@ -140,7 +142,8 @@ def publish_due_day_posts(cur, day=None) -> int:
         SELECT DISTINCT d.user_id
         FROM dreams d
         JOIN dreams_steps s ON s.dream_id = d.id
-        WHERE COALESCE(d.archived, false) = false
+        WHERE d.is_public IS TRUE
+          AND COALESCE(d.archived, false) = false
           AND COALESCE(s.deleted, false) = false
           AND s.deadline = %s
           AND NOT EXISTS (
@@ -178,8 +181,6 @@ def achievement_allowed(cur, user_id: int, dream_id: int, old_value, new_value) 
         return False, "no_change", None
     if _num(log["old_value"]) != _num(old_value) or _num(log["new_value"]) != _num(new_value):
         return False, "mismatch", None
-    if _num(log["old_value"]) is not None and _num(log["old_value"]) == _num(log["new_value"]):
-        return False, "unchanged", None
     existing = _existing(cur, user_id, "achievement", moscow_today())
     if existing and existing["status"] == "published":
         return False, "day_full", None

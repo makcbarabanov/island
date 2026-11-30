@@ -71,9 +71,19 @@ curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8001/dreams?user_id=1"
 # 1–2. в песочнице, после коммита
 git push origin main
 
-# 3. на проде
-ssh makc@188.225.44.48 'cd /home/makc/Apps/island && git pull --ff-only origin main && docker compose up -d --build'
+# 3. на проде: сначала метка отката, затем обновление
+ssh makc@188.225.44.48 'cd /home/makc/Apps/island && docker tag island-app:latest island-app:rollback && git pull --ff-only origin main && docker compose up -d --build'
 ```
+
+`island-app:rollback` — образ, который работал до этой сборки. Метка одна: новый деплой сменяет прошлую. Образы других проектов не трогать.
+
+После успешного smoke удалить только безымянные образы:
+
+```bash
+ssh makc@188.225.44.48 'docker image prune -f'
+```
+
+Если smoke не прошёл, очистку не запускать. `docker image prune -a` и `docker system prune` не использовать.
 
 Правило Cursor: `.cursor/rules/island-deploy.mdc`.
 
@@ -123,8 +133,17 @@ curl -sk -o /dev/null -w "%{http_code}" https://islanddream.ru/stat/api/snapshot
 
 ### Откат (если что-то пошло не так)
 
+Сначала вернуть сохранённый рабочий образ, без новой сборки:
+
 ```bash
 cd /home/makc/Apps/island
+docker tag island-app:rollback island-app:latest
+docker compose up -d
+```
+
+Если нужен и прошлый код:
+
+```bash
 git reflog -10
 git reset --hard <предыдущий_коммит>
 docker compose up -d --build
