@@ -1950,10 +1950,11 @@
             .dreams-mobile-list-card .card-text { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; }
             .dreams-mobile-list-card .card-meta { font-size: 12px; color: #666; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: 6px; }
             .dreams-mobile-list-card .card-meta-left { display: flex; align-items: center; }
-            .dreams-mobile-list-card .card-meta-center { flex: 1; text-align: center; }
+            .dreams-mobile-list-card .card-meta-center { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; }
             .dreams-mobile-list-card .card-meta-right { display: flex; align-items: center; gap: 4px; }
             .dreams-mobile-list-card .card-steps-trigger { cursor: pointer; text-decoration: underline; text-decoration-style: dotted; }
             .dreams-mobile-list-card .card-steps-trigger:hover { color: #2e7d32; }
+            .dreams-mobile-list-card .card-steps-add { width: auto; margin: 0; padding: 0; border: none; background: none; color: #2196F3; cursor: pointer; font-size: inherit; line-height: inherit; text-decoration: underline; white-space: nowrap; }
             .dreams-mobile-list-card .dream-edit-btn, .dreams-mobile-list-card .dream-delete-btn { background: none; border: none; cursor: pointer; padding: 4px; font-size: 1.1em; opacity: 0.7; }
             .dreams-mobile-list-card .dream-edit-btn:hover, .dreams-mobile-list-card .dream-delete-btn:hover { opacity: 1; }
             .dreams-mobile-list-card .dream-delete-btn { color: #c62828; }
@@ -3278,7 +3279,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">435</span>
+                    <span class="app-version" aria-hidden="true">436</span>
                 </div>
             </footer>
         </div>
@@ -10560,23 +10561,25 @@
                 var stepsCount = dreamSemanticStepGroups(steps).length;
                 var listOptsCompact = { canManage: !!canEdit, isReadOnly: !canEdit, compactSeries: true };
                 var stepsBody = '<div class="steps-list" data-dream-id="' + dreamId + '">' + buildDreamStepsCompactHtml(dreamId, steps, titleCounterMap, listOptsCompact) + '</div>';
-                var addStepRowTop = canEdit ? '<div class="add-step-accordion-row add-step-accordion-row--top" data-dream-id="' + dreamId + '"><button type="button" class="link add-step-btn">+ Добавить шаг</button></div>' : '';
-                var addStepRowBot = canEdit ? '<div class="add-step-accordion-row" data-dream-id="' + dreamId + '"><button type="button" class="link add-step-btn">+ Добавить шаг</button></div>' : '';
-                var accordionContent = addStepRowTop + stepsBody + addStepRowBot;
+                var accordionContent = stepsBody;
+                var addStepLink = canEdit ? '<button type="button" class="card-steps-add">+ Шаг</button>' : '';
                 var card = document.createElement('div');
                 card.className = 'dreams-mobile-list-card';
                 card.dataset.dreamId = dreamId;
                 var listProgress = dreamStepProgressMeta(d);
                 var thumbHtml = (d.has_photo && d.image_url) ? '<img class="dream-list-thumb" src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="" loading="lazy">' : '';
-                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main"><span class="card-text">' + escapeHtml(text) + '</span>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-meta-center"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + (d.measure_enabled ? (Math.round(listProgress.pct) + '%') : stepsCountWordRu(stepsCount)) + '</span></span><div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div></div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
+                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main"><span class="card-text">' + escapeHtml(text) + '</span>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-meta-center"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + (d.measure_enabled ? (Math.round(listProgress.pct) + '%') : stepsCountWordRu(stepsCount)) + '</span>' + addStepLink + '</span><div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div></div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
                 listEl.appendChild(card);
                 wireDreamRestoreButtons(card);
                 if (canEdit) {
                     card.querySelector('.dream-edit-btn').addEventListener('click', function(ev) { ev.stopPropagation(); openEditDreamModal(d); });
                     card.querySelector('.dream-delete-btn').addEventListener('click', function(ev) { ev.stopPropagation(); deleteDreamDirect(dreamId); });
                     var isFinCat = !!(d.category_obj && d.category_obj.code === 'finance');
-                    card.querySelectorAll('.card-accordion .add-step-btn').forEach(function(addStepBtn) {
-                        addStepBtn.addEventListener('click', function(ev) { ev.stopPropagation(); if (ENABLE_SPECIAL_STEPS_BOOKS_FINANCE && isFinCat) openAddStepFinanceModal(dreamId, d); else openAddStepModal(dreamId); });
+                    var addStepBtn = card.querySelector('.card-steps-add');
+                    if (addStepBtn) addStepBtn.addEventListener('click', function(ev) {
+                        ev.stopPropagation();
+                        if (ENABLE_SPECIAL_STEPS_BOOKS_FINANCE && isFinCat) openAddStepFinanceModal(dreamId, d);
+                        else openAddStepModal(dreamId);
                     });
                     var listRootMobile = card.querySelector('.card-accordion .steps-list');
                     wireDreamStepsCompact(listRootMobile, dreamId, steps, {
