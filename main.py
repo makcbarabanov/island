@@ -5645,7 +5645,6 @@ def roadmap_accept(body: RoadmapAccept):
     conn = None
     try:
         conn = get_db_connection()
-        conn.autocommit = False
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 f"UPDATE roadmap SET max_accepted = %s WHERE step = %s RETURNING {ROADMAP_COLUMNS}",
