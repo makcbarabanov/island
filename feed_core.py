@@ -5,12 +5,18 @@
 """
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from psycopg2.extras import Json
 
 MOSCOW = ZoneInfo("Europe/Moscow")
+
+
+def real_publish_enabled() -> bool:
+    """Настоящие публикации закрыты, пока запуск не включён явно."""
+    return os.getenv("FEED_REAL_PUBLISH", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def moscow_today():
@@ -98,6 +104,8 @@ def day_offer(cur, user_id: int, day=None) -> dict:
 
 
 def decide_day(cur, user_id: int, publish: bool, day=None) -> dict:
+    if not real_publish_enabled():
+        return {"ok": False, "reason": "not_launched"}
     day = day or moscow_today()
     groups = day_groups(cur, user_id, day)
     if not groups:
@@ -124,6 +132,8 @@ def decide_day(cur, user_id: int, publish: bool, day=None) -> dict:
 
 def publish_due_day_posts(cur, day=None) -> int:
     """23:59: опубликовать день, если человек не ответил «Нет» и поста ещё нет."""
+    if not real_publish_enabled():
+        return 0
     day = day or moscow_today()
     cur.execute(
         """
@@ -185,6 +195,8 @@ def achievement_allowed(cur, user_id: int, dream_id: int, old_value, new_value) 
 
 
 def publish_achievement(cur, user_id: int, dream_id: int, old_value, new_value) -> dict:
+    if not real_publish_enabled():
+        return {"ok": False, "reason": "not_launched"}
     ok, reason, payload = achievement_allowed(cur, user_id, dream_id, old_value, new_value)
     if not ok:
         return {"ok": False, "reason": reason}
