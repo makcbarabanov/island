@@ -1093,6 +1093,25 @@
         .cabinet-nav-link.active { background: #4CAF50; color: #fff; }
         .cabinet-nav-link.active:hover { color: #fff; background: #43a047; }
         .app-header-stats .stat-sep { margin: 0 2px; }
+        .app-header-stats { display: flex; align-items: flex-end; justify-content: space-between; width: 100%; }
+        .app-header-stats .stat-sep { display: none; }
+        .app-header-stats .cabinet-nav-link { flex: 1 1 0; min-width: 0; }
+        .cabinet-nav-island { flex-direction: column; gap: 0; padding: 1px 2px 2px; background: transparent; color: #2e7d32; }
+        .cabinet-nav-island img { width: 22px; height: 22px; object-fit: contain; display: block; }
+        .cabinet-nav-island span { font-size: 11px; line-height: 1.1; }
+        .cabinet-nav-island.active, .cabinet-nav-island.active:hover { background: transparent; color: #2e7d32; box-shadow: inset 0 -2px 0 #4CAF50; }
+        #header-link-reports.cabinet-nav-reports-ready { animation: step-share-ready-pulse 1.3s ease-in-out infinite; }
+        .island-feed { display: flex; flex-direction: column; gap: 10px; }
+        .island-card { background: #fff; border: 1px solid #e6e6e6; border-radius: 12px; padding: 12px 14px; }
+        .island-card h3 { margin: 0 0 4px; font-size: 16px; color: #243028; }
+        .island-meta { color: #777; font-size: 12px; margin: 0 0 8px; }
+        .island-empty { color: #667085; margin: 8px 2px 0; line-height: 1.45; }
+        .island-dream { margin: 8px 0 0; }
+        .island-dream b { display: block; margin-bottom: 2px; }
+        .island-step { margin: 0; font-size: 14px; color: #384250; }
+        #modal-feed-post .modal { max-width: 280px; text-align: center; }
+        #modal-feed-post h3 { margin-bottom: 14px; }
+        #modal-feed-post .modal-actions { justify-content: center; }
         /* В хедере всегда навигация «мечты | шаги | витрина»; старые счётчики (0/2 сбылось | 0 помог) не показываем ни на десктопе, ни на мобиле */
         #stat-dreams-ratio, #stat-helped-n { display: none !important; }
         .showcase-filter-link { color:#888; text-decoration:none; }
@@ -1437,6 +1456,7 @@
         .dreams-filter-btn:hover { opacity: 0.95; color: #333; }
         .dreams-filter-btn.active { border: none; box-shadow: none; background: #4CAF50; opacity: 1; color: #fff; }
         .dreams-view-toggle { display: none; margin-left: auto; align-items: center; gap: 2px; flex-shrink: 0; }
+        .dreams-view-toggle.hidden { display: none !important; }
         .dreams-view-toggle button { width: auto; min-width: 30px; height: 26px; padding: 2px 7px; margin: 0; border: 0; border-radius: 7px; background: transparent; color: #667085; cursor: pointer; }
         .dreams-view-toggle button.active { background: #e8f5e9; color: #2e7d32; }
         .dream-form-field { margin-top: 12px; }
@@ -2384,7 +2404,8 @@
                 <div class="app-header-top">
                     <div class="app-header-name-row">
                         <div class="app-header-name" id="profile-full_name">—</div>
-                        <div class="app-header-name-actions" role="group" aria-label="Уведомления, библиотека и личный кабинет">
+                        <div class="app-header-name-actions" role="group" aria-label="Отчёты, уведомления, библиотека и личный кабинет">
+                        <button type="button" id="header-link-reports" class="app-header-bell app-header-bell-next-to-name" aria-label="Отчёты по дням" title="Отчёты по дням">✈️<span id="header-reports-dot" class="app-header-reports-dot hidden" aria-hidden="true"></span></button>
                         <button type="button" id="header-bell" class="app-header-bell app-header-bell-next-to-name" aria-label="Уведомления" title="Уведомления"><span class="app-header-bell-icon">🔔</span><span id="header-bell-dot" class="app-header-bell-dot hidden"></span></button>
                         <button type="button" id="header-books" class="app-header-bell app-header-bell-next-to-name" aria-label="Библиотека" title="Библиотека"><span class="app-header-bell-icon">📚</span></button>
                         <button type="button" id="header-cabinet" class="app-header-bell app-header-bell-next-to-name" aria-label="Личный кабинет" title="Личный кабинет"><span class="app-header-bell-icon">⚙️</span><span id="header-cabinet-dot" class="app-header-bell-dot hidden"></span></button>
@@ -2392,7 +2413,7 @@
                     </div>
                 </div>
                 <div class="app-header-stats">
-                    <span id="header-link-dreams" class="stat-clickable cabinet-nav-link active" role="button" tabindex="0" title="Мои мечты / Мечты бадди">мечты</span><span class="stat-sep"> | </span><span id="header-link-steps" class="stat-clickable cabinet-nav-link" role="button" tabindex="0" title="Шаги">шаги</span><span class="stat-sep"> | </span><span class="cabinet-nav-reports-wrap"><span id="header-link-reports" class="stat-clickable cabinet-nav-link" role="button" tabindex="0" title="Отчёты по дням">✈️</span><span id="header-reports-dot" class="app-header-reports-dot hidden" aria-hidden="true"></span></span><span class="stat-sep"> | </span><span id="header-link-diary" class="stat-clickable cabinet-nav-link" role="button" tabindex="0" title="Дневник шагов">дневник</span><span class="stat-sep"> | </span><span id="header-link-showcase" class="stat-clickable cabinet-nav-link" role="button" tabindex="0" title="Витрина мечт">витрина</span>
+                    <span id="header-link-dreams" class="stat-clickable cabinet-nav-link" role="button" tabindex="0" title="Мои мечты / Мечты бадди">Мечты</span><span id="header-link-steps" class="stat-clickable cabinet-nav-link" role="button" tabindex="0" title="Шаги">Шаги</span><span id="header-link-island" class="stat-clickable cabinet-nav-link cabinet-nav-island active" role="button" tabindex="0" title="Лента"><img src="/assets/ui/island-palm.png" alt="" width="22" height="22"><span>Остров</span></span><span id="header-link-diary" class="stat-clickable cabinet-nav-link" role="button" tabindex="0" title="Дневник шагов">Дневник</span><span id="header-link-showcase" class="stat-clickable cabinet-nav-link" role="button" tabindex="0" title="Витрина мечт">Витрина</span>
                     <span id="stat-dreams-ratio" class="stat-num hidden" aria-hidden="true"></span><span id="stat-helped-n" class="stat-num hidden" aria-hidden="true"></span>
                 </div>
             </header>
@@ -2459,6 +2480,9 @@
             <div id="profile-loading" class="hidden" style="padding:24px;text-align:center;color:#666;">Загрузка кабинета…</div>
             <!-- Контент: таблица мечт, Бадди или Шаги -->
             <div class="app-content">
+                <div id="island-block" class="hidden">
+                    <div id="island-feed" class="island-feed"></div>
+                </div>
                 <div id="dreams-block">
                     <div class="dreams-table-wrap">
                         <table id="dreams-table" class="dreams-table">
@@ -2976,6 +3000,15 @@
                     </div>
                 </div>
             </div>
+            <div id="modal-feed-post" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-feed-post-title">
+                <div class="modal">
+                    <h3 id="modal-feed-post-title">Постим?</h3>
+                    <div class="modal-actions">
+                        <button type="button" id="feed-post-no">Нет</button>
+                        <button type="button" id="feed-post-yes">Да</button>
+                    </div>
+                </div>
+            </div>
             <div id="modal-archive-dream" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-archive-dream-title" aria-describedby="modal-archive-dream-text">
                 <div class="modal">
                     <h3 id="modal-archive-dream-title">Отправить мечту в архив?</h3>
@@ -3307,7 +3340,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">441</span>
+                    <span class="app-version" aria-hidden="true">442</span>
                 </div>
             </footer>
         </div>
@@ -3645,7 +3678,9 @@
             box.appendChild(wrap);
         }
         function rememberCabinetSectionBeforeProfile() {
-            if (!document.getElementById('dreams-block').classList.contains('hidden')) lastCabinetSection = 'dreams';
+            var islandBlock = document.getElementById('island-block');
+            if (islandBlock && !islandBlock.classList.contains('hidden')) lastCabinetSection = 'island';
+            else if (!document.getElementById('dreams-block').classList.contains('hidden')) lastCabinetSection = 'dreams';
             else if (!document.getElementById('buddy-block').classList.contains('hidden')) lastCabinetSection = 'buddy';
             else if (!document.getElementById('steps-block').classList.contains('hidden')) lastCabinetSection = stepsViewIsBuddy ? 'steps-buddy' : 'steps';
             else if (document.getElementById('reports-block') && !document.getElementById('reports-block').classList.contains('hidden')) lastCabinetSection = 'reports';
@@ -3928,7 +3963,8 @@
             if (sid === currentUser.id) {
                 headerView = 'me';
                 applyHeaderView();
-                if (lastCabinetSection === 'buddy' || lastCabinetSection === 'steps-buddy') switchMenu('dreams');
+                if (lastCabinetSection === 'island') switchMenu('island');
+                else if (lastCabinetSection === 'buddy' || lastCabinetSection === 'steps-buddy') switchMenu('dreams');
                 else if (lastCabinetSection === 'steps') switchMenu('steps');
                 else if (lastCabinetSection === 'reports') switchMenu('reports');
                 else if (lastCabinetSection === 'diary') switchMenu('diary');
@@ -4350,6 +4386,8 @@
             if (appContent) appContent.classList.remove('hidden');
             if (window.location.hash === '#showcase' && currentUser) {
                 switchMenu('showcase');
+            } else if (currentUser) {
+                switchMenu('island');
             } else {
                 loadShowcaseCounts();
             }
@@ -4372,7 +4410,7 @@
             }
         }
 
-        var lastCabinetSection = 'dreams';
+        var lastCabinetSection = 'island';
         /** Раздел кабинета для `switchMenu` после `refreshAfterDreamChange` (снимок в момент вызова рефреша). См. Readme/UI-standards.md — «Возврат в рабочую область». */
         var restoreSectionAfterStepSave = null;
         /** { dreamId: number, targets: Array<{id:number}> } — подтверждение «Завершить все» для серии. */
@@ -4699,22 +4737,24 @@
         function updateCabinetNavActive(section) {
             var d = document.getElementById('header-link-dreams');
             var s = document.getElementById('header-link-steps');
-            var rep = document.getElementById('header-link-reports');
+            var island = document.getElementById('header-link-island');
             var di = document.getElementById('header-link-diary');
             var v = document.getElementById('header-link-showcase');
             if (!d || !s || !v) return;
             d.classList.remove('active');
             s.classList.remove('active');
-            if (rep) rep.classList.remove('active');
+            if (island) island.classList.remove('active');
             if (di) di.classList.remove('active');
             v.classList.remove('active');
-                if (section === 'dreams' || section === 'buddy' || section === 'profile-edit') d.classList.add('active');
+            if (section === 'island') { if (island) island.classList.add('active'); }
+            else if (section === 'dreams' || section === 'buddy' || section === 'profile-edit') d.classList.add('active');
             else if (section === 'steps' || section === 'steps-buddy') s.classList.add('active');
-            else if (section === 'reports' && rep) rep.classList.add('active');
             else if (section === 'diary' && di) di.classList.add('active');
             else if (section === 'showcase') v.classList.add('active');
         }
         function switchMenu(section) {
+            var islandBlock = document.getElementById('island-block');
+            if (islandBlock) islandBlock.classList.add('hidden');
             document.getElementById('dreams-block').classList.add('hidden');
             document.getElementById('buddy-block').classList.add('hidden');
             document.getElementById('steps-block').classList.add('hidden');
@@ -4751,7 +4791,7 @@
                 if (titleRowEl) titleRowEl.classList.remove('hidden');
                 if (sectionTitleEl) {
                     sectionTitleEl.classList.remove('hidden');
-                    sectionTitleEl.textContent = section === 'dreams' ? 'Мои мечты' : (section === 'buddy' ? 'Мечты бадди' : (section === 'notifications' ? 'Уведомления' : (section === 'reports' ? 'Отчёты' : (section === 'steps' || section === 'steps-buddy' ? 'Шаги' : (section === 'diary' ? 'Дневник шагов' : (section === 'library' ? 'Библиотека' : (section === 'profile-edit' ? getProfileCabinetTitle() : 'Мои мечты')))))));
+                    sectionTitleEl.textContent = section === 'island' ? 'Остров' : (section === 'dreams' ? 'Мои мечты' : (section === 'buddy' ? 'Мечты бадди' : (section === 'notifications' ? 'Уведомления' : (section === 'reports' ? 'Отчёты' : (section === 'steps' || section === 'steps-buddy' ? 'Шаги' : (section === 'diary' ? 'Дневник шагов' : (section === 'library' ? 'Библиотека' : (section === 'profile-edit' ? getProfileCabinetTitle() : 'Остров'))))))));
                 }
                 if (dreamsFilterEl) dreamsFilterEl.classList.toggle('hidden', section !== 'dreams' && section !== 'buddy');
                 if (dreamsViewToggleEl) dreamsViewToggleEl.classList.toggle('hidden', section !== 'dreams' && section !== 'buddy');
@@ -4779,7 +4819,11 @@
             } else {
                 loadShowcaseCounts();
             }
-            if (section === 'dreams') {
+            if (section === 'island') {
+                lastCabinetSection = 'island';
+                if (islandBlock) islandBlock.classList.remove('hidden');
+                loadIslandFeed();
+            } else if (section === 'dreams') {
                 lastCabinetSection = 'dreams';
                 if (currentUser) lastStepsForDiary = { userId: currentUser.id, isBuddy: false };
                 dreamEditContext.ownerId = currentUser ? currentUser.id : 0;
@@ -7753,6 +7797,13 @@
                 if ((e.key === 'Enter' || e.key === ' ') && currentUser) { e.preventDefault(); switchMenu('reports'); }
             });
         }
+        var headerLinkIsland = document.getElementById('header-link-island');
+        if (headerLinkIsland) {
+            headerLinkIsland.addEventListener('click', function() { if (!currentUser) return; switchMenu('island'); });
+            headerLinkIsland.addEventListener('keydown', function(e) {
+                if ((e.key === 'Enter' || e.key === ' ') && currentUser) { e.preventDefault(); switchMenu('island'); }
+            });
+        }
         var headerLinkDiary = document.getElementById('header-link-diary');
         if (headerLinkDiary) {
             headerLinkDiary.addEventListener('click', function() { if (!currentUser) return; switchMenu('diary'); });
@@ -10172,7 +10223,9 @@
                     alert(e.detail || 'Ошибка');
                     return;
                 }
+                var savedMeasure = await res.json();
                 await refreshAfterDreamChange();
+                if (savedMeasure && savedMeasure.log) maybeOfferAchievement(dreamId, savedMeasure.log.old_value, savedMeasure.log.new_value);
             } catch (err) {
                 alert('Ошибка сети');
             }
@@ -11024,6 +11077,8 @@
             errDiv.textContent = '';
             errDiv.classList.add('hidden');
             if (btn) btn.disabled = true;
+            var previousDream = (currentUserDreamsCache || []).find(function(item) { return Number(item.id) === dreamId; });
+            var previousMeasure = previousDream ? previousDream.measure_current : null;
             try {
                 var measureBody = dreamMeasurePayload('edit');
                 var isPrivate = getVisibilityTogglePrivate('edit-dream-visibility-toggle');
@@ -11066,6 +11121,9 @@
                 closeEditDreamModal();
                 dreamIdToRestoreAfterRefresh = dreamId;
                 refreshAfterDreamChange();
+                if (measureBody.measure_enabled && previousMeasure != null && measureBody.measure_current != null && Number(previousMeasure) !== Number(measureBody.measure_current)) {
+                    maybeOfferAchievement(dreamId, Number(previousMeasure), Number(measureBody.measure_current));
+                }
             } catch (e) {
                 errDiv.textContent = e.message || 'Ошибка сети';
                 errDiv.classList.remove('hidden');
@@ -13015,6 +13073,110 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 onDone(data);
             } catch (e) { alert('Ошибка сети'); if (optBtn) { optBtn.disabled = false; if (optBtn.dataset.restoreText) optBtn.textContent = optBtn.dataset.restoreText; } }
         }
+        var feedPostPrompt = null;
+        function moscowFeedDate(date) {
+            return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date || new Date());
+        }
+        function formatFeedWhen(iso) {
+            var d = new Date(iso || '');
+            if (isNaN(d.getTime())) return '';
+            return d.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+        function formatFeedDelta(value) {
+            if (value == null || value === '') return '';
+            var n = Number(value);
+            if (!isFinite(n)) return '';
+            var text = Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+            return (n > 0 ? '+' : '') + text;
+        }
+        function renderIslandPosts(posts) {
+            var host = document.getElementById('island-feed');
+            if (!host) return;
+            if (!posts || !posts.length) {
+                host.innerHTML = '<p class="island-empty">Лента пока пуста. Здесь появятся «День в пути» и «Достижение».</p>';
+                return;
+            }
+            host.innerHTML = posts.map(function(post) {
+                var payload = post.payload || {};
+                var head = '<h3>' + (post.type === 'achievement' ? 'Достижение' : 'День в пути') + '</h3><p class="island-meta">' + escapeHtml(post.author || '') + (post.created_at ? ' · ' + escapeHtml(formatFeedWhen(post.created_at)) : '') + '</p>';
+                if (post.type === 'achievement') {
+                    var unit = payload.unit ? ' ' + payload.unit : '';
+                    return '<article class="island-card">' + head + '<p class="island-dream"><b>' + escapeHtml(payload.title || 'Мечта') + '</b></p><p class="island-step">Было: ' + escapeHtml(String(payload.old == null ? '—' : payload.old)) + escapeHtml(unit) + '</p><p class="island-step">Стало: ' + escapeHtml(String(payload.new == null ? '—' : payload.new)) + escapeHtml(unit) + '</p><p class="island-step">Изменение: ' + escapeHtml(formatFeedDelta(payload.delta) || '—') + escapeHtml(unit) + '</p></article>';
+                }
+                var dreams = (payload.dreams || []).map(function(dream) {
+                    var steps = (dream.steps || []).map(function(step) {
+                        var mark = step.completed ? 'выполнен' : 'запланирован';
+                        return '<p class="island-step">' + escapeHtml(step.title || 'Шаг') + ' — ' + mark + '</p>';
+                    }).join('');
+                    return '<div class="island-dream"><b>' + escapeHtml(dream.title || 'Мечта') + '</b>' + steps + '</div>';
+                }).join('');
+                return '<article class="island-card">' + head + dreams + '</article>';
+            }).join('');
+        }
+        async function loadIslandFeed() {
+            var host = document.getElementById('island-feed');
+            if (!currentUser) return;
+            try {
+                var res = await fetch(API_BASE_URL + '/feed', { cache: 'no-store' });
+                if (res.status === 401) { if (host) host.innerHTML = '<p class="island-empty">Войдите снова, чтобы открыть ленту.</p>'; return; }
+                if (!res.ok) { if (host) host.innerHTML = '<p class="island-empty">Не удалось открыть ленту.</p>'; return; }
+                var data = await res.json();
+                renderIslandPosts(data.posts || []);
+            } catch (e) {
+                if (host) host.innerHTML = '<p class="island-empty">Не удалось открыть ленту.</p>';
+            }
+        }
+        function openFeedPrompt(prompt) {
+            feedPostPrompt = prompt;
+            var modal = document.getElementById('modal-feed-post');
+            if (modal) modal.classList.remove('hidden');
+        }
+        function closeFeedPrompt() {
+            var modal = document.getElementById('modal-feed-post');
+            if (modal) modal.classList.add('hidden');
+            feedPostPrompt = null;
+        }
+        async function answerFeedPrompt(publish) {
+            var prompt = feedPostPrompt;
+            closeFeedPrompt();
+            if (!prompt) return;
+            if (prompt.kind === 'achievement' && !publish) return;
+            var url = prompt.kind === 'day' ? '/feed/day' : '/feed/achievement';
+            var body = prompt.kind === 'day' ? { publish: !!publish } : { dream_id: prompt.dreamId, old_value: prompt.old, new_value: prompt.new };
+            try {
+                var res = await fetch(API_BASE_URL + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                if (publish && res.ok) {
+                    var block = document.getElementById('island-block');
+                    if (block && !block.classList.contains('hidden')) loadIslandFeed();
+                }
+            } catch (e) {}
+        }
+        async function maybeOfferDayPost() {
+            if (!currentUser || (dreamEditContext && dreamEditContext.viewerId != null)) return;
+            try {
+                var res = await fetch(API_BASE_URL + '/feed/day/offer', { method: 'POST' });
+                if (!res.ok) return;
+                var data = await res.json();
+                if (data && data.ask) openFeedPrompt({ kind: 'day' });
+            } catch (e) {}
+        }
+        async function maybeOfferAchievement(dreamId, oldValue, newValue) {
+            if (!currentUser || (dreamEditContext && dreamEditContext.viewerId != null)) return;
+            if (oldValue != null && Number(oldValue) === Number(newValue)) return;
+            try {
+                var res = await fetch(API_BASE_URL + '/feed', { cache: 'no-store' });
+                if (!res.ok) return;
+                var data = await res.json();
+                var today = moscowFeedDate();
+                var taken = (data.posts || []).some(function(post) { return post.type === 'achievement' && post.date === today; });
+                if (taken) return;
+                openFeedPrompt({ kind: 'achievement', dreamId: Number(dreamId), old: oldValue == null ? null : Number(oldValue), new: Number(newValue) });
+            } catch (e) {}
+        }
+        var feedYes = document.getElementById('feed-post-yes');
+        var feedNo = document.getElementById('feed-post-no');
+        if (feedYes) feedYes.addEventListener('click', function() { answerFeedPrompt(true); });
+        if (feedNo) feedNo.addEventListener('click', function() { answerFeedPrompt(false); });
         async function saveStepCompleted(dreamId, stepId, completed) {
             try {
                 var didSC = Number(dreamId), sidSC = Number(stepId);
@@ -13027,6 +13189,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     row.completed = !!data.step.completed;
                     row.waived = !!data.step.waived;
                 }
+                if (completed) maybeOfferDayPost();
             } catch (e) {
                 alert((e && e.message) || 'Ошибка сети');
                 throw e;

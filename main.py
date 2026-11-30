@@ -48,6 +48,13 @@ from buddy_alerts_core import (
     mark_buddy_notification_read,
 )
 from vk.events import insert_event as vk_insert_event
+from feed_core import (
+    day_offer,
+    decide_day,
+    ensure_feed_posts,
+    list_own_posts,
+    publish_achievement,
+)
 
 # bcrypt принимает пароль не длиннее 72 байт; длинные обрезаем, чтобы не было 500 при входе/регистрации
 def _step_title_series_key(title: Optional[str]) -> str:
@@ -623,6 +630,14 @@ class DreamUpdate(BaseModel):
 
 class MeasureUpdate(BaseModel):
     value: Decimal
+
+class FeedDayBody(BaseModel):
+    publish: bool
+
+class FeedAchievementBody(BaseModel):
+    dream_id: int
+    old_value: Optional[float] = None
+    new_value: float
 
 class StepCreate(BaseModel):
     title: str
@@ -3955,6 +3970,77 @@ def update_dream_measure(dream_id: int, body: MeasureUpdate, user_id: int, viewe
         if conn:
             conn.rollback()
         raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        _return_conn(conn)
+
+
+@app.get("/feed")
+def list_feed(request: Request):
+    """Свои опубликованные посты. Чужие мечты этим маршрутом не отдаются."""
+    actor_id = _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            ensure_feed_posts(cur)
+            conn.commit()
+            return {"posts": list_own_posts(cur, actor_id)}
+    finally:
+        _return_conn(conn)
+
+
+@app.post("/feed/day/offer")
+def feed_day_offer(request: Request):
+    """Спросить «Постим?», только если все шаги сегодняшнего дня уже отмечены выполненными."""
+    actor_id = _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            ensure_feed_posts(cur)
+            offer = day_offer(cur, actor_id)
+            conn.commit()
+            return offer
+    finally:
+        _return_conn(conn)
+
+
+@app.post("/feed/day")
+def feed_day_decide(body: FeedDayBody, request: Request):
+    """Да — опубликовать «День в пути». Нет — не публиковать и не создавать тот же пост в 23:59."""
+    actor_id = _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            ensure_feed_posts(cur)
+            result = decide_day(cur, actor_id, bool(body.publish))
+            conn.commit()
+            return result
+    except Exception:
+        if conn:
+            conn.rollback()
+        raise
+    finally:
+        _return_conn(conn)
+
+
+@app.post("/feed/achievement")
+def feed_achievement(body: FeedAchievementBody, request: Request):
+    """Одна публикация «Достижение» в день. Числа берутся из уже сохранённого журнала, не из клиента."""
+    actor_id = _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            ensure_feed_posts(cur)
+            result = publish_achievement(cur, actor_id, body.dream_id, body.old_value, body.new_value)
+            conn.commit()
+            return result
+    except Exception:
+        if conn:
+            conn.rollback()
+        raise
     finally:
         _return_conn(conn)
 

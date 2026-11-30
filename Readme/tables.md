@@ -450,9 +450,25 @@ UNIQUE(user_id, dream_id). Индексы: `idx_user_dream_help_intent_user`, `i
 
 ---
 
+## feed_posts
+
+Свои публикации Ленты. Чужие строки этим экраном не читаются. `post_date` — календарный день Europe/Moscow. «Нет» на «День в пути» пишет `declined` и занимает единственную строку дня, чтобы 23:59 не создало дубль. «Нет» на «Достижение» строку не пишет.
+
+| Поле | Тип | Смысл |
+| --- | --- | --- |
+| `id` | BIGSERIAL PK | |
+| `user_id` | INTEGER NOT NULL | автор, только он видит строку в Ленте |
+| `post_type` | TEXT | `day` или `achievement` |
+| `post_date` | DATE | московский день |
+| `status` | TEXT | `published` или `declined` |
+| `payload` | JSONB | мечты и шаги дня, либо было / стало / разница |
+| `created_at` | TIMESTAMPTZ | время появления |
+
+Уникальность: `(user_id, post_type, post_date)`.
+
 ## Актуальные таблицы (без префикса _old_)
 
-Приложение ОСТРОВ использует: **users**, **dreams**, **dreams_log**, **dreams_categories**, **dreams_statuses**, **dreams_steps**, **dream_books**, **dream_books_log**, **buddy_requests**, **user_buddy_links**, **user_dream_views**, **user_dream_favorites**, **user_dream_likes**, **app_data_flags**, **dream_favorite_notifications**, **buddy_step_daily_reports**, **buddy_alert_notifications**, **buddy_daily_digest_runs**, **user_dream_help_intent**, **steps_rules**, **roadmap**, **telegram_chat_events**, **vk_community_events**. Остальные таблицы в схеме `public` считаются неиспользуемыми.
+Приложение ОСТРОВ использует: **users**, **dreams**, **dreams_log**, **dreams_categories**, **dreams_statuses**, **dreams_steps**, **dream_books**, **dream_books_log**, **buddy_requests**, **user_buddy_links**, **user_dream_views**, **user_dream_favorites**, **user_dream_likes**, **app_data_flags**, **dream_favorite_notifications**, **buddy_step_daily_reports**, **buddy_alert_notifications**, **buddy_daily_digest_runs**, **user_dream_help_intent**, **steps_rules**, **roadmap**, **telegram_chat_events**, **vk_community_events**, **feed_posts**. Остальные таблицы в схеме `public` считаются неиспользуемыми.
 
 ## Таблицы с префиксом _old_
 
