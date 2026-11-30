@@ -3278,7 +3278,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">434</span>
+                    <span class="app-version" aria-hidden="true">435</span>
                 </div>
             </footer>
         </div>
@@ -10557,7 +10557,7 @@
                 if (/эльбрус/i.test(text)) categoryDisplay = '🏔️';
                 var steps = sortStepsByDeadline((d.steps || []).filter(function(s) { return !s.deleted; }));
                 var titleCounterMap = buildStepTitleCounterMap(steps);
-                var stepsCount = steps.length;
+                var stepsCount = dreamSemanticStepGroups(steps).length;
                 var listOptsCompact = { canManage: !!canEdit, isReadOnly: !canEdit, compactSeries: true };
                 var stepsBody = '<div class="steps-list" data-dream-id="' + dreamId + '">' + buildDreamStepsCompactHtml(dreamId, steps, titleCounterMap, listOptsCompact) + '</div>';
                 var addStepRowTop = canEdit ? '<div class="add-step-accordion-row add-step-accordion-row--top" data-dream-id="' + dreamId + '"><button type="button" class="link add-step-btn">+ Добавить шаг</button></div>' : '';
@@ -10568,7 +10568,7 @@
                 card.dataset.dreamId = dreamId;
                 var listProgress = dreamStepProgressMeta(d);
                 var thumbHtml = (d.has_photo && d.image_url) ? '<img class="dream-list-thumb" src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="" loading="lazy">' : '';
-                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main"><span class="card-text">' + escapeHtml(text) + '</span>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-meta-center"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + (d.measure_enabled ? (Math.round(listProgress.pct) + '%') : (stepsCount + ' шаг' + (stepsCount === 1 ? '' : (stepsCount >= 2 && stepsCount <= 4 ? 'а' : 'ов')))) + '</span></span><div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div></div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
+                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main"><span class="card-text">' + escapeHtml(text) + '</span>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-meta-center"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + (d.measure_enabled ? (Math.round(listProgress.pct) + '%') : stepsCountWordRu(stepsCount)) + '</span></span><div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div></div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
                 listEl.appendChild(card);
                 wireDreamRestoreButtons(card);
                 if (canEdit) {
