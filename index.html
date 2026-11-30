@@ -133,6 +133,7 @@
         .dreams-table .dream-steps-td { font-variant-numeric: tabular-nums; }
         .dreams-table .dream-text { min-width: 0; word-break: break-word; }
         .dreams-table .dream-deadline, .dreams-table .dream-price { font-size: calc(1em - 2px); white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; padding: 6px 6px; }
+        .dreams-table .dreams-col--deadline, .dreams-table th:nth-child(4), .dreams-table td.dream-deadline { display: none; }
         .dream-step-inline { display: block; text-align: center; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 4px 6px; border-radius: 4px; box-sizing: border-box; }
         .dreams-mobile-list-card .card-progress { margin: 6px 0 2px; }
         .dreams-mobile-card .card-progress { margin: 6px 0 4px; }
@@ -3306,7 +3307,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">440</span>
+                    <span class="app-version" aria-hidden="true">441</span>
                 </div>
             </footer>
         </div>
@@ -5784,7 +5785,7 @@
                 } else {
                 var author = document.createElement('div');
                 author.className = 'showcase-author';
-                author.textContent = '👤 ' + (d.user_name || 'Участник') + (d.date ? ' · ' + formatDeadlineDisplay(String(d.date).slice(0, 10)) : '');
+                author.textContent = '👤 ' + (d.user_name || 'Участник');
                 var dreamText = document.createElement('div');
                 dreamText.className = 'showcase-dream';
                 dreamText.textContent = (d.dream || '').slice(0, 200) + ((d.dream || '').length > 200 ? '…' : '');
@@ -8318,9 +8319,7 @@
             return ' к ' + display;
         }
         function buildDreamCardTitleHtml(text, deadlineRaw) {
-            var base = (text || '').trim() || '—';
-            var suffix = dreamDeadlineTitleSuffix(base, deadlineRaw);
-            return escapeHtml(base) + (suffix ? '<span class="dream-title-deadline">' + escapeHtml(suffix) + '</span>' : '');
+            return escapeHtml((text || '').trim() || '—');
         }
         function formatTimeHM(s) {
             var raw = (s || '').toString().trim();
@@ -10583,7 +10582,6 @@
             var canEdit = (blockId === 'dreams' && dreamEditContext.viewerId == null) || (blockId === 'buddy' && selectedSubjectCanWrite());
             dreams.forEach(function(d, i) {
                 var text = typeof d === 'string' ? d : (d.title || d.dream || '').trim() || '—';
-                var deadline = formatDeadlineDisplay((d.deadline || '').toString().slice(0, 10) || '');
                 var dreamId = d.id;
                 var categoryIcon = (d.category_obj && (d.category_obj.icon || '').trim()) || '';
                 var categoryLabel = (d.category_obj && (d.category_obj.label_ru || d.category_obj.code || '').trim()) || '';
@@ -10603,7 +10601,7 @@
                 var photoInner = (d.has_photo && d.image_url) ? '<img src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="" loading="lazy">' : '<svg class="dream-list-photo-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="10" r="1.4" fill="currentColor"/><path d="M7 16l3.2-3.2 2.2 2.2L16 11l4 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' + (canEdit ? '<span class="dream-list-photo-caption">Добавить фото</span>' : '');
                 var thumbHtml = canEdit ? '<button type="button" class="dream-list-photo-slot' + (d.has_photo && d.image_url ? '' : ' dream-list-photo-empty') + '" aria-label="' + (d.has_photo ? 'Заменить фото' : 'Добавить фото') + '">' + photoInner + '</button>' : '<div class="dream-list-photo-slot' + (d.has_photo && d.image_url ? '' : ' dream-list-photo-empty') + '">' + photoInner + '</div>';
                 var stepsLabel = d.measure_enabled ? (Math.round(listProgress.pct) + '%') : stepsCountWordRu(stepsCount);
-                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main">' + buildDreamReactionCountsHtml(d) + '<span class="card-text">' + escapeHtml(text) + '</span>' + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div></div></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-steps-count"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + stepsLabel + '</span></span>' + (canEdit ? '<span class="card-steps-add-slot">' + addStepLink + '</span>' : '') + '<div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
+                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main">' + buildDreamReactionCountsHtml(d) + '<span class="card-text">' + escapeHtml(text) + '</span>' + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div></div></div><div class="card-meta"><span class="card-meta-left"></span><span class="card-steps-count"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + stepsLabel + '</span></span>' + (canEdit ? '<span class="card-steps-add-slot">' + addStepLink + '</span>' : '') + '<div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
                 listEl.appendChild(card);
                 wireDreamRestoreButtons(card);
                 if (canEdit) {
