@@ -69,6 +69,12 @@
             background-color: var(--island-accent); color: white; border: none; border-radius: 4px; cursor: pointer;
         }
         button:hover { opacity: 0.8; }
+        button.island-compact-action {
+            width: auto; margin: 0; padding: 3px 9px; min-height: 28px; box-sizing: border-box;
+            border-radius: 999px; border: 1px solid #cfe3d1; background: #fff; color: var(--island-accent-dark);
+            font-size: 12px; line-height: 1.2; font-weight: 600; white-space: nowrap; box-shadow: none; opacity: 1;
+        }
+        button.island-compact-action:hover { background: var(--island-accent-soft); border-color: var(--island-accent-border); opacity: 1; }
         .hidden { display: none; }
         .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
         /* Хедер только в кабинете: на лендинге (вход/регистрация) блок кабинета скрыт */
@@ -1954,7 +1960,6 @@
             .dreams-mobile-list-card .card-meta-right { display: flex; align-items: center; gap: 4px; }
             .dreams-mobile-list-card .card-steps-trigger { cursor: pointer; text-decoration: underline; text-decoration-style: dotted; }
             .dreams-mobile-list-card .card-steps-trigger:hover { color: #2e7d32; }
-            .dreams-mobile-list-card .card-steps-add { width: auto; margin: 0; padding: 0; border: none; background: none; color: #2196F3; cursor: pointer; font-size: inherit; line-height: inherit; text-decoration: underline; white-space: nowrap; }
             .dreams-mobile-list-card .dream-edit-btn, .dreams-mobile-list-card .dream-delete-btn { background: none; border: none; cursor: pointer; padding: 4px; font-size: 1.1em; opacity: 0.7; }
             .dreams-mobile-list-card .dream-edit-btn:hover, .dreams-mobile-list-card .dream-delete-btn:hover { opacity: 1; }
             .dreams-mobile-list-card .dream-delete-btn { color: #c62828; }
@@ -3279,7 +3284,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">436</span>
+                    <span class="app-version" aria-hidden="true">437</span>
                 </div>
             </footer>
         </div>
@@ -10562,7 +10567,7 @@
                 var listOptsCompact = { canManage: !!canEdit, isReadOnly: !canEdit, compactSeries: true };
                 var stepsBody = '<div class="steps-list" data-dream-id="' + dreamId + '">' + buildDreamStepsCompactHtml(dreamId, steps, titleCounterMap, listOptsCompact) + '</div>';
                 var accordionContent = stepsBody;
-                var addStepLink = canEdit ? '<button type="button" class="card-steps-add">+ Шаг</button>' : '';
+                var addStepLink = canEdit ? '<button type="button" class="card-steps-add island-compact-action">+ Шаг</button>' : '';
                 var card = document.createElement('div');
                 card.className = 'dreams-mobile-list-card';
                 card.dataset.dreamId = dreamId;
