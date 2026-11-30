@@ -3306,7 +3306,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">439</span>
+                    <span class="app-version" aria-hidden="true">440</span>
                 </div>
             </footer>
         </div>
@@ -10608,7 +10608,42 @@
                 wireDreamRestoreButtons(card);
                 if (canEdit) {
                     var photoSlot = card.querySelector('button.dream-list-photo-slot');
-                    if (photoSlot) photoSlot.addEventListener('click', function(ev) { ev.stopPropagation(); openEditDreamModal(d); });
+                    if (photoSlot) {
+                        var photoInput = document.createElement('input');
+                        photoInput.type = 'file';
+                        photoInput.accept = 'image/jpeg,image/png,image/webp';
+                        photoInput.className = 'hidden';
+                        card.appendChild(photoInput);
+                        photoSlot.addEventListener('click', function(ev) {
+                            ev.stopPropagation();
+                            photoInput.value = '';
+                            photoInput.click();
+                        });
+                        photoInput.addEventListener('change', async function() {
+                            var file = photoInput.files && photoInput.files[0];
+                            if (!file) return;
+                            photoSlot.disabled = true;
+                            try {
+                                var res = await uploadDreamPhoto(dreamId, file);
+                                if (!res.ok) {
+                                    var photoError = await res.json().catch(function() { return {}; });
+                                    if (res.status === 401) { clearSessionAndShowLogin(photoError.detail || 'Войдите снова для работы с фото.'); return; }
+                                    showDreamNotice(photoError.detail || 'Не удалось сохранить фото');
+                                    return;
+                                }
+                                var saved = await res.json();
+                                d.has_photo = true;
+                                d.image_url = saved.image_url || d.image_url;
+                                photoSlot.classList.remove('dream-list-photo-empty');
+                                photoSlot.setAttribute('aria-label', 'Заменить фото');
+                                photoSlot.innerHTML = '<img src="' + escapeAttr(API_BASE_URL + d.image_url + '?v=' + Date.now()) + '" alt="">';
+                            } catch (e) {
+                                showDreamNotice(e.message || 'Не удалось сохранить фото');
+                            } finally {
+                                photoSlot.disabled = false;
+                            }
+                        });
+                    }
                     card.querySelector('.dream-edit-btn').addEventListener('click', function(ev) { ev.stopPropagation(); openEditDreamModal(d); });
                     card.querySelector('.dream-delete-btn').addEventListener('click', function(ev) { ev.stopPropagation(); deleteDreamDirect(dreamId); });
                     var isFinCat = !!(d.category_obj && d.category_obj.code === 'finance');
