@@ -29,8 +29,18 @@
         .roadmap-table th, .roadmap-table td { border: 1px solid #e8e8e8; padding: 10px 12px; text-align: left; vertical-align: top; overflow-wrap: break-word; }
         .roadmap-table thead { position: sticky; top: 0; z-index: 50; }
         .roadmap-table thead th { background: #2e7d32; color: #fff; font-weight: 600; font-size: 12px; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .series-line { margin: 0 0 10px; font-size: 15px; color: #1b5e20; font-weight: 600; }
+        .series-note { font-weight: 400; color: #555; }
+        .accept-by-step { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+        .accept-by-step input { width: 88px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+        .accept-by-step button { width: auto; padding: 8px 12px; border: 1px solid #2e7d32; background: #fff; color: #2e7d32; border-radius: 6px; font-weight: 600; cursor: pointer; }
         .roadmap-table .col-step { width: 4%; text-align: center; font-weight: 600; }
-        .roadmap-table .col-text { width: 26%; }
+        .roadmap-table .col-text { width: 22%; }
+        .roadmap-table .col-mark { width: 6%; text-align: center; }
+        .mark-btn { width: 36px; min-width: 36px; min-height: 36px; border: 1px solid #c5d6c5; background: #fff; border-radius: 8px; cursor: pointer; font-size: 16px; }
+        .mark-btn.is-on { background: #e5f4e7; border-color: #2e7d32; }
+        .mark-fixed { display: inline-block; min-width: 24px; text-align: center; }
+        .roadmap-table tr.is-closed { outline: 1px solid #a5d6a7; }
         .roadmap-table .col-section { width: 10%; }
         .roadmap-table .col-status { width: 10%; min-width: 90px; }
         .roadmap-table .col-initiator { width: 10%; }
@@ -144,7 +154,7 @@
     <header class="page-header">
         <div class="page-header-inner">
             <div class="page-title-row">
-                <h1 class="page-title">Roadmap - Остров</h1>
+                <h1 class="page-title">Roadmap — Остров</h1>
                 <button type="button" class="roadmap-add-btn roadmap-add-btn-mobile" id="add-idea-btn-mobile" title="Добавить идею" aria-label="Добавить идею">+</button>
                 <button type="button" class="roadmap-add-btn roadmap-add-btn-desktop" id="add-idea-btn-desktop" title="Добавить идею" aria-label="Добавить идею">+</button>
             </div>
@@ -174,6 +184,12 @@
                     <option value="Инфраструктура">Инфраструктура</option>
                     <option value="Фильтры витрины">Фильтры витрины</option>
                 </select>
+            </div>
+            <p class="series-line" id="series-line">1226 — Подготовка Острова к декабрьскому марафону</p>
+            <div class="accept-by-step">
+                <input id="accept-step" inputmode="numeric" placeholder="Номер" aria-label="Номер задачи">
+                <button type="button" id="accept-max-btn">Макс принял</button>
+                <span class="series-note" id="accept-msg"></span>
             </div>
         </div>
     </header>
@@ -259,6 +275,8 @@
                         <th class="col-step">№</th>
                         <th class="col-text">Текст</th>
                         <th class="col-section">Раздел</th>
+                        <th class="col-mark">Форж</th>
+                        <th class="col-mark">Макс</th>
                         <th class="col-status">Статус</th>
                         <th class="col-initiator">Инициатор</th>
                         <th class="col-count">N</th>
@@ -275,7 +293,7 @@
 
         <div class="roadmap-mobile" id="roadmap-mobile"></div>
 
-        <p class="last-update">План + обратная связь. № — уникальный номер шага, N — счётчик дубликатов. Данные из БД.</p>
+        <p class="last-update">Серия 1226. Закрыто — только когда стоят обе отметки: Форж сделал и Макс принял. № не меняется. <button type="button" id="show-all-map" class="mark-btn" style="width:auto;padding:4px 8px;font-size:12px;">Вся карта</button></p>
     </div>
 
     <script>
@@ -283,6 +301,8 @@
             try { return (window.location && window.location.origin) || ''; } catch(e) { return ''; }
         })();
         var ROADMAP_DATA = [];
+        var CURRENT_SERIES = '1226';
+        var viewSeries = CURRENT_SERIES;
 
         function formatDate(s) {
             if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(String(s))) return '—';
@@ -298,6 +318,7 @@
             var url = API_BASE + '/roadmap';
             if (statusVal && statusVal !== 'all') url += '?status=' + encodeURIComponent(statusVal);
             if (section) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'section=' + encodeURIComponent(section);
+            if (viewSeries) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'series=' + encodeURIComponent(viewSeries);
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 ROADMAP_DATA = data;
                 render();
@@ -318,14 +339,17 @@
 
             var tbody = document.getElementById('roadmap-tbody');
             tbody.innerHTML = rows.map(function(r) {
-                var trClass = 'status-' + (r.status || 'plan');
+                var trClass = 'status-' + (r.status || 'plan') + (r.closed ? ' is-closed' : '');
                 var countHtml = r.count > 1 ? '<span class="count-badge">' + r.count + '</span>' : '1';
                 var priorityHtml = r.priority ? '<span class="' + (priorityClass[r.priority] || '') + '">' + (priorityLabel[r.priority] || r.priority) + '</span>' : '—';
                 var statusHtml = '<select class="status-select" data-id="' + r.id + '">' + statusOpts + '</select>';
                 var stepNum = (r.step != null && r.step !== '') ? r.step : '—';
-                return '<tr class="' + trClass + '" data-id="' + r.id + '">' +
-                    '<td class="col-step">' + escapeHtml(String(stepNum)) + '</td>' +
+                var closed = r.closed ? 'Закрыто' : '';
+                return '<tr class="' + trClass + '" data-id="' + r.id + '" data-step="' + escapeHtml(String(stepNum)) + '">' +
+                    '<td class="col-step">' + escapeHtml(String(stepNum)) + (closed ? '<div>' + closed + '</div>' : '') + '</td>' +
                     '<td class="col-text">' + escapeHtml(r.text) + '</td>' +
+                    '<td class="col-mark"><span class="mark-fixed">' + (r.forgeDone ? '✅' : '—') + '</span></td>' +
+                    '<td class="col-mark"><button type="button" class="mark-btn max-accept' + (r.maxAccepted ? ' is-on' : '') + '" data-step="' + escapeHtml(String(stepNum)) + '" data-on="' + (r.maxAccepted ? '1' : '0') + '" title="Макс принял">' + (r.maxAccepted ? '✅' : '☐') + '</button></td>' +
                     '<td class="col-section">' + escapeHtml(r.section || '—') + '</td>' +
                     '<td class="col-status">' + statusHtml + '</td>' +
                     '<td class="col-initiator">' + escapeHtml(r.initiator || '—') + '</td>' +
@@ -353,10 +377,14 @@
             mobileEl.innerHTML = rows.map(function(r) {
                 var cardClass = 'roadmap-mobile-card status-' + (r.status || 'plan');
                 var sel = '<select class="status-select status-select-mobile" data-id="' + r.id + '">' + statusOptsMobile + '</select>';
-                return '<div class="' + cardClass + '" data-id="' + r.id + '">' +
+                return '<div class="' + cardClass + (r.closed ? ' is-closed' : '') + '" data-id="' + r.id + '">' +
                     '<div class="card-row">' +
-                    '<span class="card-num">' + escapeHtml(String(r.step || '—')) + '</span>' +
+                    '<span class="card-num">' + escapeHtml(String(r.step || '—')) + (r.closed ? ' · Закрыто' : '') + '</span>' +
                     '<span class="card-text">' + escapeHtml(r.text) + '</span>' +
+                    '</div>' +
+                    '<div class="card-meta">' +
+                    '<span>Форж ' + (r.forgeDone ? '✅' : '—') + '</span>' +
+                    '<button type="button" class="mark-btn max-accept' + (r.maxAccepted ? ' is-on' : '') + '" data-step="' + escapeHtml(String(r.step || '')) + '" data-on="' + (r.maxAccepted ? '1' : '0') + '">Макс ' + (r.maxAccepted ? '✅' : '☐') + '</button>' +
                     '</div>' +
                     '<div class="card-meta">' +
                     sel +
@@ -387,6 +415,34 @@
             });
             mobileEl.querySelectorAll('.btn-delete').forEach(function(btn) {
                 btn.addEventListener('click', function() { deleteRoadmapItem(parseInt(this.getAttribute('data-id'), 10), this.closest('.roadmap-mobile-card')); });
+            });
+            document.querySelectorAll('.max-accept').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    var step = parseInt(this.getAttribute('data-step'), 10);
+                    var next = this.getAttribute('data-on') !== '1';
+                    acceptByStep(step, next);
+                });
+            });
+        }
+
+        function acceptByStep(step, accepted) {
+            var msg = document.getElementById('accept-msg');
+            if (!step) {
+                if (msg) msg.textContent = 'Введите номер задачи';
+                return;
+            }
+            fetch(API_BASE + '/roadmap/accept', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ step: step, max_accepted: !!accepted })
+            }).then(function(r) {
+                if (!r.ok) throw new Error(r.statusText || 'Ошибка');
+                return r.json();
+            }).then(function(data) {
+                if (msg) msg.textContent = data.closed ? ('№ ' + step + ' закрыта') : ('№ ' + step + (data.maxAccepted ? ': Макс принял' : ': отметка снята'));
+                loadRoadmap();
+            }).catch(function() {
+                if (msg) msg.textContent = 'Задача с этим номером не найдена';
             });
         }
 
@@ -607,6 +663,17 @@
         document.getElementById('modal-btn-cancel').addEventListener('click', closeAddIdeaModal);
         document.getElementById('modal-add-idea-overlay').addEventListener('click', function(e) {
             if (e.target === this) closeAddIdeaModal();
+        });
+        document.getElementById('accept-max-btn').addEventListener('click', function() {
+            acceptByStep(parseInt(document.getElementById('accept-step').value, 10), true);
+        });
+        document.getElementById('show-all-map').addEventListener('click', function() {
+            viewSeries = viewSeries ? '' : CURRENT_SERIES;
+            this.textContent = viewSeries ? 'Вся карта' : 'Серия 1226';
+            document.getElementById('series-line').textContent = viewSeries
+                ? '1226 — Подготовка Острова к декабрьскому марафону'
+                : 'Вся карта, все серии и старые задачи';
+            loadRoadmap();
         });
 
         loadRoadmap();

@@ -421,8 +421,13 @@ UNIQUE(user_id, dream_id). Индексы: `idx_user_dream_help_intent_user`, `i
 | `priority`  | VARCHAR(20)   | Приоритет (high, mid, low). |
 | `comment`   | TEXT          | Комментарий. |
 | `created_at`| TIMESTAMP WITH TIME ZONE DEFAULT NOW() | Когда создана запись. |
+| `series`    | VARCHAR(8)    | Код серии (`1226`, позже `0127`). Пусто у задач вне серии. Миграция `_sql/mig_roadmap_series.sql`. |
+| `forge_done`| BOOLEAN NOT NULL DEFAULT FALSE | Отметка «Форж сделал». |
+| `max_accepted` | BOOLEAN NOT NULL DEFAULT FALSE | Отметка «Макс принял». Ставит только Макс. |
 
-Индексы: `idx_roadmap_status`, `idx_roadmap_section`. API: `GET /roadmap`, `POST /roadmap`.
+Закрыто — только когда `forge_done` и `max_accepted` оба истинны. Поле `status` при этом само не меняется. Текущая серия для новых задач — `1226`.
+
+Индексы: `idx_roadmap_status`, `idx_roadmap_section`. API: `GET /roadmap` (фильтр `series`), `POST /roadmap`, `POST /roadmap/accept` по постоянному номеру `step`.
 
 ---
 

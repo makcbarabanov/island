@@ -740,6 +740,10 @@ class RoadmapItemUpdate(BaseModel):
     section: Optional[str] = None
     initiator: Optional[str] = None
 
+class RoadmapAccept(BaseModel):
+    step: int
+    max_accepted: bool = True
+
 
 class BotReportSaveBody(BaseModel):
     telegram_id: int
@@ -5578,10 +5582,39 @@ def _split_full_name(full_name: str) -> tuple:
     parts = (full_name or "").strip().split(maxsplit=1)
     return (parts[0], parts[1] if len(parts) > 1 else "") if parts else ("", "")
 
+# Текущая серия roadmap. Новые задачи попадают сюда, пока Макс не назовёт следующую (0127, 0227, …).
+CURRENT_ROADMAP_SERIES = "1226"
+ROADMAP_SERIES_TITLES = {
+    "1226": "Подготовка Острова к декабрьскому марафону",
+}
+
+def _roadmap_public(r: dict) -> dict:
+    forge_done = bool(r.get("forge_done"))
+    max_accepted = bool(r.get("max_accepted"))
+    return {
+        "id": r["id"],
+        "step": r["step"],
+        "text": r["text"],
+        "section": r["section"] or "",
+        "status": r["status"],
+        "initiator": r["initiator"] or "",
+        "count": r["count"] or 1,
+        "dateAdded": str(r["date_added"]) if r["date_added"] else "",
+        "dateDone": str(r["date_done"]) if r["date_done"] else "",
+        "priority": r["priority"] or "",
+        "comment": r["comment"] or "",
+        "series": r.get("series") or "",
+        "forgeDone": forge_done,
+        "maxAccepted": max_accepted,
+        "closed": forge_done and max_accepted,
+    }
+
+ROADMAP_COLUMNS = "id, step, text, section, status, initiator, count, date_added, date_done, priority, comment, series, forge_done, max_accepted"
+
 # --- Roadmap API (публичный: просмотр и добавление идей) ---
 @app.get("/roadmap")
-def roadmap_list(status: Optional[str] = None, section: Optional[str] = None):
-    """Список пунктов roadmap. Фильтры: status=plan|done|all, section=Раздел."""
+def roadmap_list(status: Optional[str] = None, section: Optional[str] = None, series: Optional[str] = None):
+    """Список пунктов roadmap. Фильтры: status, section, series (код серии, например 1226)."""
     conn = None
     try:
         conn = get_db_connection()
@@ -5594,26 +5627,43 @@ def roadmap_list(status: Optional[str] = None, section: Optional[str] = None):
             if section:
                 where.append("section = %s")
                 params.append(section)
-            sql = "SELECT id, step, text, section, status, initiator, count, date_added, date_done, priority, comment FROM roadmap ORDER BY step"
+            if series:
+                where.append("series = %s")
+                params.append(series)
+            sql = f"SELECT {ROADMAP_COLUMNS} FROM roadmap"
             if where:
-                sql = "SELECT id, step, text, section, status, initiator, count, date_added, date_done, priority, comment FROM roadmap WHERE " + " AND ".join(where) + " ORDER BY step"
-                cur.execute(sql, params)
-            else:
-                cur.execute(sql)
-            rows = cur.fetchall()
-            return [{
-                "id": r["id"],
-                "step": r["step"],
-                "text": r["text"],
-                "section": r["section"] or "",
-                "status": r["status"],
-                "initiator": r["initiator"] or "",
-                "count": r["count"] or 1,
-                "dateAdded": str(r["date_added"]) if r["date_added"] else "",
-                "dateDone": str(r["date_done"]) if r["date_done"] else "",
-                "priority": r["priority"] or "",
-                "comment": r["comment"] or "",
-            } for r in rows]
+                sql += " WHERE " + " AND ".join(where)
+            sql += " ORDER BY step"
+            cur.execute(sql, params)
+            return [_roadmap_public(r) for r in cur.fetchall()]
+    finally:
+        _return_conn(conn)
+
+@app.post("/roadmap/accept")
+def roadmap_accept(body: RoadmapAccept):
+    """Макс принимает задачу по постоянному номеру (step). Статус, текст и отметку Форжа не меняет."""
+    conn = None
+    try:
+        conn = get_db_connection()
+        conn.autocommit = False
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                f"UPDATE roadmap SET max_accepted = %s WHERE step = %s RETURNING {ROADMAP_COLUMNS}",
+                (bool(body.max_accepted), body.step),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Задача с таким номером не найдена")
+            conn.commit()
+            return _roadmap_public(row)
+    except HTTPException:
+        if conn:
+            conn.rollback()
+        raise
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
     finally:
         _return_conn(conn)
 
@@ -5628,26 +5678,14 @@ def roadmap_create(item: RoadmapItemCreate):
             cur.execute("SELECT COALESCE(MAX(step), 0) + 1 AS next_step FROM roadmap")
             next_step = cur.fetchone()["next_step"]
             today = datetime.now().strftime("%Y-%m-%d")
-            cur.execute("""
-                INSERT INTO roadmap (step, text, section, status, initiator, count, date_added)
-                VALUES (%s, %s, %s, 'plan', %s, 1, %s)
-                RETURNING id, step, text, section, status, initiator, count, date_added, date_done, priority, comment
-            """, (next_step, (item.text or "").strip(), (item.section or "").strip(), (item.initiator or "").strip(), today))
+            cur.execute(f"""
+                INSERT INTO roadmap (step, text, section, status, initiator, count, date_added, series)
+                VALUES (%s, %s, %s, 'plan', %s, 1, %s, %s)
+                RETURNING {ROADMAP_COLUMNS}
+            """, (next_step, (item.text or "").strip(), (item.section or "").strip(), (item.initiator or "").strip(), today, CURRENT_ROADMAP_SERIES))
             row = cur.fetchone()
             conn.commit()
-            return {
-                "id": row["id"],
-                "step": row["step"],
-                "text": row["text"],
-                "section": row["section"] or "",
-                "status": row["status"],
-                "initiator": row["initiator"] or "",
-                "count": row["count"] or 1,
-                "dateAdded": str(row["date_added"]) if row["date_added"] else "",
-                "dateDone": str(row["date_done"]) if row["date_done"] else "",
-                "priority": row["priority"] or "",
-                "comment": row["comment"] or "",
-            }
+            return _roadmap_public(row)
     except Exception as e:
         if conn:
             conn.rollback()
@@ -5692,24 +5730,12 @@ def roadmap_update(item_id: int, body: RoadmapItemUpdate):
                 raise HTTPException(status_code=400, detail="Укажите хотя бы одно поле для обновления")
             params.append(item_id)
             cur.execute(
-                "UPDATE roadmap SET " + ", ".join(updates) + " WHERE id = %s RETURNING id, step, text, section, status, initiator, count, date_added, date_done, priority, comment",
+                "UPDATE roadmap SET " + ", ".join(updates) + f" WHERE id = %s RETURNING {ROADMAP_COLUMNS}",
                 params,
             )
             updated = cur.fetchone()
             conn.commit()
-            return {
-                "id": updated["id"],
-                "step": updated["step"],
-                "text": updated["text"],
-                "section": updated["section"] or "",
-                "status": updated["status"],
-                "initiator": updated["initiator"] or "",
-                "count": updated["count"] or 1,
-                "dateAdded": str(updated["date_added"]) if updated["date_added"] else "",
-                "dateDone": str(updated["date_done"]) if updated["date_done"] else "",
-                "priority": updated["priority"] or "",
-                "comment": updated["comment"] or "",
-            }
+            return _roadmap_public(updated)
     except HTTPException:
         raise
     except Exception as e:
