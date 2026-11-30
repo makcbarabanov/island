@@ -2718,6 +2718,13 @@ def get_dreams_showcase_counts(user_id: Optional[int] = None):
                     (user_id,),
                 )
                 count_favorites = cur.fetchone()["n"] or 0
+                cur.execute(
+                    """SELECT COUNT(*) AS n FROM user_dream_likes l
+                       JOIN dreams d ON d.id = l.dream_id AND COALESCE(d.is_public, true) = true
+                       WHERE l.user_id = %s""",
+                    (user_id,),
+                )
+                count_likes = cur.fetchone()["n"] or 0
                 count_in_progress = 0
                 count_pending_completion = 0
                 try:
@@ -2736,6 +2743,7 @@ def get_dreams_showcase_counts(user_id: Optional[int] = None):
                 except psycopg2.ProgrammingError:
                     pass
             else:
+                count_likes = 0
                 count_in_progress = 0
                 count_pending_completion = 0
             buddy_alerts_unread = 0
@@ -2747,7 +2755,7 @@ def get_dreams_showcase_counts(user_id: Optional[int] = None):
                     pass
             return {
                 "new": count_new, "helping": count_helping, "helped": count_helped,
-                "favorites": count_favorites, "all": count_all,
+                "favorites": count_favorites, "likes": count_likes, "all": count_all,
                 "in_progress": count_in_progress, "pending_completion": count_pending_completion,
                 "buddy_alerts_unread": buddy_alerts_unread,
             }

@@ -1144,6 +1144,13 @@
             line-height: 1;
             margin-right: 0;
         }
+        #app-showcase-breadcrumbs .showcase-filter-num {
+            margin-left: 4px;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: 0;
+        }
         .showcase-sep { margin:0 4px; color:#ccc; user-select:none; }
         .showcase-card { background:#fff; border:1px solid #e0e0e0; border-radius:8px; padding:14px; box-shadow:0 1px 4px rgba(0,0,0,0.08); position:relative; }
         .showcase-card .showcase-fav { position:static; background:none; border:none; padding:4px; cursor:pointer; font-size:1.4em; line-height:1; color:#9e9e9e; transition:color 0.2s; }
@@ -1163,7 +1170,13 @@
         .showcase-reaction-btn.is-on[data-kind="like"] { color:#e74c3c; }
         .showcase-reaction-btn.is-on[data-kind="favorite"] { color:#e0a100; }
         .showcase-reaction-count { position:absolute; right:0; bottom:1px; min-width:0; padding:0 2px; border-radius:6px; background:rgba(255,255,255,0.94); color:#4b5563; font-size:9px; font-weight:700; line-height:1.2; pointer-events:none; }
-        .dream-reaction-counts { margin:0 0 8px; font-size:13px; color:#667085; line-height:1.2; }
+        .dream-reaction-counts { margin:0; font-size:15px; color:#546e7a; line-height:1; display:flex; align-items:center; gap:8px; }
+        .dream-reaction-pair { display:inline-flex; align-items:center; gap:1px; }
+        .dream-reaction-pair b { font-size:12px; font-weight:700; letter-spacing:0; }
+        .showcase-corner-reactions { float:right; display:flex; align-items:center; gap:2px; margin:0 0 2px 6px; }
+        .showcase-corner-reactions .showcase-reaction { min-height:0; }
+        .showcase-corner-reactions .showcase-reaction-btn { width:auto; min-width:0; min-height:28px; height:auto; margin:0; padding:0 1px; gap:1px; font-size:16px; }
+        .showcase-corner-reactions .showcase-reaction-count { position:static; right:auto; bottom:auto; margin:0; padding:0; background:transparent; border-radius:0; font-size:12px; font-weight:700; line-height:1; color:#4b5563; }
         .showcase-card-row { display:flex; align-items:flex-start; gap:10px; min-width:0; }
         .showcase-card-main { flex:1 1 auto; min-width:0; }
         .showcase-cover { flex:0 0 72px; width:72px; height:72px; border-radius:10px; overflow:hidden; background:#edf0ec; transform:scale(1.111); transform-origin:right bottom; }
@@ -1495,6 +1508,7 @@
         .dream-step-page.hidden { display: none; }
         .dreams-mobile-list-card .dream-list-thumb { width: 72px; height: 72px; border-radius: 10px; object-fit: contain; object-position: center; flex-shrink: 0; background: #edf0ec; }
         .dreams-mobile-list-card .dream-list-main { flex: 1; min-width: 0; }
+        .dreams-mobile-list-card .dream-reaction-counts { float: right; margin: 1px 0 0 6px; pointer-events: none; }
         .dreams-mobile-list-card .dream-list-progress { height: 5px; margin-top: 7px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
         .dreams-mobile-list-card .dream-list-progress > span { display: block; height: 100%; background: #55a86b; }
         .modal-dream-visibility-toggle { display: inline-flex; gap: 3px; margin-top: 14px; padding: 3px; border-radius: 10px; background: #f0f2f0; }
@@ -1923,7 +1937,8 @@
             #buddy-block #buddy-mobile-swipe.hidden { display: block !important; }
             .dreams-mobile-viewport { overflow: hidden; width: 100%; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
             .dreams-mobile-track { display: flex; flex-wrap: nowrap; transition: transform 0.25s ease-out; will-change: transform; }
-            .dreams-mobile-card { flex: 0 0 100%; width: 100%; min-width: 100%; height: 100%; min-height: 0; max-height: none; box-sizing: border-box; padding: 16px; overflow: hidden; display: flex; flex-direction: column; background: #fff; border: 1px solid #e2e7e2; border-radius: 14px; margin: 0; box-shadow: 0 8px 24px rgba(31,54,38,0.08); }
+            .dreams-mobile-card { position: relative; flex: 0 0 100%; width: 100%; min-width: 100%; height: 100%; min-height: 0; max-height: none; box-sizing: border-box; padding: 16px; overflow: hidden; display: flex; flex-direction: column; background: #fff; border: 1px solid #e2e7e2; border-radius: 14px; margin: 0; box-shadow: 0 8px 24px rgba(31,54,38,0.08); }
+            .dreams-mobile-card .dream-reaction-counts { position: absolute; top: 14px; right: 12px; z-index: 3; margin: 0; pointer-events: none; }
             .dreams-mobile-card-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #666; text-align: center; }
             .dreams-mobile-card .card-dream-text { font-weight: 600; color: #222; line-height: 1.4; margin-bottom: 12px; word-break: break-word; }
             .dreams-mobile-card .card-row2 { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px 10px; font-size: 13px; color: #555; margin-top: 8px; }
@@ -2418,11 +2433,11 @@
                 </div>
             </nav>
             <div id="app-showcase-breadcrumbs" class="app-showcase-breadcrumbs hidden" style="display:none;">
-                <a href="#" id="app-showcase-title" class="app-showcase-title active">Все</a>
+                <a href="#" id="app-showcase-title" class="app-showcase-title active">Все <span class="showcase-count showcase-filter-num" data-count="all">0</span></a>
                 <span class="showcase-sep">·</span>
-                <a href="#" class="showcase-filter-link" data-filter="likes" title="Лайки">❤️</a>
+                <a href="#" class="showcase-filter-link" data-filter="likes" title="Лайки">❤️ <span class="showcase-count showcase-filter-num" data-count="likes">0</span></a>
                 <span class="showcase-sep">·</span>
-                <a href="#" class="showcase-filter-link" data-filter="favorites" title="Избранное">⭐</a>
+                <a href="#" class="showcase-filter-link" data-filter="favorites" title="Избранное">⭐ <span class="showcase-count showcase-filter-num" data-count="favorites">0</span></a>
                 <span class="showcase-legacy-filters" hidden>
                 <a href="#" class="showcase-filter-link" data-filter="helped"><span class="showcase-p">П</span>омог(<span class="showcase-count" data-count="helped">0</span>)</a>
                 <a href="#" class="showcase-filter-link" data-filter="helping"><span class="showcase-p">П</span>омогаю(<span class="showcase-count" data-count="helping">0</span>)</a>
@@ -3284,7 +3299,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">437</span>
+                    <span class="app-version" aria-hidden="true">438</span>
                 </div>
             </footer>
         </div>
@@ -5730,9 +5745,11 @@
                     var dreamText = document.createElement('div');
                     dreamText.className = 'showcase-dream';
                     dreamText.textContent = (d.dream || '').slice(0, 200) + ((d.dream || '').length > 200 ? '…' : '');
+                    var ownerCounts = showcaseReactionCounts(d);
+                    ownerCounts.classList.add('showcase-corner-reactions');
+                    host.appendChild(ownerCounts);
                     host.appendChild(myLabel);
                     host.appendChild(dreamText);
-                    host.appendChild(showcaseReactionCounts(d));
                     if (d.has_pending_completion) {
                         var pendingP = document.createElement('p');
                         pendingP.style.fontSize = '12px'; pendingP.style.color = '#2e7d32'; pendingP.style.marginTop = '6px';
@@ -5764,16 +5781,16 @@
                 var dreamText = document.createElement('div');
                 dreamText.className = 'showcase-dream';
                 dreamText.textContent = (d.dream || '').slice(0, 200) + ((d.dream || '').length > 200 ? '…' : '');
+                var corner = document.createElement('div');
+                corner.className = 'showcase-corner-reactions';
+                corner.appendChild(showcaseReactionButton('like', d));
+                corner.appendChild(showcaseReactionButton('favorite', d));
+                host.appendChild(corner);
                 host.appendChild(author);
                 host.appendChild(dreamText);
                 var actions = document.createElement('div');
                 actions.className = 'showcase-actions';
                 actions.appendChild(showcaseMoneySlot(d));
-                var reactions = document.createElement('div');
-                reactions.className = 'showcase-reactions-center';
-                reactions.appendChild(showcaseReactionButton('like', d));
-                reactions.appendChild(showcaseReactionButton('favorite', d));
-                actions.appendChild(reactions);
                 var actionsEnd = document.createElement('div');
                 actionsEnd.className = 'showcase-actions-end';
                 if (d.is_helping || d.is_helped) {
@@ -5829,10 +5846,9 @@
         function showcaseReactionCounts(d) {
             var line = document.createElement('div');
             line.className = 'dream-reaction-counts';
-            var likes = Number(d && d.likes_count) || 0;
-            var favs = Number(d && d.favorites_count) || 0;
-            line.textContent = '❤️ ' + likes + '  ⭐ ' + favs;
-            return line;
+            line.innerHTML = buildDreamReactionCountsHtml(d);
+            var inner = line.firstChild;
+            return inner || line;
         }
         function formatShowcasePrice(price) {
             if (price == null) return '';
@@ -5899,12 +5915,17 @@
             var on = liked ? !!d.is_liked : !!d.is_favorite;
             var url = API_BASE_URL + '/dreams/' + dreamId + (liked ? '/like' : '/favorite');
             function apply(nextOn) {
+                var delta = nextOn ? 1 : -1;
                 if (liked) {
+                    if (!!d.is_liked === !!nextOn) return;
                     d.is_liked = nextOn;
-                    d.likes_count = Math.max(0, (Number(d.likes_count) || 0) + (nextOn ? 1 : -1));
+                    d.likes_count = Math.max(0, (Number(d.likes_count) || 0) + delta);
+                    updateShowcaseCount('likes', delta);
                 } else {
+                    if (!!d.is_favorite === !!nextOn) return;
                     d.is_favorite = nextOn;
-                    d.favorites_count = Math.max(0, (Number(d.favorites_count) || 0) + (nextOn ? 1 : -1));
+                    d.favorites_count = Math.max(0, (Number(d.favorites_count) || 0) + delta);
+                    updateShowcaseCount('favorites', delta);
                 }
                 refreshShowcaseReactions();
             }
@@ -10167,7 +10188,7 @@
         function buildDreamReactionCountsHtml(d) {
             var likes = Number((d && d.likes_count) || 0);
             var favs = Number((d && d.favorites_count) || 0);
-            return '<div class="dream-reaction-counts">❤️ ' + likes + ' · ⭐ ' + favs + '</div>';
+            return '<div class="dream-reaction-counts"><span class="dream-reaction-pair">❤️<b>' + likes + '</b></span><span class="dream-reaction-pair">⭐<b>' + favs + '</b></span></div>';
         }
         function buildDreamPhotoHeroHtml(d, controlsHtml) {
             var hasPhoto = !!(d && d.has_photo && d.image_url);
@@ -10573,7 +10594,7 @@
                 card.dataset.dreamId = dreamId;
                 var listProgress = dreamStepProgressMeta(d);
                 var thumbHtml = (d.has_photo && d.image_url) ? '<img class="dream-list-thumb" src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="" loading="lazy">' : '';
-                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main"><span class="card-text">' + escapeHtml(text) + '</span>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-meta-center"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + (d.measure_enabled ? (Math.round(listProgress.pct) + '%') : stepsCountWordRu(stepsCount)) + '</span>' + addStepLink + '</span><div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div></div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
+                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main">' + buildDreamReactionCountsHtml(d) + '<span class="card-text">' + escapeHtml(text) + '</span>' + dreamRestoreButtonHtml(dreamId) + '<div class="dream-list-progress"><span style="width:' + listProgress.pct + '%"></span></div><div class="card-meta"><span class="card-meta-left">' + escapeHtml(deadline) + '</span><span class="card-meta-center"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + (d.measure_enabled ? (Math.round(listProgress.pct) + '%') : stepsCountWordRu(stepsCount)) + '</span>' + addStepLink + '</span><div class="card-meta-right">' + (canEdit ? '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button>' : '') + '</div></div></div></div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
                 listEl.appendChild(card);
                 wireDreamRestoreButtons(card);
                 if (canEdit) {
