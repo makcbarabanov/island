@@ -19,7 +19,7 @@ STEP_STATE = {
     "Не отметил": "unmarked",
 }
 REACTIONS = {
-    "proud": "Горжусь тобой",
+    "proud": "Горжусь",
     "believe": "Верю в тебя",
     "with_you": "Я с тобой",
 }

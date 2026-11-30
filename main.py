@@ -4045,7 +4045,7 @@ def list_feed_demo(request: Request):
 
 @app.post("/feed/demo/reactions")
 def react_feed_demo(body: FeedDemoReactionBody, request: Request):
-    """Одна реакция зрителя на демо-пост. Пишет только демо-таблицы."""
+    """Включает или снимает одну реакцию. Остальные реакции этого зрителя не трогает."""
     actor_id = _require_session_user(request)
     if body.reaction not in DEMO_REACTIONS:
         raise HTTPException(status_code=400, detail="Неизвестная реакция")

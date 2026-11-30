@@ -29,6 +29,20 @@ def test_parser_matches_seed():
     assert len(parsed["posts"]) == len(saved["posts"])
 
 
+def test_reactions_are_independent():
+    from feed_demo_data import REACTIONS
+    source = Path("feed_demo.py").read_text(encoding="utf-8")
+    sql = Path("_sql/mig_feed_demo.sql").read_text(encoding="utf-8")
+    assert REACTIONS["proud"] == "Горжусь"
+    assert REACTIONS["believe"] == "Верю в тебя"
+    assert REACTIONS["with_you"] == "Я с тобой"
+    assert "ON CONFLICT (run_id, post_id, viewer_id, reaction) DO NOTHING" in source
+    assert "ON CONFLICT (run_id, post_id, viewer_id) DO UPDATE" not in source
+    assert "DELETE FROM feed_demo_reactions" in source
+    assert "feed_demo_reactions_user_post_kind" in sql
+    assert "UNIQUE (run_id, post_id, viewer_id, reaction)" in sql or "feed_demo_reactions (run_id, post_id, viewer_id, reaction)" in sql
+
+
 def test_bell_hides_obsolete_types():
     assert bell_keeps("like")
     assert bell_keeps("favorite")

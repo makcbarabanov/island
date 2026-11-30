@@ -54,3 +54,12 @@ CREATE TABLE IF NOT EXISTS dream_like_notifications (
 
 CREATE INDEX IF NOT EXISTS idx_dream_like_notifications_owner
     ON dream_like_notifications (owner_id, created_at DESC);
+
+-- Одна реакция больше не заменяет остальные: уникальна связка зритель + публикация + вид.
+ALTER TABLE feed_demo_reactions DROP CONSTRAINT IF EXISTS feed_demo_reactions_run_id_post_id_viewer_id_key;
+CREATE UNIQUE INDEX IF NOT EXISTS feed_demo_reactions_user_post_kind
+    ON feed_demo_reactions (run_id, post_id, viewer_id, reaction);
+
+ALTER TABLE feed_demo_notices DROP CONSTRAINT IF EXISTS feed_demo_notices_run_id_post_id_recipient_id_actor_id_key;
+CREATE UNIQUE INDEX IF NOT EXISTS feed_demo_notices_user_post_kind
+    ON feed_demo_notices (run_id, post_id, recipient_id, actor_id, reaction);

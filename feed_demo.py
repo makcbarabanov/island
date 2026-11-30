@@ -102,8 +102,7 @@ def _write_reaction(cur, run_id: str, post, viewer_id: int, reaction: str) -> No
         """
         INSERT INTO feed_demo_reactions (run_id, post_id, viewer_id, reaction)
         VALUES (%s, %s, %s, %s)
-        ON CONFLICT (run_id, post_id, viewer_id) DO UPDATE
-            SET reaction = EXCLUDED.reaction, created_at = NOW()
+        ON CONFLICT (run_id, post_id, viewer_id, reaction) DO NOTHING
         """,
         (run_id, post["id"], viewer_id, reaction),
     )
@@ -113,8 +112,7 @@ def _write_reaction(cur, run_id: str, post, viewer_id: int, reaction: str) -> No
             """
             INSERT INTO feed_demo_notices (run_id, post_id, recipient_id, actor_id, reaction)
             VALUES (%s, %s, %s, %s, %s)
-            ON CONFLICT (run_id, post_id, recipient_id, actor_id) DO UPDATE
-                SET reaction = EXCLUDED.reaction, created_at = NOW()
+            ON CONFLICT (run_id, post_id, recipient_id, actor_id, reaction) DO NOTHING
             """,
             (run_id, post["id"], author_id, viewer_id, reaction),
         )
@@ -175,7 +173,9 @@ def list_demo(cur, viewer_id: int) -> dict:
             """,
             (RUN_ID, viewer_id, ids),
         )
-        mine = {row["post_id"]: row["reaction"] for row in cur.fetchall()}
+        mine = {}
+        for row in cur.fetchall():
+            mine.setdefault(row["post_id"], []).append(row["reaction"])
     posts = []
     for row in rows:
         person = _person(row)
@@ -187,7 +187,7 @@ def list_demo(cur, viewer_id: int) -> dict:
             "avatar_path": person["avatar_path"],
             "payload": row["payload"] or {},
             "reactions": counts.get(row["id"], {}),
-            "my_reaction": mine.get(row["id"]),
+            "my_reactions": mine.get(row["id"], []),
         })
     cur.execute(
         """
@@ -236,5 +236,22 @@ def set_demo_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
     post = cur.fetchone()
     if not post:
         return {"ok": False, "reason": "missing"}
+    cur.execute(
+        """
+        DELETE FROM feed_demo_reactions
+        WHERE run_id = %s AND post_id = %s AND viewer_id = %s AND reaction = %s
+        RETURNING id
+        """,
+        (RUN_ID, post["id"], viewer_id, reaction),
+    )
+    if cur.fetchone():
+        cur.execute(
+            """
+            DELETE FROM feed_demo_notices
+            WHERE run_id = %s AND post_id = %s AND actor_id = %s AND reaction = %s
+            """,
+            (RUN_ID, post["id"], viewer_id, reaction),
+        )
+        return {"ok": True, "on": False}
     _write_reaction(cur, RUN_ID, post, viewer_id, reaction)
-    return {"ok": True}
+    return {"ok": True, "on": True}
