@@ -1140,9 +1140,9 @@
         .feed-kind { display: flex; align-items: center; gap: 4px; color: #6d7580; font-size: 13px; margin-top: 2px; }
         .feed-kind svg, .feed-reactions svg, .feed-tick svg, .feed-stat svg { width: 16px; height: 16px; flex: 0 0 16px; }
         .feed-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-        .feed-carousel { display: flex; flex: 1 1 auto; min-height: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+        .feed-carousel { display: flex; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
         .feed-carousel::-webkit-scrollbar { display: none; }
-        .feed-slide { flex: 0 0 100%; height: 100%; scroll-snap-align: start; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+        .feed-slide { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
         .feed-hero { position: relative; flex: 0 0 54%; min-height: 0; border-radius: 22px; overflow: hidden; background: linear-gradient(180deg, #f3c98a 0%, #d4844d 42%, #243044 100%); }
         .feed-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
         .feed-hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 38%, rgba(12, 18, 16, .78) 100%); }
@@ -1168,7 +1168,6 @@
         .feed-tick svg { width: 22px; height: 22px; }
         .feed-tick.is-done { color: #2fbe58; }
         .feed-tick.is-open { color: #c5c9d0; }
-        .feed-swipe-hint { margin: 8px 0 0; text-align: center; color: #8b939c; font-size: 12px; flex: 0 0 auto; }
         .feed-delta { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) minmax(0,0.9fr); gap: 8px; align-items: center; }
         .feed-delta span, .feed-goal span { display: block; color: #8b939c; font-size: 12px; }
         .feed-delta b, .feed-fit { display: block; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 20px; color: #17211c; line-height: 1.1; font-weight: 800; touch-action: pan-y; }
@@ -3447,7 +3446,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">448</span>
+                    <span class="app-version" aria-hidden="true">449</span>
                 </div>
             </footer>
         </div>
@@ -13398,7 +13397,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 var dots = count > 1 ? '<div class="feed-dots">' + Array.from({ length: count }, function(_, index) {
                     return '<i class="feed-dot' + (index === 0 ? ' is-on' : '') + '"></i>';
                 }).join('') + '</div>' : '';
-                var hint = count > 1 ? '<p class="feed-swipe-hint">Листайте вбок</p>' : '';
                 var selected = Array.isArray(post.my_reactions) ? post.my_reactions : (post.my_reaction ? [post.my_reaction] : []);
                 var reactions;
                 var reactionClass = 'feed-reactions';
@@ -13416,7 +13414,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                         return '<button type="button" class="feed-reaction' + mine + '" data-post="' + post.id + '" data-reaction="' + key + '">' + demoIcon(glyph) + '<span>' + label + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
                     }).join('');
                 }
-                return '<article class="feed-post"><header class="feed-author">' + avatar + '<div><strong>' + escapeHtml(post.author || '') + '</strong><div class="feed-kind">' + demoIcon(icon) + escapeHtml(kind) + ' · ' + escapeHtml(demoDateLabel(post.date)) + '</div></div></header><div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div>' + hint + '<div class="' + reactionClass + '">' + reactions + '</div></article>';
+                return '<article class="feed-post"><header class="feed-author">' + avatar + '<div><strong>' + escapeHtml(post.author || '') + '</strong><div class="feed-kind">' + demoIcon(icon) + escapeHtml(kind) + ' · ' + escapeHtml(demoDateLabel(post.date)) + '</div></div></header><div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div><div class="' + reactionClass + '">' + reactions + '</div></article>';
             }).join('');
             host.innerHTML = '<p class="island-demo-head">Демонстрация. Конец дня 30 декабря 2026</p>' + (notices ? '<div class="feed-notices"><span class="feed-demo-badge" style="position:static">ДЕМО</span>' + notices + '</div>' : '') + posts;
             host.querySelectorAll('.feed-reaction').forEach(function(button) {
@@ -13426,8 +13424,12 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 var dots = scroller.parentElement.querySelectorAll('.feed-dot');
                 if (!dots.length) return;
                 var sync = function() {
-                    var width = scroller.clientWidth || 1;
-                    var index = Math.round(scroller.scrollLeft / width);
+                    var slide = scroller.querySelector('.feed-slide');
+                    var gap = parseFloat(getComputedStyle(scroller).columnGap) || 0;
+                    var step = ((slide ? slide.offsetWidth : scroller.clientWidth) || 1) + gap;
+                    var index = Math.round(scroller.scrollLeft / step);
+                    if (index < 0) index = 0;
+                    if (index > dots.length - 1) index = dots.length - 1;
                     dots.forEach(function(dot, number) { dot.classList.toggle('is-on', number === index); });
                 };
                 scroller.addEventListener('scroll', sync, { passive: true });

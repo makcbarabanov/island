@@ -38,6 +38,9 @@ def test_reactions_are_independent():
     assert REACTIONS["with_you"] == "Я с тобой"
     assert REACTIONS["together"] == "Мечты реальнее вместе"
     page = Path("index.html").read_text(encoding="utf-8")
+    assert "Листайте вбок" not in page
+    assert "feed-swipe-hint" not in page
+    assert ".feed-carousel { display: flex; gap: 8px;" in page
     assert "formatShowcasePrice" in page
     assert "' млн'" in page
     assert "feed_demo_reactions_reaction_check" in sql
