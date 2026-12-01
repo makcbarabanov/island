@@ -452,19 +452,33 @@ UNIQUE(user_id, dream_id). Индексы: `idx_user_dream_help_intent_user`, `i
 
 ## feed_posts
 
-Свои настоящие публикации ленты. Чужие строки этим экраном не читаются. `post_date` — календарный день Europe/Moscow. «Нет» на день пишет `declined` и занимает единственную строку дня, чтобы 23:59 не создало дубль. «Нет» на событие строку не пишет. На экране демонстрации это событие подписано «Событие»; в этой таблице тип называется `achievement`.
+Настоящие публикации ленты. Вошедший читает опубликованные строки; закрытые мечты из ответа убираются. `post_date` — календарный день Europe/Moscow. «Нет» на день пишет `declined` и занимает единственную строку дня, чтобы 23:59 не создало дубль. «Нет» на событие строку не пишет. На экране демонстрации событие подписано «Событие»; в этой таблице тип называется `achievement`.
 
 | Поле | Тип | Смысл |
 | --- | --- | --- |
 | `id` | BIGSERIAL PK | |
-| `user_id` | INTEGER NOT NULL | автор, только он видит строку в Ленте |
-| `post_type` | TEXT | `day` или `achievement` |
+| `user_id` | INTEGER NULL | автор-житель. Пусто у служебной новости: подпись лежит в `payload.author` |
+| `post_type` | TEXT | `day`, `achievement` или `news` |
 | `post_date` | DATE | московский день |
 | `status` | TEXT | `published` или `declined` |
-| `payload` | JSONB | мечты и шаги дня, либо было / стало / разница |
+| `payload` | JSONB | мечты и шаги дня, было / стало / разница, либо текст и обложка новости |
 | `created_at` | TIMESTAMPTZ | время появления |
 
-Уникальность: `(user_id, post_type, post_date)`. На production 1 декабря 2026 строк нет: запись закрыта замком `FEED_REAL_PUBLISH`.
+Уникальность дня и события: `(user_id, post_type, post_date)`. У новости отдельный уникальный `payload.slug`. На production 1 декабря 2026 одна строка: `id = 2`, slug `welcome-2026-12-01`. День и событие по-прежнему закрыты замком `FEED_REAL_PUBLISH`.
+
+## feed_reactions
+
+Фирменная реакция настоящей новости. В колокольчик не пишется.
+
+| Поле | Тип | Смысл |
+| --- | --- | --- |
+| `id` | BIGSERIAL PK | |
+| `post_id` | BIGINT | строка `feed_posts` |
+| `viewer_id` | INTEGER | кто поставил |
+| `reaction` | TEXT | только `together` |
+| `created_at` | TIMESTAMPTZ | появление |
+
+Уникальность: `(post_id, viewer_id, reaction)`. Повтор той же реакции строку снимает.
 
 ## feed_demo_runs
 
@@ -526,7 +540,7 @@ UNIQUE(user_id, dream_id). Индексы: `idx_user_dream_help_intent_user`, `i
 
 ## Актуальные таблицы (без префикса _old_)
 
-Приложение ОСТРОВ использует: **users**, **dreams**, **dreams_log**, **dreams_categories**, **dreams_statuses**, **dreams_steps**, **dream_books**, **dream_books_log**, **dream_measure_log**, **buddy_requests**, **user_buddy_links**, **user_dream_views**, **user_dream_favorites**, **user_dream_likes**, **app_data_flags**, **dream_favorite_notifications**, **buddy_step_daily_reports**, **buddy_alert_notifications**, **buddy_daily_digest_runs**, **user_dream_help_intent**, **steps_rules**, **roadmap**, **telegram_chat_events**, **vk_community_events**, **feed_posts**, **feed_demo_runs**, **feed_demo_posts**, **feed_demo_reactions**, **feed_demo_notices**, **dream_like_notifications**. Остальные таблицы в схеме `public` считаются неиспользуемыми.
+Приложение ОСТРОВ использует: **users**, **dreams**, **dreams_log**, **dreams_categories**, **dreams_statuses**, **dreams_steps**, **dream_books**, **dream_books_log**, **dream_measure_log**, **buddy_requests**, **user_buddy_links**, **user_dream_views**, **user_dream_favorites**, **user_dream_likes**, **app_data_flags**, **dream_favorite_notifications**, **buddy_step_daily_reports**, **buddy_alert_notifications**, **buddy_daily_digest_runs**, **user_dream_help_intent**, **steps_rules**, **roadmap**, **telegram_chat_events**, **vk_community_events**, **feed_posts**, **feed_reactions**, **feed_demo_runs**, **feed_demo_posts**, **feed_demo_reactions**, **feed_demo_notices**, **dream_like_notifications**. Остальные таблицы в схеме `public` считаются неиспользуемыми.
 
 ## Таблицы с префиксом _old_
 
