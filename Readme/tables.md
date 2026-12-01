@@ -452,7 +452,7 @@ UNIQUE(user_id, dream_id). Индексы: `idx_user_dream_help_intent_user`, `i
 
 ## feed_posts
 
-Свои публикации Ленты. Чужие строки этим экраном не читаются. `post_date` — календарный день Europe/Moscow. «Нет» на «День в пути» пишет `declined` и занимает единственную строку дня, чтобы 23:59 не создало дубль. «Нет» на «Достижение» строку не пишет.
+Свои настоящие публикации ленты. Чужие строки этим экраном не читаются. `post_date` — календарный день Europe/Moscow. «Нет» на день пишет `declined` и занимает единственную строку дня, чтобы 23:59 не создало дубль. «Нет» на событие строку не пишет. На экране демонстрации это событие подписано «Событие»; в этой таблице тип называется `achievement`.
 
 | Поле | Тип | Смысл |
 | --- | --- | --- |
@@ -464,7 +464,36 @@ UNIQUE(user_id, dream_id). Индексы: `idx_user_dream_help_intent_user`, `i
 | `payload` | JSONB | мечты и шаги дня, либо было / стало / разница |
 | `created_at` | TIMESTAMPTZ | время появления |
 
-Уникальность: `(user_id, post_type, post_date)`.
+Уникальность: `(user_id, post_type, post_date)`. На production 1 декабря 2026 строк нет: запись закрыта замком `FEED_REAL_PUBLISH`.
+
+## feed_demo_runs
+
+Один демонстрационный прогон. Сейчас включён `dec2026`, виртуальная дата `2026-12-30`. Одновременно включён может быть только один прогон.
+
+| Поле | Тип | Смысл |
+| --- | --- | --- |
+| `run_id` | TEXT PK | прогон |
+| `enabled` | BOOLEAN | включён ли показ |
+| `label` | TEXT | подпись |
+| `virtual_date` | DATE | дата внутри демонстрации |
+| `created_at` | TIMESTAMPTZ | появление |
+
+## feed_demo_posts
+
+Готовые демонстрационные публикации. Настоящие мечты и шаги отсюда не меняются.
+
+| Поле | Тип | Смысл |
+| --- | --- | --- |
+| `id` | BIGSERIAL PK | |
+| `run_id` | TEXT | прогон |
+| `user_id` | INTEGER NULL | чей аватар и имя, если есть |
+| `author_key` | TEXT | `max`, `timur` или `svetlana` |
+| `post_type` | TEXT | `day`, `event` или `news` |
+| `post_date` | DATE | дата внутри сценария |
+| `payload` | JSONB | слайды, числа, шаги |
+| `created_at` | TIMESTAMPTZ | появление |
+
+Уникальность: `(run_id, author_key, post_type, post_date)`.
 
 ## feed_demo_reactions
 
@@ -477,11 +506,27 @@ UNIQUE(user_id, dream_id). Индексы: `idx_user_dream_help_intent_user`, `i
 | `viewer_id` | INTEGER | кто поставил |
 | `reaction` | TEXT | `proud`, `believe`, `with_you` или `together` для новости |
 
-Уникальность: `(run_id, post_id, viewer_id, reaction)`. Три разные реакции одного человека на одну публикацию допустимы. Повтор той же реакции не создаёт вторую строку.
+Уникальность: `(run_id, post_id, viewer_id, reaction)`. Три разные реакции одного человека на одну публикацию допустимы. Повтор той же реакции не создаёт вторую строку. Старая уникальность без вида реакции снята.
+
+## feed_demo_notices
+
+Уведомления демонстрации. Их читает только лента, не колокольчик.
+
+| Поле | Тип | Смысл |
+| --- | --- | --- |
+| `id` | BIGSERIAL PK | |
+| `run_id` | TEXT | прогон |
+| `post_id` | BIGINT | публикация |
+| `recipient_id` | INTEGER | кому |
+| `actor_id` | INTEGER | кто поставил реакцию |
+| `reaction` | TEXT | тот же набор, что у реакций |
+| `created_at` | TIMESTAMPTZ | появление |
+
+Уникальность: `(run_id, post_id, recipient_id, actor_id, reaction)`.
 
 ## Актуальные таблицы (без префикса _old_)
 
-Приложение ОСТРОВ использует: **users**, **dreams**, **dreams_log**, **dreams_categories**, **dreams_statuses**, **dreams_steps**, **dream_books**, **dream_books_log**, **buddy_requests**, **user_buddy_links**, **user_dream_views**, **user_dream_favorites**, **user_dream_likes**, **app_data_flags**, **dream_favorite_notifications**, **buddy_step_daily_reports**, **buddy_alert_notifications**, **buddy_daily_digest_runs**, **user_dream_help_intent**, **steps_rules**, **roadmap**, **telegram_chat_events**, **vk_community_events**, **feed_posts**, **feed_demo_runs**, **feed_demo_posts**, **feed_demo_reactions**, **feed_demo_notices**, **dream_like_notifications**. Остальные таблицы в схеме `public` считаются неиспользуемыми.
+Приложение ОСТРОВ использует: **users**, **dreams**, **dreams_log**, **dreams_categories**, **dreams_statuses**, **dreams_steps**, **dream_books**, **dream_books_log**, **dream_measure_log**, **buddy_requests**, **user_buddy_links**, **user_dream_views**, **user_dream_favorites**, **user_dream_likes**, **app_data_flags**, **dream_favorite_notifications**, **buddy_step_daily_reports**, **buddy_alert_notifications**, **buddy_daily_digest_runs**, **user_dream_help_intent**, **steps_rules**, **roadmap**, **telegram_chat_events**, **vk_community_events**, **feed_posts**, **feed_demo_runs**, **feed_demo_posts**, **feed_demo_reactions**, **feed_demo_notices**, **dream_like_notifications**. Остальные таблицы в схеме `public` считаются неиспользуемыми.
 
 ## Таблицы с префиксом _old_
 
