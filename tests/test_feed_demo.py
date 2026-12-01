@@ -36,6 +36,12 @@ def test_reactions_are_independent():
     assert REACTIONS["proud"] == "Горжусь"
     assert REACTIONS["believe"] == "Верю в тебя"
     assert REACTIONS["with_you"] == "Я с тобой"
+    assert REACTIONS["together"] == "Мечты реальнее вместе"
+    page = Path("index.html").read_text(encoding="utf-8")
+    assert "formatShowcasePrice" in page
+    assert "' млн'" in page
+    assert "feed_demo_reactions_reaction_check" in sql
+    assert "'together'" in sql
     assert "ON CONFLICT (run_id, post_id, viewer_id, reaction) DO NOTHING" in source
     assert "ON CONFLICT (run_id, post_id, viewer_id) DO UPDATE" not in source
     assert "DELETE FROM feed_demo_reactions" in source
@@ -51,3 +57,4 @@ def test_bell_hides_obsolete_types():
     assert not bell_keeps("steps_success_100")
     assert not bell_keeps("steps_missed")
     assert not bell_keeps("report_not_sent")
+    assert not bell_keeps("together")

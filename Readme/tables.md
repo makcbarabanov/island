@@ -475,7 +475,7 @@ UNIQUE(user_id, dream_id). Индексы: `idx_user_dream_help_intent_user`, `i
 | `run_id` | TEXT | прогон, сейчас `dec2026` |
 | `post_id` | BIGINT | демонстрационная публикация |
 | `viewer_id` | INTEGER | кто поставил |
-| `reaction` | TEXT | `proud`, `believe` или `with_you` |
+| `reaction` | TEXT | `proud`, `believe`, `with_you` или `together` для новости |
 
 Уникальность: `(run_id, post_id, viewer_id, reaction)`. Три разные реакции одного человека на одну публикацию допустимы. Повтор той же реакции не создаёт вторую строку.
 

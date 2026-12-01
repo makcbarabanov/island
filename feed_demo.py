@@ -226,7 +226,7 @@ def set_demo_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
         return {"ok": False, "reason": "unknown"}
     cur.execute(
         """
-        SELECT p.id, p.user_id, p.run_id
+        SELECT p.id, p.user_id, p.run_id, p.post_type
         FROM feed_demo_posts p
         JOIN feed_demo_runs r ON r.run_id = p.run_id AND r.enabled
         WHERE p.id = %s AND p.run_id = %s
@@ -236,6 +236,12 @@ def set_demo_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
     post = cur.fetchone()
     if not post:
         return {"ok": False, "reason": "missing"}
+    personal = {"proud", "believe", "with_you"}
+    if post["post_type"] == "news":
+        if reaction != "together":
+            return {"ok": False, "reason": "unknown"}
+    elif reaction not in personal:
+        return {"ok": False, "reason": "unknown"}
     cur.execute(
         """
         DELETE FROM feed_demo_reactions

@@ -4056,6 +4056,8 @@ def react_feed_demo(body: FeedDemoReactionBody, request: Request):
             result = set_demo_reaction(cur, actor_id, body.post_id, body.reaction)
             if not result.get("ok"):
                 conn.rollback()
+                if result.get("reason") == "unknown":
+                    raise HTTPException(status_code=400, detail="Неизвестная реакция")
                 raise HTTPException(status_code=404, detail="Публикация не найдена")
             conn.commit()
             return result

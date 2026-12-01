@@ -63,3 +63,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS feed_demo_reactions_user_post_kind
 ALTER TABLE feed_demo_notices DROP CONSTRAINT IF EXISTS feed_demo_notices_run_id_post_id_recipient_id_actor_id_key;
 CREATE UNIQUE INDEX IF NOT EXISTS feed_demo_notices_user_post_kind
     ON feed_demo_notices (run_id, post_id, recipient_id, actor_id, reaction);
+
+-- Фирменная реакция новости. Старые три реакции личных постов остаются.
+ALTER TABLE feed_demo_reactions DROP CONSTRAINT IF EXISTS feed_demo_reactions_reaction_check;
+ALTER TABLE feed_demo_reactions ADD CONSTRAINT feed_demo_reactions_reaction_check
+    CHECK (reaction IN ('proud', 'believe', 'with_you', 'together'));
+ALTER TABLE feed_demo_notices DROP CONSTRAINT IF EXISTS feed_demo_notices_reaction_check;
+ALTER TABLE feed_demo_notices ADD CONSTRAINT feed_demo_notices_reaction_check
+    CHECK (reaction IN ('proud', 'believe', 'with_you', 'together'));

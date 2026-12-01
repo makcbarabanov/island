@@ -22,6 +22,7 @@ REACTIONS = {
     "proud": "Горжусь",
     "believe": "Верю в тебя",
     "with_you": "Я с тобой",
+    "together": "Мечты реальнее вместе",
 }
 RUN_ID = "dec2026"
 VIRTUAL_DATE = "2026-12-30"
