@@ -3449,7 +3449,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">450</span>
+                    <span class="app-version" aria-hidden="true">451</span>
                 </div>
             </footer>
         </div>
@@ -5778,6 +5778,9 @@
                             label.textContent = 'Вашу мечту добавили в избранное';
                         } else if (n.type === 'like') {
                             label.textContent = 'Вашу мечту лайкнули';
+                        } else if (n.type === 'proud' || n.type === 'believe' || n.type === 'with_you') {
+                            var reactionName = n.type === 'proud' ? 'Горжусь' : (n.type === 'believe' ? 'Верю в тебя' : 'Я с тобой');
+                            label.textContent = (n.actor || 'Житель') + ': ' + reactionName;
                         } else if (isBuddyAlertNotificationType(n.type)) {
                             label.textContent = buildBuddyNotificationTitle(n);
                             if (n.id) markBuddyAlertNotificationRead(n.id);
@@ -5800,6 +5803,10 @@
                         dreamP.style.marginBottom = '10px';
                         dreamP.textContent = (n.dream || '').slice(0, 150) + ((n.dream || '').length > 150 ? '…' : '');
                         card.appendChild(dreamP);
+                        if (n.type === 'proud' || n.type === 'believe' || n.type === 'with_you') {
+                            list.appendChild(card);
+                            return;
+                        }
                         if (n.type !== 'favorite') {
                             var btnWrap = document.createElement('div');
                             btnWrap.style.display = 'flex';
@@ -13264,43 +13271,86 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var text = Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
             return (n > 0 ? '+' : '') + text;
         }
-        function renderIslandNews(post) {
+        function feedAuthorHtml(post, demo) {
             var payload = post.payload || {};
-            var when = post.created_at ? formatFeedWhen(post.created_at) : (post.date || '');
-            var together = (post.reactions && post.reactions.together) || 0;
-            var selected = Array.isArray(post.my_reactions) ? post.my_reactions : [];
-            var mine = selected.indexOf('together') >= 0 ? ' is-mine' : '';
-            var image = payload.image ? '<img class="feed-hero-img" alt="" src="' + escapeHtml(payload.image) + '">' : '';
-            return '<article class="feed-post"><header class="feed-author"><img class="feed-avatar" alt="" src="/assets/ui/island-palm.png"><div><strong>' + escapeHtml(post.author || payload.author || 'Творцы мечты') + '</strong><div class="feed-kind">' + demoIcon('flag') + escapeHtml(payload.kind || 'Новость Острова') + ' · ' + escapeHtml(when) + '</div></div></header><div class="feed-stage"><div class="feed-hero is-whole">' + image + '</div><div class="feed-body feed-body-scroll"><div class="feed-welcome-text">' + escapeHtml(payload.text || '') + '</div></div></div><div class="feed-reactions is-island"><button type="button" class="feed-reaction' + mine + '" data-post="' + post.id + '" data-reaction="together">' + demoIcon('heart-handshake') + '<span>Мечты реальнее вместе</span><span class="feed-count"' + (together ? '' : ' style="opacity:0"') + '>' + (together || 0) + '</span></button></div></article>';
+            var personal = post.type === 'event' || post.type === 'achievement';
+            var kind = personal ? 'Событие' : (post.type === 'news' ? (payload.kind || 'Новость Острова') : 'День в пути');
+            var icon = personal ? 'calendar' : (post.type === 'news' ? 'flag' : 'path');
+            var when = (!demo && post.type === 'news' && post.created_at) ? formatFeedWhen(post.created_at) : demoDateLabel(post.date);
+            var avatar = post.type === 'news'
+                ? '<img class="feed-avatar" alt="" src="/assets/ui/island-palm.png">'
+                : (post.avatar_path
+                    ? '<img class="feed-avatar" alt="" src="' + escapeHtml(buildMediaUrl(post.avatar_path, '')) + '">'
+                    : '<span class="feed-avatar-fallback">' + escapeHtml((post.author || 'О').slice(0, 1)) + '</span>');
+            return '<header class="feed-author">' + avatar + '<div><strong>' + escapeHtml(post.author || payload.author || '') + '</strong><div class="feed-kind">' + demoIcon(icon) + escapeHtml(kind) + (when ? ' · ' + escapeHtml(when) : '') + '</div></div></header>';
+        }
+        function feedReactionHtml(post) {
+            var selected = Array.isArray(post.my_reactions) ? post.my_reactions : (post.my_reaction ? [post.my_reaction] : []);
+            if (post.type === 'news') {
+                var together = (post.reactions && post.reactions.together) || 0;
+                var togetherOn = selected.indexOf('together') >= 0 ? ' is-mine' : '';
+                return { className: 'feed-reactions is-island', html: '<button type="button" class="feed-reaction' + togetherOn + '" data-post="' + post.id + '" data-reaction="together">' + demoIcon('heart-handshake') + '<span>Мечты реальнее вместе</span><span class="feed-count"' + (together ? '' : ' style="opacity:0"') + '>' + (together || 0) + '</span></button>' };
+            }
+            var html = ['proud', 'believe', 'with_you'].map(function(key) {
+                var label = key === 'proud' ? 'Горжусь' : (key === 'believe' ? 'Верю в тебя' : 'Я с тобой');
+                var glyph = key === 'proud' ? 'heart' : (key === 'believe' ? 'flame' : 'hands');
+                var n = (post.reactions && post.reactions[key]) || 0;
+                var mine = selected.indexOf(key) >= 0 ? ' is-mine' : '';
+                return '<button type="button" class="feed-reaction' + mine + '" data-post="' + post.id + '" data-reaction="' + key + '">' + demoIcon(glyph) + '<span>' + label + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
+            }).join('');
+            return { className: 'feed-reactions', html: html };
+        }
+        function renderFeedCards(posts, demo) {
+            return (posts || []).map(function(post) {
+                var payload = post.payload || {};
+                var reactions = feedReactionHtml(post);
+                if (post.type === 'news' && payload.text) {
+                    var image = payload.image ? '<img class="feed-hero-img" alt="" src="' + escapeHtml(payload.image) + '">' : '';
+                    return '<article class="feed-post">' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-hero is-whole">' + image + '</div><div class="feed-body feed-body-scroll"><div class="feed-welcome-text">' + escapeHtml(payload.text) + '</div></div></div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
+                }
+                var slides = demoSlides(post, demo);
+                var count = (slides.match(/feed-slide/g) || []).length;
+                var dots = count > 1 ? '<div class="feed-dots">' + Array.from({ length: count }, function(_, index) {
+                    return '<i class="feed-dot' + (index === 0 ? ' is-on' : '') + '"></i>';
+                }).join('') + '</div>' : '';
+                return '<article class="feed-post">' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
+            }).join('');
+        }
+        function bindFeedCards(host, demo) {
+            if (!host) return;
+            host.querySelectorAll('.feed-reaction').forEach(function(button) {
+                button.addEventListener('click', function() {
+                    if (demo) sendDemoReaction(button.dataset.post, button.dataset.reaction);
+                    else sendFeedReaction(button.dataset.post, button.dataset.reaction);
+                });
+            });
+            host.querySelectorAll('.feed-carousel').forEach(function(scroller) {
+                var dots = scroller.parentElement.querySelectorAll('.feed-dot');
+                if (!dots.length) return;
+                var sync = function() {
+                    var slide = scroller.querySelector('.feed-slide');
+                    var gap = parseFloat(getComputedStyle(scroller).columnGap) || 0;
+                    var step = ((slide ? slide.offsetWidth : scroller.clientWidth) || 1) + gap;
+                    var index = Math.round(scroller.scrollLeft / step);
+                    if (index < 0) index = 0;
+                    if (index > dots.length - 1) index = dots.length - 1;
+                    dots.forEach(function(dot, number) { dot.classList.toggle('is-on', number === index); });
+                };
+                scroller.addEventListener('scroll', sync, { passive: true });
+                sync();
+            });
+            fitDemoPosts();
+            fitFeedMetrics(host);
         }
         function renderIslandPosts(posts) {
             var host = document.getElementById('island-feed');
             if (!host) return;
             if (!posts || !posts.length) {
-                host.innerHTML = '<p class="island-empty">Лента пока пуста. Здесь появятся «День в пути» и «Достижение».</p>';
+                host.innerHTML = '<p class="island-empty">Лента пока пуста. Здесь появятся «День в пути» и «Событие».</p>';
                 return;
             }
-            host.innerHTML = posts.map(function(post) {
-                if (post.type === 'news') return renderIslandNews(post);
-                var payload = post.payload || {};
-                var head = '<h3>' + (post.type === 'achievement' ? 'Достижение' : 'День в пути') + '</h3><p class="island-meta">' + escapeHtml(post.author || '') + (post.created_at ? ' · ' + escapeHtml(formatFeedWhen(post.created_at)) : '') + '</p>';
-                if (post.type === 'achievement') {
-                    var unit = payload.unit ? ' ' + payload.unit : '';
-                    return '<article class="island-card">' + head + '<p class="island-dream"><b>' + escapeHtml(payload.title || 'Мечта') + '</b></p><p class="island-step">Было: ' + escapeHtml(String(payload.old == null ? '—' : payload.old)) + escapeHtml(unit) + '</p><p class="island-step">Стало: ' + escapeHtml(String(payload.new == null ? '—' : payload.new)) + escapeHtml(unit) + '</p><p class="island-step">Изменение: ' + escapeHtml(formatFeedDelta(payload.delta) || '—') + escapeHtml(unit) + '</p></article>';
-                }
-                var dreams = (payload.dreams || []).map(function(dream) {
-                    var steps = (dream.steps || []).map(function(step) {
-                        var mark = step.completed ? 'выполнен' : 'запланирован';
-                        return '<p class="island-step">' + escapeHtml(step.title || 'Шаг') + ' — ' + mark + '</p>';
-                    }).join('');
-                    return '<div class="island-dream"><b>' + escapeHtml(dream.title || 'Мечта') + '</b>' + steps + '</div>';
-                }).join('');
-                return '<article class="island-card">' + head + dreams + '</article>';
-            }).join('');
-            host.querySelectorAll('.feed-post .feed-reaction').forEach(function(button) {
-                button.addEventListener('click', function() { sendFeedReaction(button.dataset.post, button.dataset.reaction); });
-            });
-            if (host.querySelector('.feed-post')) fitDemoPosts();
+            host.innerHTML = renderFeedCards(posts, false);
+            bindFeedCards(host, false);
         }
         async function sendFeedReaction(postId, reaction) {
             try {
@@ -13359,13 +13409,22 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             return Number(parts[2]) + ' ' + months[Number(parts[1]) - 1];
         }
         function demoPhoto(dream) {
-            if (!dream || !dream.dream_id) return '';
-            return API_BASE_URL + '/dreams/' + encodeURIComponent(dream.dream_id) + '/photo';
+            var dreamId = dream && (dream.dream_id || dream.id);
+            if (!dreamId) return '';
+            return API_BASE_URL + '/dreams/' + encodeURIComponent(dreamId) + '/photo';
         }
-        function demoHero(title, subtitle, imageUrl) {
+        function demoHero(title, subtitle, imageUrl, demo) {
             var img = imageUrl ? '<img class="feed-hero-img" alt="" src="' + escapeHtml(imageUrl) + '" onerror="this.remove()">' : '';
             var sub = subtitle ? '<p>' + escapeHtml(subtitle) + '</p>' : '';
-            return '<div class="feed-hero">' + img + '<div class="feed-hero-shade"></div><span class="feed-demo-badge">ДЕМО</span><div class="feed-hero-copy"><h3>' + escapeHtml(title || '') + '</h3>' + sub + '</div></div>';
+            var badge = demo ? '<span class="feed-demo-badge">ДЕМО</span>' : '';
+            return '<div class="feed-hero">' + img + '<div class="feed-hero-shade"></div>' + badge + '<div class="feed-hero-copy"><h3>' + escapeHtml(title || '') + '</h3>' + sub + '</div></div>';
+        }
+        function feedStepState(step) {
+            if (!step) return 'unmarked';
+            if (step.state) return step.state;
+            if (step.completed) return 'done';
+            if (step.waived) return 'skipped';
+            return 'unmarked';
         }
         function demoStepRow(title, state, caption) {
             var done = state === 'done';
@@ -13376,33 +13435,44 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var width = total ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
             return '<div class="feed-bar"><i style="width:' + width + '%"></i></div>';
         }
-        function demoSlides(post) {
+        function demoSlides(post, demo) {
             var payload = post.payload || {};
-            if (post.type === 'event') {
+            if (post.type === 'event' || post.type === 'achievement') {
                 var delta = Number(payload.delta || 0);
                 var diffClass = delta > 0 ? 'feed-diff' : 'feed-diff is-flat';
                 var percent = payload.percent == null ? '' : '<div class="feed-goal"><span>Цель: ' + escapeHtml(formatFeedMeasure(payload.target, payload.unit)) + '</span><b>' + escapeHtml(String(payload.percent)) + '%</b></div>';
-                var bar = '<div class="feed-bar"><i style="width:' + Math.max(0, Math.min(100, Number(payload.percent) || 0)) + '%"></i></div>';
-                return '<div class="feed-slide">' + demoHero(payload.title || 'Мечта', '', demoPhoto(payload)) + '<div class="feed-body feed-body-scroll"><div class="feed-delta"><div><span>Было</span>' + feedFitHtml(formatFeedMeasure(payload.old, payload.unit)) + '</div><span class="feed-arrow">→</span><div><span>Стало</span>' + feedFitHtml(formatFeedMeasure(payload.new, payload.unit)) + '</div><div class="' + diffClass + '"><span>Разница</span>' + feedFitHtml(formatFeedSigned(payload.delta, payload.unit)) + '</div></div>' + bar + percent + '</div></div>';
+                var bar = payload.percent == null ? '' : '<div class="feed-bar"><i style="width:' + Math.max(0, Math.min(100, Number(payload.percent) || 0)) + '%"></i></div>';
+                return '<div class="feed-slide">' + demoHero(payload.title || 'Мечта', '', demoPhoto(payload), demo) + '<div class="feed-body feed-body-scroll"><div class="feed-delta"><div><span>Было</span>' + feedFitHtml(formatFeedMeasure(payload.old, payload.unit)) + '</div><span class="feed-arrow">→</span><div><span>Стало</span>' + feedFitHtml(formatFeedMeasure(payload.new, payload.unit)) + '</div><div class="' + diffClass + '"><span>Разница</span>' + feedFitHtml(formatFeedSigned(payload.delta, payload.unit)) + '</div></div>' + bar + percent + '</div></div>';
             }
             if (post.type === 'news') {
                 var people = '<div class="feed-stat">' + demoIcon('person') + '<div><b>' + escapeHtml(String(payload.residents)) + '</b> жителей <span class="feed-up">' + escapeHtml(demoSigned(payload.residents_delta)) + '</span></div></div>';
                 var dreams = '<div class="feed-stat">' + demoIcon('flag') + '<div><b>' + escapeHtml(String(payload.dreams)) + '</b> мечт <span class="feed-up">' + escapeHtml(demoSigned(payload.dreams_delta)) + '</span></div></div>';
-                return '<div class="feed-slide">' + demoHero(payload.title || 'Сегодня Остров стал больше', 'Наше сообщество растёт. Спасибо, что вы здесь.', '') + '<div class="feed-body feed-body-scroll"><div class="feed-stats">' + people + dreams + '</div></div></div>';
+                return '<div class="feed-slide">' + demoHero(payload.title || 'Сегодня Остров стал больше', 'Наше сообщество растёт. Спасибо, что вы здесь.', '', demo) + '<div class="feed-body feed-body-scroll"><div class="feed-stats">' + people + dreams + '</div></div></div>';
             }
             var slides = (payload.dreams || []).map(function(dream) {
                 var steps = dream.steps || [];
-                var done = steps.filter(function(step) { return step.state === 'done'; }).length;
-                var rows = steps.map(function(step) { return demoStepRow(step.title, step.state, ''); }).join('');
-                return '<div class="feed-slide">' + demoHero(dream.title || 'Мечта', '', demoPhoto(dream)) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + done + ' из ' + steps.length + ' выполнено</span></div>' + demoBar(done, steps.length) + '<div class="feed-steps">' + rows + '</div></div></div>';
+                var done = steps.filter(function(step) { return feedStepState(step) === 'done'; }).length;
+                var rows = steps.map(function(step) { return demoStepRow(step.title, feedStepState(step), ''); }).join('');
+                return '<div class="feed-slide">' + demoHero(dream.title || 'Мечта', '', demoPhoto(dream), demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + done + ' из ' + steps.length + ' выполнено</span></div>' + demoBar(done, steps.length) + '<div class="feed-steps">' + rows + '</div></div></div>';
             });
-            var summary = payload.summary || {};
+            var summary = payload.summary;
+            if (!summary || summary.total == null) {
+                var total = 0;
+                var doneAll = 0;
+                (payload.dreams || []).forEach(function(dream) {
+                    (dream.steps || []).forEach(function(step) {
+                        total += 1;
+                        if (feedStepState(step) === 'done') doneAll += 1;
+                    });
+                });
+                summary = { done: doneAll, total: total };
+            }
             var allRows = (payload.dreams || []).map(function(dream) {
                 return (dream.steps || []).map(function(step) {
-                    return demoStepRow(step.title, step.state, 'Мечта: ' + (dream.title || ''));
+                    return demoStepRow(step.title, feedStepState(step), 'Мечта: ' + (dream.title || ''));
                 }).join('');
             }).join('');
-            slides.push('<div class="feed-slide">' + demoHero('Мой день в пути', 'Все мои шаги за сегодня — по всем мечтам', '') + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + (summary.done || 0) + ' из ' + (summary.total || 0) + ' выполнено</span></div>' + demoBar(summary.done || 0, summary.total || 0) + '<div class="feed-steps">' + allRows + '</div></div></div>');
+            slides.push('<div class="feed-slide">' + demoHero('Мой день в пути', 'Все мои шаги за сегодня — по всем мечтам', '', demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + (summary.done || 0) + ' из ' + (summary.total || 0) + ' выполнено</span></div>' + demoBar(summary.done || 0, summary.total || 0) + '<div class="feed-steps">' + allRows + '</div></div></div>');
             return slides.join('');
         }
         function renderDemoFeed(data) {
@@ -13411,59 +13481,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var notices = (data.notices || []).map(function(item) {
                 return '<p>' + escapeHtml(item.text || '') + '</p>';
             }).join('');
-            var posts = (data.posts || []).map(function(post) {
-                var kind = post.type === 'event' ? 'Событие' : (post.type === 'news' ? 'Новость Острова' : 'День в пути');
-                var icon = post.type === 'event' ? 'calendar' : (post.type === 'news' ? 'flag' : 'path');
-                var avatar = post.type === 'news'
-                    ? '<img class="feed-avatar" alt="" src="/assets/ui/island-palm.png">'
-                    : (post.avatar_path
-                        ? '<img class="feed-avatar" alt="" src="' + escapeHtml(buildMediaUrl(post.avatar_path, '')) + '">'
-                        : '<span class="feed-avatar-fallback">' + escapeHtml((post.author || 'О').slice(0, 1)) + '</span>');
-                var slides = demoSlides(post);
-                var count = (slides.match(/feed-slide/g) || []).length;
-                var dots = count > 1 ? '<div class="feed-dots">' + Array.from({ length: count }, function(_, index) {
-                    return '<i class="feed-dot' + (index === 0 ? ' is-on' : '') + '"></i>';
-                }).join('') + '</div>' : '';
-                var selected = Array.isArray(post.my_reactions) ? post.my_reactions : (post.my_reaction ? [post.my_reaction] : []);
-                var reactions;
-                var reactionClass = 'feed-reactions';
-                if (post.type === 'news') {
-                    var together = (post.reactions && post.reactions.together) || 0;
-                    var togetherOn = selected.indexOf('together') >= 0 ? ' is-mine' : '';
-                    reactions = '<button type="button" class="feed-reaction' + togetherOn + '" data-post="' + post.id + '" data-reaction="together">' + demoIcon('heart-handshake') + '<span>Мечты реальнее вместе</span><span class="feed-count"' + (together ? '' : ' style="opacity:0"') + '>' + (together || 0) + '</span></button>';
-                    reactionClass += ' is-island';
-                } else {
-                    reactions = ['proud', 'believe', 'with_you'].map(function(key) {
-                        var label = key === 'proud' ? 'Горжусь' : (key === 'believe' ? 'Верю в тебя' : 'Я с тобой');
-                        var glyph = key === 'proud' ? 'heart' : (key === 'believe' ? 'flame' : 'hands');
-                        var n = (post.reactions && post.reactions[key]) || 0;
-                        var mine = selected.indexOf(key) >= 0 ? ' is-mine' : '';
-                        return '<button type="button" class="feed-reaction' + mine + '" data-post="' + post.id + '" data-reaction="' + key + '">' + demoIcon(glyph) + '<span>' + label + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
-                    }).join('');
-                }
-                return '<article class="feed-post"><header class="feed-author">' + avatar + '<div><strong>' + escapeHtml(post.author || '') + '</strong><div class="feed-kind">' + demoIcon(icon) + escapeHtml(kind) + ' · ' + escapeHtml(demoDateLabel(post.date)) + '</div></div></header><div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div><div class="' + reactionClass + '">' + reactions + '</div></article>';
-            }).join('');
-            host.innerHTML = '<p class="island-demo-head">Демонстрация. Конец дня 30 декабря 2026</p>' + (notices ? '<div class="feed-notices"><span class="feed-demo-badge" style="position:static">ДЕМО</span>' + notices + '</div>' : '') + posts;
-            host.querySelectorAll('.feed-reaction').forEach(function(button) {
-                button.addEventListener('click', function() { sendDemoReaction(button.dataset.post, button.dataset.reaction); });
-            });
-            host.querySelectorAll('.feed-carousel').forEach(function(scroller) {
-                var dots = scroller.parentElement.querySelectorAll('.feed-dot');
-                if (!dots.length) return;
-                var sync = function() {
-                    var slide = scroller.querySelector('.feed-slide');
-                    var gap = parseFloat(getComputedStyle(scroller).columnGap) || 0;
-                    var step = ((slide ? slide.offsetWidth : scroller.clientWidth) || 1) + gap;
-                    var index = Math.round(scroller.scrollLeft / step);
-                    if (index < 0) index = 0;
-                    if (index > dots.length - 1) index = dots.length - 1;
-                    dots.forEach(function(dot, number) { dot.classList.toggle('is-on', number === index); });
-                };
-                scroller.addEventListener('scroll', sync, { passive: true });
-                sync();
-            });
-            fitDemoPosts();
-            fitFeedMetrics(host);
+            host.innerHTML = '<p class="island-demo-head">Демонстрация. Конец дня 30 декабря 2026</p>' + (notices ? '<div class="feed-notices"><span class="feed-demo-badge" style="position:static">ДЕМО</span>' + notices + '</div>' : '') + renderFeedCards(data.posts || [], true);
+            bindFeedCards(host, true);
         }
         function fitFeedMetrics(root) {
             var sizes = [20, 18, 16, 15, 14, 13, 12];

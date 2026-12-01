@@ -475,7 +475,7 @@ UNIQUE(user_id, dream_id). Индексы: `idx_user_dream_help_intent_user`, `i
 | `id` | BIGSERIAL PK | |
 | `post_id` | BIGINT | строка `feed_posts` |
 | `viewer_id` | INTEGER | кто поставил |
-| `reaction` | TEXT | только `together` |
+| `reaction` | TEXT | `together` у новости; `proud`, `believe`, `with_you` у дня и события |
 | `created_at` | TIMESTAMPTZ | появление |
 
 Уникальность: `(post_id, viewer_id, reaction)`. Повтор той же реакции строку снимает.

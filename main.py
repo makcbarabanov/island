@@ -54,7 +54,8 @@ from feed_core import (
     ensure_feed_posts,
     list_visible_posts,
     publish_achievement,
-    set_news_reaction,
+    reaction_notices,
+    set_feed_reaction,
 )
 from feed_demo import bell_keeps, list_demo, set_demo_reaction
 from feed_demo_data import REACTIONS as DEMO_REACTIONS
@@ -3508,6 +3509,10 @@ def get_dreams_notifications(user_id: int):
                     })
             except psycopg2.ProgrammingError:
                 conn.rollback()
+            try:
+                out.extend(reaction_notices(cur, user_id))
+            except psycopg2.ProgrammingError:
+                conn.rollback()
             visible = [item for item in out if bell_keeps(item.get("type"))]
             visible.sort(key=lambda x: x.get("_at") or "", reverse=True)
             for item in visible:
@@ -4039,7 +4044,7 @@ def react_feed(body: FeedDemoReactionBody, request: Request):
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            result = set_news_reaction(cur, actor_id, body.post_id, body.reaction)
+            result = set_feed_reaction(cur, actor_id, body.post_id, body.reaction)
             if not result.get("ok"):
                 conn.rollback()
                 if result.get("reason") == "unknown":

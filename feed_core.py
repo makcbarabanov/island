@@ -47,6 +47,27 @@ def _num(value):
     return float(value)
 
 
+def _percent(initial, new, target):
+    """Доля пути на момент публикации. Позже цель мечты этот снимок не меняет."""
+    if initial is None or new is None or target is None:
+        return None
+    span = target - initial
+    if span == 0:
+        return None
+    return int(round((new - initial) / span * 100))
+
+
+PERSONAL_REACTIONS = {"proud", "believe", "with_you"}
+
+
+def reaction_allowed(post_type: str, reaction: str) -> bool:
+    if post_type == "news":
+        return reaction == "together"
+    if post_type in {"day", "achievement"}:
+        return reaction in PERSONAL_REACTIONS
+    return False
+
+
 def day_groups(cur, user_id: int, day) -> list:
     cur.execute(
         """
@@ -163,7 +184,13 @@ def publish_due_day_posts(cur, day=None) -> int:
 
 
 def achievement_allowed(cur, user_id: int, dream_id: int, old_value, new_value) -> tuple:
-    cur.execute("SELECT user_id, dream, measure_unit FROM dreams WHERE id = %s", (dream_id,))
+    cur.execute(
+        """
+        SELECT user_id, dream, measure_unit, measure_initial, measure_target
+        FROM dreams WHERE id = %s
+        """,
+        (dream_id,),
+    )
     dream = cur.fetchone()
     if not dream or int(dream["user_id"]) != int(user_id):
         return False, "not_owner", None
@@ -191,8 +218,11 @@ def achievement_allowed(cur, user_id: int, dream_id: int, old_value, new_value) 
         "old": _num(log["old_value"]),
         "new": _num(log["new_value"]),
         "unit": log["unit"] or dream["measure_unit"] or "",
+        "initial": _num(dream.get("measure_initial")),
+        "target": _num(dream.get("measure_target")),
     }
     payload["delta"] = None if payload["old"] is None else payload["new"] - payload["old"]
+    payload["percent"] = _percent(payload["initial"], payload["new"], payload["target"])
     return True, "ok", payload
 
 
@@ -275,10 +305,26 @@ def prepare_real_feed(cur) -> None:
             id BIGSERIAL PRIMARY KEY,
             post_id BIGINT NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
             viewer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            reaction TEXT NOT NULL CHECK (reaction IN ('together')),
+            reaction TEXT NOT NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             UNIQUE (post_id, viewer_id, reaction)
         )
+        """
+    )
+    cur.execute(
+        """
+        SELECT conname FROM pg_constraint
+        WHERE conrelid = 'feed_reactions'::regclass AND contype = 'c'
+        """
+    )
+    for row in cur.fetchall():
+        name = row["conname"]
+        if name.replace("_", "").isalnum():
+            cur.execute(f"ALTER TABLE feed_reactions DROP CONSTRAINT IF EXISTS {name}")
+    cur.execute(
+        """
+        ALTER TABLE feed_reactions ADD CONSTRAINT feed_reactions_reaction_check
+            CHECK (reaction IN ('together', 'proud', 'believe', 'with_you'))
         """
     )
 
@@ -454,21 +500,53 @@ def publish_welcome(cur) -> dict:
     return {"ok": True, "already": False, "id": row["id"]}
 
 
-def set_news_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
-    """Фирменная реакция новости. В колокольчик не пишется."""
+def reaction_notices(cur, user_id: int) -> list:
+    """Личные реакции на посты жителя. Фирменная реакция новости в колокольчик не входит."""
     prepare_real_feed(cur)
-    if reaction != "together":
-        return {"ok": False, "reason": "unknown"}
     cur.execute(
         """
-        SELECT id FROM feed_posts
-        WHERE id = %s AND post_type = 'news' AND status = 'published'
+        SELECT r.reaction, r.created_at, r.post_id, f.post_type,
+               u.name, u.surname
+        FROM feed_reactions r
+        JOIN feed_posts f ON f.id = r.post_id
+        JOIN users u ON u.id = r.viewer_id
+        WHERE f.user_id = %s
+          AND r.viewer_id <> %s
+          AND r.reaction IN ('proud', 'believe', 'with_you')
+        ORDER BY r.created_at DESC
+        """,
+        (user_id, user_id),
+    )
+    labels = {"day": "День в пути", "achievement": "Событие"}
+    notices = []
+    for row in cur.fetchall():
+        actor = " ".join(part for part in ((row.get("name") or "").strip(), (row.get("surname") or "").strip()) if part) or "Житель"
+        created = row["created_at"]
+        notices.append({
+            "type": row["reaction"],
+            "actor": actor,
+            "post_id": row["post_id"],
+            "dream": labels.get(row["post_type"], "Публикация"),
+            "_at": created.isoformat() if created else "",
+        })
+    return notices
+
+
+def set_feed_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
+    """Включает или снимает реакцию. На новости только фирменная, на дне и событии три личные."""
+    prepare_real_feed(cur)
+    cur.execute(
+        """
+        SELECT id, post_type FROM feed_posts
+        WHERE id = %s AND status = 'published'
         """,
         (post_id,),
     )
     post = cur.fetchone()
     if not post:
         return {"ok": False, "reason": "missing"}
+    if not reaction_allowed(post["post_type"], reaction):
+        return {"ok": False, "reason": "unknown"}
     cur.execute(
         """
         DELETE FROM feed_reactions

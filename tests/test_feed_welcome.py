@@ -21,6 +21,17 @@ def test_closed_dream_stays_out():
     assert "dream" not in news
 
 
+def test_real_and_demo_share_one_card():
+    page = Path("index.html").read_text(encoding="utf-8")
+    assert page.count("function renderFeedCards") == 1
+    assert page.count("function demoSlides") == 1
+    assert "renderFeedCards(posts, false)" in page
+    assert "renderFeedCards(data.posts || [], true)" in page
+    assert "island-card" not in page.split("function renderIslandPosts", 1)[1].split("function sendFeedReaction", 1)[0]
+    assert "demo ? '<span class=\"feed-demo-badge\">ДЕМО</span>'" in page
+    assert "Мой день в пути" in page
+
+
 def test_welcome_publisher_does_not_open_the_gate():
     source = Path("feed_core.py").read_text(encoding="utf-8")
     body = source.split("def publish_welcome", 1)[1].split("\ndef ", 1)[0]
