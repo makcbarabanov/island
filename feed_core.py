@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from psycopg2.extras import Json
@@ -241,4 +242,249 @@ def list_own_posts(cur, user_id: int) -> list:
             "author": name,
             "payload": row["payload"] or {},
         })
+        return posts
+
+
+WELCOME_SLUG = "welcome-2026-12-01"
+WELCOME_AUTHOR = "Творцы мечты"
+WELCOME_IMAGE = "/assets/ui/feed-welcome-2026-12-01.png"
+_WELCOME_TEXT = Path(__file__).resolve().parent / "data" / "feed_welcome_2026-12-01.txt"
+
+
+def prepare_real_feed(cur) -> None:
+    """Расширяет уже существующую ленту под одну служебную новость. Общий шлюз не открывает."""
+    ensure_feed_posts(cur)
+    cur.execute("ALTER TABLE feed_posts DROP CONSTRAINT IF EXISTS feed_posts_post_type_check")
+    cur.execute(
+        """
+        ALTER TABLE feed_posts ADD CONSTRAINT feed_posts_post_type_check
+            CHECK (post_type IN ('day', 'achievement', 'news'))
+        """
+    )
+    cur.execute("ALTER TABLE feed_posts ALTER COLUMN user_id DROP NOT NULL")
+    cur.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS feed_posts_one_welcome
+            ON feed_posts ((payload->>'slug'))
+            WHERE post_type = 'news' AND payload->>'slug' IS NOT NULL
+        """
+    )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS feed_reactions (
+            id BIGSERIAL PRIMARY KEY,
+            post_id BIGINT NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+            viewer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            reaction TEXT NOT NULL CHECK (reaction IN ('together')),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (post_id, viewer_id, reaction)
+        )
+        """
+    )
+
+
+def redact_post(post_type: str, payload: dict, public_ids: set):
+    """Убирает из ответа закрытые мечты. Новость Острова мечты не содержит."""
+    payload = dict(payload or {})
+    if post_type == "news":
+        return {
+            "slug": payload.get("slug") or "",
+            "author": payload.get("author") or WELCOME_AUTHOR,
+            "kind": payload.get("kind") or "Новость Острова",
+            "text": payload.get("text") or "",
+            "image": payload.get("image") or "",
+        }
+    if post_type == "achievement":
+        dream_id = payload.get("dream_id")
+        if dream_id is None or int(dream_id) not in public_ids:
+            return None
+        return payload
+    if post_type == "day":
+        dreams = []
+        for dream in payload.get("dreams") or []:
+            dream_id = dream.get("id", dream.get("dream_id"))
+            if dream_id is None or int(dream_id) not in public_ids:
+                continue
+            dreams.append(dream)
+        if not dreams:
+            return None
+        cleaned = dict(payload)
+        cleaned["dreams"] = dreams
+        return cleaned
+    return None
+
+
+def _public_ids(cur, ids: set) -> set:
+    if not ids:
+        return set()
+    cur.execute(
+        """
+        SELECT id FROM dreams
+        WHERE id = ANY(%s)
+          AND is_public IS TRUE
+          AND COALESCE(archived, false) = false
+        """,
+        (list(ids),),
+    )
+    return {int(row["id"]) for row in cur.fetchall()}
+
+
+def list_visible_posts(cur, viewer_id: int) -> list:
+    """Опубликованные посты для любого вошедшего. Закрытые мечты в ответ не попадают."""
+    prepare_real_feed(cur)
+    cur.execute(
+        """
+        SELECT f.id, f.user_id, f.post_type, f.post_date, f.payload, f.created_at,
+               u.name, u.surname, u.avatar_path
+        FROM feed_posts f
+        LEFT JOIN users u ON u.id = f.user_id
+        WHERE f.status = 'published'
+        ORDER BY f.created_at DESC, f.id DESC
+        """
+    )
+    rows = cur.fetchall()
+    wanted = set()
+    for row in rows:
+        payload = row["payload"] or {}
+        if row["post_type"] == "achievement" and payload.get("dream_id") is not None:
+            wanted.add(int(payload["dream_id"]))
+        if row["post_type"] == "day":
+            for dream in payload.get("dreams") or []:
+                dream_id = dream.get("id", dream.get("dream_id"))
+                if dream_id is not None:
+                    wanted.add(int(dream_id))
+    public_ids = _public_ids(cur, wanted)
+    ids = [row["id"] for row in rows]
+    counts = {}
+    mine = {}
+    if ids:
+        cur.execute(
+            """
+            SELECT post_id, reaction, COUNT(*) AS n
+            FROM feed_reactions
+            WHERE post_id = ANY(%s)
+            GROUP BY post_id, reaction
+            """,
+            (ids,),
+        )
+        for row in cur.fetchall():
+            counts.setdefault(row["post_id"], {})[row["reaction"]] = int(row["n"])
+        cur.execute(
+            """
+            SELECT post_id, reaction FROM feed_reactions
+            WHERE viewer_id = %s AND post_id = ANY(%s)
+            """,
+            (viewer_id, ids),
+        )
+        for row in cur.fetchall():
+            mine.setdefault(row["post_id"], []).append(row["reaction"])
+    posts = []
+    for row in rows:
+        payload = redact_post(row["post_type"], row["payload"] or {}, public_ids)
+        if payload is None:
+            continue
+        if row["post_type"] == "news":
+            author = payload.get("author") or WELCOME_AUTHOR
+            avatar = None
+        else:
+            author = " ".join(part for part in ((row.get("name") or "").strip(), (row.get("surname") or "").strip()) if part) or "Участник"
+            avatar = row.get("avatar_path")
+        created = row["created_at"]
+        posts.append({
+            "id": row["id"],
+            "type": row["post_type"],
+            "date": row["post_date"].isoformat(),
+            "created_at": created.isoformat() if created else None,
+            "author": author,
+            "avatar_path": avatar,
+            "mine": row["user_id"] is not None and int(row["user_id"]) == int(viewer_id),
+            "payload": payload,
+            "reactions": counts.get(row["id"], {}),
+            "my_reactions": mine.get(row["id"], []),
+        })
     return posts
+
+
+def publish_welcome(cur) -> dict:
+    """Один утверждённый приветственный пост. Повтор возвращает ту же строку и не пишет вторую."""
+    prepare_real_feed(cur)
+    text = _WELCOME_TEXT.read_text(encoding="utf-8")
+    cur.execute(
+        """
+        SELECT id FROM feed_posts
+        WHERE post_type = 'news' AND payload->>'slug' = %s
+        """,
+        (WELCOME_SLUG,),
+    )
+    existing = cur.fetchone()
+    if existing:
+        return {"ok": True, "already": True, "id": existing["id"]}
+    payload = {
+        "slug": WELCOME_SLUG,
+        "author": WELCOME_AUTHOR,
+        "kind": "Новость Острова",
+        "text": text,
+        "image": WELCOME_IMAGE,
+    }
+    cur.execute("SAVEPOINT feed_welcome")
+    try:
+        cur.execute(
+            """
+            INSERT INTO feed_posts (user_id, post_type, post_date, status, payload)
+            VALUES (NULL, 'news', %s, 'published', %s)
+            RETURNING id
+            """,
+            (moscow_today(), Json(payload)),
+        )
+        row = cur.fetchone()
+        cur.execute("RELEASE SAVEPOINT feed_welcome")
+    except Exception:
+        cur.execute("ROLLBACK TO SAVEPOINT feed_welcome")
+        cur.execute(
+            """
+            SELECT id FROM feed_posts
+            WHERE post_type = 'news' AND payload->>'slug' = %s
+            """,
+            (WELCOME_SLUG,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise
+        return {"ok": True, "already": True, "id": row["id"]}
+    return {"ok": True, "already": False, "id": row["id"]}
+
+
+def set_news_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
+    """Фирменная реакция новости. В колокольчик не пишется."""
+    prepare_real_feed(cur)
+    if reaction != "together":
+        return {"ok": False, "reason": "unknown"}
+    cur.execute(
+        """
+        SELECT id FROM feed_posts
+        WHERE id = %s AND post_type = 'news' AND status = 'published'
+        """,
+        (post_id,),
+    )
+    post = cur.fetchone()
+    if not post:
+        return {"ok": False, "reason": "missing"}
+    cur.execute(
+        """
+        DELETE FROM feed_reactions
+        WHERE post_id = %s AND viewer_id = %s AND reaction = %s
+        RETURNING id
+        """,
+        (post_id, viewer_id, reaction),
+    )
+    if cur.fetchone():
+        return {"ok": True, "on": False}
+    cur.execute(
+        """
+        INSERT INTO feed_reactions (post_id, viewer_id, reaction)
+        VALUES (%s, %s, %s)
+        ON CONFLICT (post_id, viewer_id, reaction) DO NOTHING
+        """,
+        (post_id, viewer_id, reaction),
+    )
+    return {"ok": True, "on": True}

@@ -52,8 +52,9 @@ from feed_core import (
     day_offer,
     decide_day,
     ensure_feed_posts,
-    list_own_posts,
+    list_visible_posts,
     publish_achievement,
+    set_news_reaction,
 )
 from feed_demo import bell_keeps, list_demo, set_demo_reaction
 from feed_demo_data import REACTIONS as DEMO_REACTIONS
@@ -4017,15 +4018,35 @@ def update_dream_measure(dream_id: int, body: MeasureUpdate, user_id: int, viewe
 
 @app.get("/feed")
 def list_feed(request: Request):
-    """Свои опубликованные посты. Чужие мечты этим маршрутом не отдаются."""
+    """Опубликованные посты для вошедшего. Закрытые мечты не отдаются. Гость не проходит."""
     actor_id = _require_session_user(request)
     conn = None
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            ensure_feed_posts(cur)
+            posts = list_visible_posts(cur, actor_id)
             conn.commit()
-            return {"posts": list_own_posts(cur, actor_id)}
+            return {"posts": posts}
+    finally:
+        _return_conn(conn)
+
+
+@app.post("/feed/reactions")
+def react_feed(body: FeedDemoReactionBody, request: Request):
+    """Включает или снимает фирменную реакцию новости. Другие виды сюда не принимаются."""
+    actor_id = _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            result = set_news_reaction(cur, actor_id, body.post_id, body.reaction)
+            if not result.get("ok"):
+                conn.rollback()
+                if result.get("reason") == "unknown":
+                    raise HTTPException(status_code=400, detail="Неизвестная реакция")
+                raise HTTPException(status_code=404, detail="Публикация не найдена")
+            conn.commit()
+            return result
     finally:
         _return_conn(conn)
 
