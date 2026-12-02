@@ -400,10 +400,10 @@ def finale_summary(groups: list) -> dict:
 
 
 def finale_payload(groups: list) -> dict:
-    """Снимок дня для демо А2. Вариант Б больше не создаётся."""
+    """Снимок дня для демо А3. Новый пост не создаёт, вариант Б не возвращает."""
     return {
-        "demo_label": "ДЕМО А2",
-        "day_finale": "a2",
+        "demo_label": "ДЕМО А3",
+        "day_finale": "a3",
         "image": DAY_FINALE_IMAGE,
         "summary": finale_summary(groups),
         "dreams": json.loads(json.dumps(groups)),
@@ -433,7 +433,7 @@ def choose_finale_day(cur, user_id: int = DAY_FINALE_USER_ID):
 
 
 def seed_day_finale_samples(cur) -> dict:
-    """Один демопост А2. Вариант Б и его демореакции удаляет. Реальные посты не пишет."""
+    """Обновляет тот же демопост до А3. Реальные посты не пишет."""
     from feed_core import day_groups
 
     apply_migration(cur)
@@ -463,7 +463,7 @@ def seed_day_finale_samples(cur) -> dict:
         ON CONFLICT (run_id) DO UPDATE
             SET enabled = TRUE, label = EXCLUDED.label, virtual_date = EXCLUDED.virtual_date
         """,
-        (DAY_FINALE_RUN, "Финал дня в пути А2", day),
+        (DAY_FINALE_RUN, "Финал дня в пути А3", day),
     )
     cur.execute(
         """
