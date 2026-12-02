@@ -59,6 +59,13 @@ from feed_core import (
 )
 from feed_demo import bell_keeps, list_collective_samples, list_day_finale_samples, list_demo, set_demo_reaction
 from feed_demo_data import REACTIONS as DEMO_REACTIONS
+from resident_activity import (
+    ensure_resident_activity,
+    note_resident_activity,
+    reaction_kind,
+    series_done_kind,
+    step_mark_kind,
+)
 
 # bcrypt принимает пароль не длиннее 72 байт; длинные обрезаем, чтобы не было 500 при входе/регистрации
 def _step_title_series_key(title: Optional[str]) -> str:
@@ -535,6 +542,7 @@ def startup_event():
             )
             # Политика дневника: успешные отметки шагов не храним в events (только рефлексия/комментарии).
             _purge_success_step_events()
+            _ensure_resident_activity_epoch()
             return
         except OperationalError as e:
             if attempt < 2 and ("SSL" in str(e) or "closed" in str(e).lower()):
@@ -1236,6 +1244,25 @@ def _schedule_items_books(cur, user_id: int, date_from: str, date_to: str):
             })
             d += timedelta(days=1)
     return items
+
+def _ensure_resident_activity_epoch():
+    """Фиксирует дату полноценного учёта при первом запуске. Повтор дату не двигает."""
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            ensure_resident_activity(cur)
+        conn.commit()
+    except Exception as e:
+        print("⚠ Учёт активности не подготовлен:", e)
+        if conn:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+    finally:
+        _return_conn(conn)
+
 
 def get_db_connection():
     """Берёт соединение из пула. Валидирует его (SELECT 1); при SSL/connection closed — отбрасывает и повторяет до 3 раз."""
@@ -3907,6 +3934,7 @@ def create_dream(body: DreamCreate, request: Request):
                         (body.user_id, body.dream.strip()),
                     )
             row = cur.fetchone()
+            note_resident_activity(cur, body.user_id, "dream_created")
             conn.commit()
             deadline = str(row["deadline"]) if row.get("deadline") else None
             return {"id": row["id"], "dream": row.get("dream") or body.dream, "status_id": status_id, "deadline": deadline}
@@ -3991,6 +4019,8 @@ def update_dream_measure(dream_id: int, body: MeasureUpdate, user_id: int, viewe
                 (new_value, dream_id),
             )
             logged = _insert_measure_log(cur, dream_id, editor_id, old_value, new_value, unit)
+            if logged:
+                note_resident_activity(cur, editor_id, "measure_changed")
             conn.commit()
             initial = existing.get("measure_initial")
             target = existing.get("measure_target")
@@ -4051,6 +4081,14 @@ def react_feed(body: FeedDemoReactionBody, request: Request):
                 if result.get("reason") == "unknown":
                     raise HTTPException(status_code=400, detail="Неизвестная реакция")
                 raise HTTPException(status_code=404, detail="Публикация не найдена")
+            kind = reaction_kind(
+                actor_id,
+                result.get("author_id"),
+                result.get("post_type"),
+                result.get("inserted"),
+            )
+            if kind:
+                note_resident_activity(cur, actor_id, kind)
             conn.commit()
             return result
     finally:
@@ -4303,7 +4341,9 @@ def update_dream(
                 new_value = _measure_decimal(payload.get("measure_current"))
                 old_value = _measure_decimal(existing.get("measure_current"))
                 if new_value is not None and new_value != old_value:
-                    _insert_measure_log(cur, dream_id, editor_id, old_value, new_value, final_unit)
+                    logged = _insert_measure_log(cur, dream_id, editor_id, old_value, new_value, final_unit)
+                    if logged:
+                        note_resident_activity(cur, editor_id, "measure_changed")
             conn.commit()
             # При переходе мечты в статус «выполнено» (3) — одна запись в dreams_log (единый источник для лендинга и кабинета)
             if payload.get("status_id") == 3 and old_status_id != 3:
@@ -4383,6 +4423,7 @@ def create_step(dream_id: int, body: StepCreate, user_id: int, viewer_id: Option
                     (dream_id, body.title.strip(), next_order),
                 )
             row = cur.fetchone()
+            note_resident_activity(cur, viewer_id if viewer_id is not None else user_id, "step_created")
             conn.commit()
             dl = row.get("deadline")
             return {
@@ -4503,6 +4544,7 @@ def create_steps_batch(dream_id: int, body: StepBatchCreate, user_id: int, viewe
                 rows,
                 template="(%s, %s, false, %s, %s, %s, %s, %s, %s, %s)",
             )
+            note_resident_activity(cur, viewer_id if viewer_id is not None else user_id, "step_created")
             conn.commit()
             return {
                 "created": len(rows),
@@ -4616,6 +4658,7 @@ def create_finance_steps(dream_id: int, body: FinanceStepsCreate, user_id: int, 
                     "deadline": row["deadline"],
                     "plan_amount": float(row["plan_amount"]) if row.get("plan_amount") is not None else None,
                 })
+            note_resident_activity(cur, viewer_id if viewer_id is not None else user_id, "step_created")
             conn.commit()
             return {"created": len(steps_out), "steps": steps_out}
     except HTTPException:
@@ -4755,11 +4798,31 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, user_id: int, vie
                 return {"ok": True}
 
             multi_row = "ANY(" in where_sql
+            activity_kind = None
+            if body.waived is True or (body.completed is True and scope == "single"):
+                activity_kind = step_mark_kind(
+                    cur_step.get("completed"),
+                    cur_step.get("waived"),
+                    body.completed,
+                    body.waived,
+                )
+            elif body.completed is True:
+                cur.execute(
+                    "SELECT COUNT(*) AS n FROM dreams_steps WHERE "
+                    + where_sql
+                    + " AND COALESCE(completed, false) = false",
+                    where_vals,
+                )
+                unfinished = cur.fetchone()
+                unfinished_count = unfinished["n"] if isinstance(unfinished, dict) else unfinished[0]
+                activity_kind = series_done_kind(unfinished_count, True)
+            updated_rows = 0
             try:
                 cur.execute(
                     "UPDATE dreams_steps SET " + ", ".join(updates) + " WHERE " + where_sql,
                     vals + where_vals,
                 )
+                updated_rows = cur.rowcount
             except psycopg2.ProgrammingError:
                 cur.connection.rollback()
                 updates_old, vals_old = [], []
@@ -4778,6 +4841,7 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, user_id: int, vie
                         "UPDATE dreams_steps SET " + ", ".join(updates_old) + " WHERE id = %s AND dream_id = %s",
                         vals_old,
                     )
+                    updated_rows = cur.rowcount
             if body.waived is True:
                 if note_trim:
                     _insert_step_event_safe(cur, step_id, dream_id, editor_id, "waived", note_trim)
@@ -4829,6 +4893,8 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, user_id: int, vie
             if body.completed is not None or body.waived is not None:
                 _touch_user_last_seen(cur, owner_id)
 
+            if activity_kind and updated_rows:
+                note_resident_activity(cur, editor_id, activity_kind)
             conn.commit()
             if not multi_row:
                 try:

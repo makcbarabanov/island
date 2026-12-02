@@ -104,6 +104,24 @@
 
 ---
 
+### 3c. `resident_activity` и `resident_activity_epoch`
+
+**Назначение:** факты осмысленных действий жителей для числа уникальных активных жителей за московские сутки. Таблицы создаёт приложение при запуске. Прошлые дни не заполняются. Сдача отчёта сюда не пишется. Определение — в корневом `README.md`, раздел «Активный житель».
+
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| `id` | BIGSERIAL PRIMARY KEY | Строка факта. |
+| `user_id` | INTEGER NOT NULL | Кто совершил действие. REFERENCES `users(id)` ON DELETE CASCADE. |
+| `kind` | TEXT NOT NULL | `dream_created`, `step_created`, `step_done`, `step_waived`, `measure_changed`, `reaction`. |
+| `activity_date` | DATE NOT NULL | Московская дата действия. |
+| `created_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() | Момент успешной записи. |
+
+Индекс: `idx_resident_activity_day_user` на `(activity_date, user_id)`.
+
+`resident_activity_epoch` хранит одну строку `id = 1`: `recording_from` — момент включения, `full_from` — первые полные сутки, следующий московский день после включения. Повторный запуск эту строку не меняет. День раньше `full_from` в подсчёте — отсутствие данных, не ноль. Житель с `exclude_from_stat` в число не входит, даже если строка факта есть.
+
+---
+
 ### 4. `dreams_steps`
 
 **Назначение:** Шаги к мечте (чек-лист). Каждая запись привязана к одной мечте (`dream_id`), имеет название, флаг «выполнено» и порядок сортировки. При удалении мечты шаги удаляются каскадно (ON DELETE CASCADE).

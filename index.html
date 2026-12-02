@@ -1162,6 +1162,9 @@
         .feed-today { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .feed-today b { font-size: 22px; color: #17211c; }
         .feed-pill { background: #e8f8ee; color: #178a45; border-radius: 999px; padding: 6px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+        .feed-island-activity { margin: 8px 0 0; color: var(--island-text); font-size: clamp(13px, 3.4vw, 15px); line-height: 1.35; font-weight: 650; }
+        .feed-island-activity .is-up { color: var(--island-accent); font-weight: 800; }
+        .feed-island-activity .is-flat { color: var(--island-text-muted); font-weight: 700; }
         .feed-bar { height: 8px; border-radius: 999px; background: #e6e8ec; margin: 10px 0 12px; overflow: hidden; }
         .feed-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7be38a, #2fbe58); }
         .feed-step { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid #eef1f4; }
@@ -3496,7 +3499,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">465</span>
+                    <span class="app-version" aria-hidden="true">466</span>
                 </div>
             </footer>
         </div>
@@ -13620,6 +13623,14 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 + list
                 + '</div>';
         }
+        function islandActivityLine(dream) {
+            var mark = dream && dream.island_activity;
+            if (!mark || mark.current == null || mark.delta == null) return '';
+            var delta = Number(mark.delta);
+            var sign = mark.sign || (delta > 0 ? '+' + delta : String(delta));
+            var cls = delta > 0 ? 'is-up' : 'is-flat';
+            return '<p class="feed-island-activity">На Острове ' + escapeHtml(String(mark.current)) + ' <span class="' + cls + '">(' + escapeHtml(String(sign)) + ')</span> ' + escapeHtml(mark.word || '') + ' сегодня</p>';
+        }
         function demoSlides(post, demo) {
             var payload = post.payload || {};
             if (post.type === 'event' || post.type === 'achievement') {
@@ -13638,7 +13649,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 var steps = dream.steps || [];
                 var done = steps.filter(function(step) { return feedStepState(step) === 'done'; }).length;
                 var rows = steps.map(function(step) { return demoStepRow(step.title, feedStepState(step), ''); }).join('');
-                return '<div class="feed-slide">' + demoHero(dream.title || 'Мечта', '', demoPhoto(dream), demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + done + ' из ' + steps.length + ' выполнено</span></div>' + demoBar(done, steps.length) + '<div class="feed-steps">' + rows + '</div></div></div>';
+                return '<div class="feed-slide">' + demoHero(dream.title || 'Мечта', '', demoPhoto(dream), demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + done + ' из ' + steps.length + ' выполнено</span></div>' + demoBar(done, steps.length) + islandActivityLine(dream) + '<div class="feed-steps">' + rows + '</div></div></div>';
             });
             var summary = payload.summary;
             if (!summary || summary.total == null) {

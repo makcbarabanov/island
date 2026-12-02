@@ -138,6 +138,7 @@ def decide_day(cur, user_id: int, publish: bool, day=None) -> dict:
     if existing:
         return {"ok": True, "already": True, "status": existing["status"]}
     status = "published" if publish else "declined"
+    payload_groups = with_island_activity(cur, user_id, groups, day) if publish else groups
     cur.execute(
         """
         INSERT INTO feed_posts (user_id, post_type, post_date, status, payload)
@@ -145,7 +146,7 @@ def decide_day(cur, user_id: int, publish: bool, day=None) -> dict:
         ON CONFLICT (user_id, post_type, post_date) DO NOTHING
         RETURNING id, status
         """,
-        (user_id, day, status, Json({"dreams": groups})),
+        (user_id, day, status, Json({"dreams": payload_groups})),
     )
     row = cur.fetchone()
     if not row:
@@ -207,6 +208,12 @@ PARTIAL_SUBTITLE = (
     "Отличный результат! Мы двигаемся, поддерживаем друг друга "
     "и продолжаем делать мечты ближе."
 )
+
+
+def with_island_activity(cur, user_id: int, groups: list, day) -> list:
+    from resident_activity import with_island_activity as attach
+
+    return attach(cur, user_id, groups, day)
 
 
 def residents_after_iz(count: int) -> str:
@@ -727,7 +734,7 @@ def set_feed_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
     prepare_real_feed(cur)
     cur.execute(
         """
-        SELECT id, post_type FROM feed_posts
+        SELECT id, user_id, post_type FROM feed_posts
         WHERE id = %s AND status = 'published'
         """,
         (post_id,),
@@ -746,13 +753,21 @@ def set_feed_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
         (post_id, viewer_id, reaction),
     )
     if cur.fetchone():
-        return {"ok": True, "on": False}
+        return {"ok": True, "on": False, "inserted": False}
     cur.execute(
         """
         INSERT INTO feed_reactions (post_id, viewer_id, reaction)
         VALUES (%s, %s, %s)
         ON CONFLICT (post_id, viewer_id, reaction) DO NOTHING
+        RETURNING id
         """,
         (post_id, viewer_id, reaction),
     )
-    return {"ok": True, "on": True}
+    inserted = cur.fetchone()
+    return {
+        "ok": True,
+        "on": True,
+        "inserted": inserted is not None,
+        "author_id": post.get("user_id") if isinstance(post, dict) else post[1],
+        "post_type": post.get("post_type") if isinstance(post, dict) else post[2],
+    }
