@@ -400,10 +400,10 @@ def finale_summary(groups: list) -> dict:
 
 
 def finale_payload(groups: list) -> dict:
-    """Снимок дня для демо А3. Новый пост не создаёт, вариант Б не возвращает."""
+    """Снимок дня для демо А4. Новый пост не создаёт."""
     return {
-        "demo_label": "ДЕМО А3",
-        "day_finale": "a3",
+        "demo_label": "ДЕМО А4",
+        "day_finale": "a4",
         "image": DAY_FINALE_IMAGE,
         "summary": finale_summary(groups),
         "dreams": json.loads(json.dumps(groups)),
@@ -433,7 +433,7 @@ def choose_finale_day(cur, user_id: int = DAY_FINALE_USER_ID):
 
 
 def seed_day_finale_samples(cur) -> dict:
-    """Обновляет тот же демопост до А3. Реальные посты не пишет."""
+    """Обновляет тот же демопост до А4. Реальные посты не пишет."""
     from feed_core import day_groups
 
     apply_migration(cur)
@@ -463,7 +463,7 @@ def seed_day_finale_samples(cur) -> dict:
         ON CONFLICT (run_id) DO UPDATE
             SET enabled = TRUE, label = EXCLUDED.label, virtual_date = EXCLUDED.virtual_date
         """,
-        (DAY_FINALE_RUN, "Финал дня в пути А3", day),
+        (DAY_FINALE_RUN, "Финал дня в пути А4", day),
     )
     cur.execute(
         """
@@ -532,7 +532,7 @@ def list_day_finale_samples(cur, viewer_id: int) -> list:
             return []
         cur.execute(
             """
-            SELECT p.id, p.post_type, p.post_date, p.payload,
+            SELECT p.id, p.user_id, p.post_type, p.post_date, p.payload,
                    u.name, u.surname, u.avatar_path
             FROM feed_demo_posts p
             LEFT JOIN users u ON u.id = p.user_id

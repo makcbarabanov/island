@@ -1235,17 +1235,15 @@
         .feed-glass-progress .feed-bar i { background: #3DDC57; }
         .feed-glass-progress em { flex: 0 0 auto; color: #fff; font-style: normal; font-size: 10px; font-weight: 800; }
         .feed-demo-badge.is-inline { position: static; margin-left: auto; flex: 0 0 auto; }
-        .feed-slide.feed-day-finale { position: relative; box-sizing: border-box; padding: 0; gap: 6px; color: #fff; background: #163024 var(--day-photo) center 34% / cover no-repeat; }
-        .feed-slide.feed-day-finale::before { content: ''; flex: 0 0 calc(22% + 14px); }
+        .feed-slide.feed-day-finale { position: relative; box-sizing: border-box; padding: 8px 0 0; gap: 6px; overflow: hidden; border-radius: 22px; color: #fff; background: #163024 var(--day-photo) center 34% / cover no-repeat; }
         .feed-day-copy { flex: 0 0 auto; margin: 0 2px; padding: 6px 10px; border-radius: 16px; background: rgba(12, 16, 14, .62); text-align: center; }
         .feed-day-copy h3 { margin: 0; color: #fff; font-size: clamp(18px, 4.8vw, 22px); line-height: 1.25; font-weight: 800; text-decoration: none; }
-        .feed-day-copy h3 span { color: var(--island-accent); }
         .feed-day-finale .feed-glass-row { flex: 0 0 auto; width: min(100%, 228px); margin: 0 auto; }
-        .feed-day-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 2px; padding: 2px 8px; border-radius: 14px; background: rgba(8, 12, 10, .72); border: 1px solid rgba(255,255,255,.22); }
-        .feed-day-list .feed-step { gap: 8px; padding: 2px 0; border-top-color: rgba(255,255,255,.14); }
+        .feed-day-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 2px; padding: 4px 8px; border-radius: 14px; background: rgba(8, 12, 10, .72); border: 1px solid rgba(255,255,255,.22); }
+        .feed-day-list .feed-step { gap: 10px; padding: 8px 0; border-top-color: rgba(255,255,255,.14); }
         .feed-day-list .feed-step > div { min-width: 0; }
-        .feed-day-list .feed-step b { color: #fff; font-size: 14px; font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
-        .feed-day-list .feed-tick, .feed-day-list .feed-tick svg { width: 18px; height: 18px; flex-basis: 18px; }
+        .feed-day-list .feed-step b { color: #fff; font-size: 15px; font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
+        .feed-day-list .feed-tick, .feed-day-list .feed-tick svg { width: 22px; height: 22px; flex-basis: 22px; }
         .feed-day-list .feed-tick.is-done { color: #2fbe58; }
         .feed-day-list .feed-tick.is-skipped { color: #fff; }
         .feed-day-list .feed-tick.is-open { color: rgba(255,255,255,.42); }
@@ -3498,7 +3496,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">463</span>
+                    <span class="app-version" aria-hidden="true">464</span>
                 </div>
             </footer>
         </div>
@@ -13480,6 +13478,19 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             });
             fitDemoPosts();
             fitFeedMetrics(host);
+            placeFinaleList(host);
+        }
+        function placeFinaleList(host) {
+            (host || document).querySelectorAll('.feed-day-finale').forEach(function(slide) {
+                var stage = slide.closest('.feed-stage');
+                var dots = stage && stage.querySelector('.feed-dots');
+                var glass = slide.querySelector('.feed-glass-row');
+                var list = slide.querySelector('.feed-day-list');
+                if (!dots || !glass || !list) return;
+                list.style.marginTop = '0px';
+                var extra = Math.ceil(dots.getBoundingClientRect().bottom - glass.getBoundingClientRect().bottom + 8);
+                list.style.marginTop = extra > 0 ? extra + 'px' : '0px';
+            });
         }
         function renderIslandPosts(posts) {
             var host = document.getElementById('island-feed');
@@ -13584,11 +13595,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'мечты';
             return 'мечт';
         }
-        function feedDayStamp(iso) {
-            var parts = String(iso || '').split('-');
-            if (parts.length < 3 || parts[1].length < 2 || parts[2].length < 2) return '';
-            return parts[2] + '.' + parts[1];
-        }
         function dayFinaleStep(step) {
             var state = feedStepState(step);
             var kind = state === 'done' ? 'is-done' : (state === 'skipped' ? 'is-skipped' : 'is-open');
@@ -13601,16 +13607,15 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var total = Number(summary && summary.total) || 0;
             var dreamCount = summary && summary.dreams != null ? Number(summary.dreams) : dreams.length;
             var percent = total ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
-            var stamp = feedDayStamp(post.date);
             var list = '<div class="feed-day-list">' + dreams.map(function(dream) {
                 return (dream.steps || []).map(dayFinaleStep).join('');
             }).join('') + '</div>';
             return '<div class="feed-slide feed-day-finale" style="--day-photo:url(\'' + escapeHtml(payload.image || '/assets/ui/feed-day-path.png') + '\')">'
-                + '<div class="feed-day-copy"><h3>Мой день ' + (stamp ? '<span>' + escapeHtml(stamp) + '</span> ' : '') + 'в пути</h3></div>'
+                + '<div class="feed-day-copy"><h3>Мой день в пути</h3></div>'
                 + '<div class="feed-glass-row">'
-                + '<div class="feed-glass">' + demoIcon('summit') + '<b>' + dreamCount + '</b><span>' + dreamCountWord(dreamCount) + '</span></div>'
-                + '<div class="feed-glass">' + demoIcon('check') + '<b>' + done + ' из ' + total + '</b><span>выполнено</span></div>'
-                + '<div class="feed-glass">' + demoIcon('target') + '<b>' + percent + '%</b><span>выполнения</span><div class="feed-glass-progress"><div class="feed-bar"><i style="width:' + percent + '%"></i></div></div></div>'
+                + '<div class="feed-glass"><b>' + dreamCount + '</b><span>' + dreamCountWord(dreamCount) + '</span></div>'
+                + '<div class="feed-glass"><b>' + done + ' из ' + total + '</b><span>выполнено</span></div>'
+                + '<div class="feed-glass"><b>' + percent + '%</b><span>выполнения</span><div class="feed-glass-progress"><div class="feed-bar"><i style="width:' + percent + '%"></i></div></div></div>'
                 + '</div>'
                 + list
                 + '</div>';
@@ -13652,7 +13657,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     return demoStepRow(step.title, feedStepState(step), 'Мечта: ' + (dream.title || ''));
                 }).join('');
             }).join('');
-            if (payload.day_finale === 'a' || payload.day_finale === 'a2' || payload.day_finale === 'a3') slides.push(dayFinaleSlide(post, summary));
+            if (payload.day_finale === 'a' || payload.day_finale === 'a2' || payload.day_finale === 'a3' || payload.day_finale === 'a4') slides.push(dayFinaleSlide(post, summary));
             else slides.push('<div class="feed-slide">' + demoHero('Мой день в пути', 'Все мои шаги за сегодня — по всем мечтам', '', demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + (summary.done || 0) + ' из ' + (summary.total || 0) + ' выполнено</span></div>' + demoBar(summary.done || 0, summary.total || 0) + '<div class="feed-steps">' + allRows + '</div></div></div>');
             return slides.join('');
         }
@@ -13725,6 +13730,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             feedLayoutWidth = window.innerWidth;
             fitDemoPosts();
             fitFeedMetrics(document.getElementById('island-feed'));
+            placeFinaleList(document.getElementById('island-feed'));
         });
         async function sendDemoReaction(postId, reaction) {
             try {

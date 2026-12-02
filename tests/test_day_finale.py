@@ -23,8 +23,8 @@ def test_summary_counts_completed_only():
 def test_a2_keeps_one_snapshot():
     source = groups()
     payload = finale_payload(source)
-    assert payload["day_finale"] == "a3"
-    assert payload["demo_label"] == "ДЕМО А3"
+    assert payload["day_finale"] == "a4"
+    assert payload["demo_label"] == "ДЕМО А4"
     assert payload["image"] == "/assets/ui/feed-day-path.png"
     assert payload["summary"] == {"done": 1, "total": 3, "dreams": 2}
     assert payload["dreams"] == source
