@@ -1132,7 +1132,7 @@
         .island-dream b { display: block; margin-bottom: 2px; }
         .island-step { margin: 0; font-size: 14px; color: #384250; }
         .island-demo-head { margin: 0 2px 8px; color: #667085; font-size: 13px; }
-        .feed-post { background: #fff; border-radius: 28px; box-shadow: 0 10px 28px rgba(23, 33, 28, .08); padding: 14px 12px 12px; box-sizing: border-box; height: var(--feed-post-height, calc(100dvh - 180px)); display: flex; flex-direction: column; overflow: hidden; }
+        .feed-post { background: #fff; border-radius: 28px; box-shadow: 0 10px 28px rgba(23, 33, 28, .08); padding: 14px 12px 12px; box-sizing: border-box; height: calc(100vh - var(--feed-chrome, 180px)); height: calc(100svh - var(--feed-chrome, 180px)); display: flex; flex-direction: column; overflow: hidden; }
         .feed-author { display: flex; align-items: center; gap: 10px; margin: 0 4px 10px; flex: 0 0 auto; }
         .feed-avatar, .feed-avatar-fallback { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; flex: 0 0 46px; }
         .feed-avatar-fallback { display: grid; place-items: center; background: #e7f6ec; color: #178a45; font-weight: 800; }
@@ -3483,7 +3483,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">459</span>
+                    <span class="app-version" aria-hidden="true">460</span>
                 </div>
             </footer>
         </div>
@@ -13659,10 +13659,13 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var footer = document.querySelector('.app-footer');
             var top = sticky ? sticky.getBoundingClientRect().height : 0;
             var bottom = footer ? footer.getBoundingClientRect().height : 0;
-            var height = Math.max(280, Math.round(window.innerHeight - top - bottom - 16));
-            document.documentElement.style.setProperty('--feed-post-height', height + 'px');
+            var chrome = Math.max(0, Math.round(top + bottom + 16));
+            document.documentElement.style.setProperty('--feed-chrome', chrome + 'px');
         }
+        var feedLayoutWidth = window.innerWidth;
         window.addEventListener('resize', function() {
+            if (window.innerWidth === feedLayoutWidth) return;
+            feedLayoutWidth = window.innerWidth;
             fitDemoPosts();
             fitFeedMetrics(document.getElementById('island-feed'));
         });
