@@ -911,17 +911,18 @@
         .app-footer-logout { font-size: 12px; color: #888; background: none; border: none; cursor: pointer; padding: 6px 10px; white-space: nowrap; flex-shrink: 0; }
         .app-footer-logout:hover { color: #666; }
         .app-version { font-size: 11px; color: #999; margin-left: auto; }
-        #public-island { max-width: 660px; margin: auto; padding: 0 12px; height: 100svh; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+        #public-island:not(.hidden) { max-width: 660px; margin: auto; padding: 0 12px; height: 100svh; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
         body:has(#public-island:not(.hidden)) { margin: 0; overflow: hidden; }
         body:has(#public-island:not(.hidden)) > .container { padding-block: 0; }
         #public-island > header, #public-island > footer { justify-content: space-between; padding: 12px 0; }
         #public-island > footer { justify-content: center; margin: 0; }
-        #public-island-feed { display: block; overflow-y: auto; scroll-snap-type: y mandatory; overflow-anchor: none; }
-        #public-island-feed .feed-post { height: var(--public-feed-height, 75svh); scroll-snap-align: start; scroll-snap-stop: always; }
-        #public-island-feed .feed-post { margin-bottom: 10px; }
+        #public-island-feed { display: block; overflow-y: auto; overflow-anchor: none; }
+        #public-island-feed .feed-post { height: var(--public-feed-height, 75svh); }
+        #public-island-feed .feed-post:not(:last-child) { margin-bottom: 10px; }
+        #public-island-feed > div:not(:last-child) > .feed-post:last-child { margin-bottom: 10px; }
         #island-install { position: fixed; z-index: 101; top: 12px; right: 12px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 12px; background: white; border: 1px solid #cfd8dc; border-radius: 12px; }
-        .feed-author:has(.feed-share-icon) { position: relative; padding-right: 44px; }
-        .feed-share-icon { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: #546e7a; cursor: pointer; }
+        .feed-post:has(> .feed-share-icon) { position: relative; }
+        .feed-post > .feed-share-icon { position: absolute; z-index: 3; top: 10px; right: 10px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: #546e7a; cursor: pointer; }
         .feed-share-icon svg { width: 20px; height: 20px; }
         /* Дневник: модалка привязки и лента */
         .diary-link-section { margin: 0 0 12px; }
@@ -3566,7 +3567,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">469</span>
+                    <span class="app-version" aria-hidden="true">470</span>
                 </div>
             </footer>
         </div>
@@ -13516,6 +13517,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         function bindFeedCards(host, demo, publicFeed) {
             if (!host) return;
             host.querySelectorAll('[data-island-share]').forEach(function(button) {
+                var card = button.closest('.feed-post');
+                if (card) card.append(button);
                 button.onclick = function() { shareIslandPost(button.dataset.islandShare); };
             });
             host.querySelectorAll('.feed-reaction').forEach(function(button) {
@@ -13584,6 +13587,17 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             }
             host.innerHTML = renderFeedCards(posts, false);
             bindFeedCards(host, false);
+            if (residentFeedAnchor) {
+                var anchor = host.querySelector('[data-island-share="' + residentFeedAnchor + '"]');
+                residentFeedAnchor = null;
+                if (anchor) {
+                    var card = anchor.closest('.feed-post');
+                    requestAnimationFrame(function() {
+                        var header = document.querySelector('.app-sticky-top');
+                        window.scrollBy(0, card.getBoundingClientRect().top - (header ? header.getBoundingClientRect().bottom : 0));
+                    });
+                }
+            }
         }
         async function sendFeedReaction(postId, reaction) {
             try {
@@ -13831,11 +13845,13 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var host = document.getElementById('island-feed');
             if (!currentUser) return;
             try {
-                var demo = await fetch(API_BASE_URL + '/feed/demo', { cache: 'no-store' });
-                if (demo.status === 401) { if (host) host.innerHTML = '<p class="island-empty">Войдите снова, чтобы открыть ленту.</p>'; return; }
-                if (demo.ok) {
-                    var demoData = await demo.json();
-                    if (demoData && demoData.enabled) { renderDemoFeed(demoData); return; }
+                if (!residentFeedAnchor) {
+                    var demo = await fetch(API_BASE_URL + '/feed/demo', { cache: 'no-store' });
+                    if (demo.status === 401) { if (host) host.innerHTML = '<p class="island-empty">Войдите снова, чтобы открыть ленту.</p>'; return; }
+                    if (demo.ok) {
+                        var demoData = await demo.json();
+                        if (demoData && demoData.enabled) { renderDemoFeed(demoData); return; }
+                    }
                 }
                 var res = await fetch(API_BASE_URL + '/feed', { cache: 'no-store' });
                 if (res.status === 401) { if (host) host.innerHTML = '<p class="island-empty">Войдите снова, чтобы открыть ленту.</p>'; return; }
@@ -14426,6 +14442,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         })();
         // При загрузке страницы — восстановить сессию из localStorage и обновить данные с сервера (чтобы аватар бадди и др. не устаревали)
         var publicIslandRoute = location.pathname.match(/^\/island\/(?:feed|(post|resident)\/([1-9]\d*))\/?$/);
+        var residentFeedAnchor = null;
         var publicIslandSignedIn = false;
         var publicIslandRegistered = false;
         var publicIslandCreate = false;
@@ -14466,10 +14483,17 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 await showProfile();
                 openNewDreamModal();
             } else {
-                await initPublicIsland();
+                await openResidentFeed();
             }
             if (publicIslandRegistered) offerIslandInstall();
             publicIslandRegistered = false;
+        }
+
+        async function openResidentFeed() {
+            residentFeedAnchor = publicIslandRoute[1] === 'post' ? publicIslandRoute[2] : null;
+            document.getElementById('public-island').classList.add('hidden');
+            publicIslandRoute = null;
+            await showProfile();
         }
 
         function offerIslandInstall() {
@@ -14505,7 +14529,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             publicIslandLoading = true;
             document.getElementById('landing-view').classList.add('hidden');
             document.body.classList.remove('landing-visible');
-            shell.classList.remove('hidden');
             shell.querySelectorAll('[data-island-auth]').forEach(function(button) {
                 button.onclick = function() { openPublicIslandAuth(button.dataset.islandAuth); };
             });
@@ -14516,7 +14539,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     location.assign('/');
                 }
             };
-            host.style.setProperty('--public-feed-height', host.clientHeight + 'px');
             host.onscroll = function() {
                 if (publicIslandLoading) return;
                 if (publicIslandAfter && host.scrollTop < host.clientHeight / 2) initPublicIsland('after');
@@ -14536,6 +14558,15 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 var data = await response.json();
                 if (revision !== publicIslandRevision) return;
                 publicIslandSignedIn = Boolean(data.signed_in);
+                if (!direction && publicIslandSignedIn && kind !== 'resident') {
+                    var profile = await fetch('/users/me', {cache: 'no-store'});
+                    if (!profile.ok) throw new Error('profile unavailable');
+                    currentUser = await profile.json();
+                    await openResidentFeed();
+                    return;
+                }
+                shell.classList.remove('hidden');
+                host.style.setProperty('--public-feed-height', host.clientHeight + 'px');
                 shell.querySelectorAll('[data-island-auth]').forEach(function(button) { button.hidden = publicIslandSignedIn; });
                 if (kind === 'resident') {
                     var avatar = data.avatar_path ? '<img class="feed-avatar" alt="" src="' + escapeHtml(buildMediaUrl(data.avatar_path, '')) + '">' : '';
@@ -14586,7 +14617,10 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     if (card) host.scrollTop += card.getBoundingClientRect().top - host.getBoundingClientRect().top;
                 }
             } catch (error) {
-                if (!direction && revision === publicIslandRevision) host.textContent = 'Страница недоступна.';
+                if (!direction && revision === publicIslandRevision) {
+                    shell.classList.remove('hidden');
+                    host.textContent = 'Страница недоступна.';
+                }
             } finally {
                 if (revision === publicIslandRevision) publicIslandLoading = false;
             }

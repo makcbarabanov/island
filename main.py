@@ -1609,9 +1609,9 @@ def upload_avatar(
 
 
 @app.get("/users/me")
-def users_me(user_id: int, request: Request):
+def users_me(request: Request, user_id: Optional[int] = None):
     """Актуальные данные текущего пользователя: id, full_name, avatar_path, buddy_id, buddy_name, buddy_avatar_path, telegram, vk. Для сессии и для формы редактирования профиля."""
-    _require_session_user(request, user_id)
+    user_id = _require_session_user(request, user_id)
     conn = None
     try:
         conn = get_db_connection()

@@ -14,6 +14,7 @@ from feed_core import public_post_payload, redact_post
     "/schedule?user_id=123",
     "/dreams/1/measure-log?user_id=123",
     "/users/me?user_id=123",
+    "/users/me",
     "/dreams/1/contact",
     "/dreams/showcase?user_id=123&showcase_filter=in_progress",
 ])
