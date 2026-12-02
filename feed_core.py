@@ -572,9 +572,20 @@ def _public_ids(cur, ids: set) -> set:
     return {int(row["id"]) for row in cur.fetchall()}
 
 
-def list_visible_posts(cur, viewer_id: int) -> list:
+def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None, before=None) -> list:
     """Опубликованные посты для любого вошедшего. Закрытые мечты в ответ не попадают."""
-    prepare_real_feed(cur)
+    if not public:
+        prepare_real_feed(cur)
+    selection = ""
+    params = ()
+    if public:
+        if post_id is not None:
+            selection = " AND f.id = %s"
+            params = (post_id,)
+        elif before is not None:
+            selection = " AND f.id < %s"
+            params = (before,)
+    ordering = " ORDER BY f.id DESC LIMIT 40" if public else " ORDER BY f.created_at DESC, f.id DESC"
     cur.execute(
         """
         SELECT f.id, f.user_id, f.post_type, f.post_date, f.payload, f.created_at,
@@ -582,8 +593,8 @@ def list_visible_posts(cur, viewer_id: int) -> list:
         FROM feed_posts f
         LEFT JOIN users u ON u.id = f.user_id
         WHERE f.status = 'published'
-        ORDER BY f.created_at DESC, f.id DESC
-        """
+        """ + selection + ordering,
+        params,
     )
     rows = cur.fetchall()
     wanted = set()
@@ -640,12 +651,40 @@ def list_visible_posts(cur, viewer_id: int) -> list:
             "created_at": created.isoformat() if created else None,
             "author": author,
             "avatar_path": avatar,
-            "mine": row["user_id"] is not None and int(row["user_id"]) == int(viewer_id),
+            "mine": viewer_id is not None and row["user_id"] == viewer_id,
             "payload": payload,
             "reactions": counts.get(row["id"], {}),
             "my_reactions": mine.get(row["id"], []),
         })
+        if public:
+            posts[-1]["author_id"] = row["user_id"] if row["post_type"] != "news" else None
+            posts[-1]["payload"] = public_post_payload(row["post_type"], payload)
+    if public:
+        return posts, rows[-1]["id"] if len(rows) == 40 else None
     return posts
+
+
+def public_post_payload(post_type, payload):
+    if post_type == "news":
+        result = dict(payload)
+        if not str(result.get("image", "")).startswith("/assets/ui/"):
+            result.pop("image", None)
+        return result
+    if post_type == "achievement":
+        keys = ("dream_id", "title", "old", "new", "unit", "initial", "target", "delta", "percent")
+        return {key: payload[key] for key in keys if key in payload}
+    dreams = []
+    for dream in payload["dreams"]:
+        visible = {key: dream[key] for key in ("id", "dream_id", "title") if key in dream}
+        visible["steps"] = [
+            {key: step[key] for key in ("title", "completed", "waived") if key in step}
+            for step in dream.get("steps", [])
+        ]
+        activity = dream.get("island_activity")
+        if isinstance(activity, str):
+            visible["island_activity"] = activity
+        dreams.append(visible)
+    return {"dreams": dreams}
 
 
 def publish_welcome(cur) -> dict:

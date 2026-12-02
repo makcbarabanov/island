@@ -1389,6 +1389,13 @@ def index_page():
     return FileResponse(Path(__file__).parent / "index.html", headers=_HTML_NO_CACHE)
 
 
+@app.get("/island/feed", include_in_schema=False)
+@app.get("/island/post/{post_id}", include_in_schema=False)
+@app.get("/island/resident/{resident_id}", include_in_schema=False)
+def public_island_page():
+    return root_page()
+
+
 @app.get("/manifest.webmanifest", response_class=FileResponse)
 def pwa_manifest():
     return FileResponse(
@@ -1602,8 +1609,9 @@ def upload_avatar(
 
 
 @app.get("/users/me")
-def users_me(user_id: int):
+def users_me(user_id: int, request: Request):
     """Актуальные данные текущего пользователя: id, full_name, avatar_path, buddy_id, buddy_name, buddy_avatar_path, telegram, vk. Для сессии и для формы редактирования профиля."""
+    _require_session_user(request, user_id)
     conn = None
     try:
         conn = get_db_connection()
@@ -2823,8 +2831,10 @@ def _showcase_photo_fields(row, dream_id: int) -> dict:
 
 
 @app.get("/dreams/showcase")
-def get_dreams_showcase(user_id: Optional[int] = None, showcase_filter: Optional[str] = None):
+def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcase_filter: Optional[str] = None):
     """Витрина мечт: публичные мечты. user_id — для флагов. showcase_filter: new, helping, all, favorites, viewed, in_progress."""
+    if showcase_filter == "in_progress" and user_id:
+        _require_session_user(request, user_id)
     conn = None
     try:
         conn = get_db_connection()
@@ -3187,8 +3197,9 @@ class AcceptCompletionBody(BaseModel):
 
 
 @app.get("/dreams/{dream_id}/contact")
-def get_dream_contact(dream_id: int):
+def get_dream_contact(dream_id: int, request: Request):
     """Контакты автора мечты (telegram, vk, phone) — для модалки «Хочу помочь». Всегда актуальные из БД."""
+    _require_session_user(request)
     conn = None
     try:
         conn = get_db_connection()
@@ -3709,11 +3720,13 @@ def record_dream_help_intent(dream_id: int, body: ShowcaseActionBody):
 @app.get("/dreams")
 def get_dreams(
     user_id: int,
+    request: Request,
     viewer_id: Optional[int] = None,
     include_deleted: bool = False,
 ):
     """Список мечт пользователя user_id. viewer_id: посторонний зритель — только при can_read по user_buddy_links (или legacy buddy_id).
     include_deleted: по умолчанию False — в payload только шаги deleted=false; True — также soft-deleted (вкладка «Удал.»)."""
+    viewer_id = _require_session_user(request)
     conn = None
     try:
         conn = get_db_connection()
@@ -3825,6 +3838,8 @@ def get_dreams(
                 "dreams_fulfilled_times": dreams_fulfilled_times,
                 "dreams_fulfilled_by_me": dreams_fulfilled_by_me,
             }
+    except HTTPException:
+        raise
     except psycopg2.ProgrammingError as e:
         raise HTTPException(
             status_code=500,
@@ -3845,8 +3860,9 @@ def get_dreams(
 
 
 @app.get("/schedule")
-def get_schedule(user_id: int, date_from: Optional[str] = None, date_to: Optional[str] = None):
+def get_schedule(user_id: int, request: Request, date_from: Optional[str] = None, date_to: Optional[str] = None):
     """Агрегатор расписания: обычные шаги + виртуальные строки от мечт типа «книги». Параметры date_from, date_to в формате YYYY-MM-DD; по умолчанию — сегодня."""
+    viewer_id = _require_session_user(request)
     from datetime import date
     today = date.today().strftime("%Y-%m-%d")
     date_from = date_from or today
@@ -3857,12 +3873,16 @@ def get_schedule(user_id: int, date_from: Optional[str] = None, date_to: Optiona
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            if not _can_view_lk(cur, viewer_id, user_id):
+                raise HTTPException(status_code=403, detail="Нет доступа к расписанию")
             items = _schedule_items_standard(cur, user_id, date_from, date_to)
             # Спец-режим книг временно отключен: в расписании остаются только обычные шаги.
             if ENABLE_SPECIAL_BOOKS_IN_SCHEDULE:
                 items.extend(_schedule_items_books(cur, user_id, date_from, date_to))
             items.sort(key=lambda x: (x["date"], x["title"]))
             return {"items": items, "date_from": date_from, "date_to": date_to}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
@@ -3976,8 +3996,9 @@ def _measure_log_rows(cur, dream_id: int):
 
 
 @app.get("/dreams/{dream_id}/measure-log")
-def get_dream_measure_log(dream_id: int, user_id: int, viewer_id: Optional[int] = None):
+def get_dream_measure_log(dream_id: int, user_id: int, request: Request, viewer_id: Optional[int] = None):
     """История количественного результата. Доступна тому, кто может править мечту."""
+    viewer_id = _require_session_user(request)
     conn = None
     try:
         conn = get_db_connection()
@@ -4064,6 +4085,56 @@ def list_feed(request: Request):
             conn.commit()
             return {"posts": samples + posts}
     finally:
+        _return_conn(conn)
+
+
+@app.get("/api/public/island/feed")
+@app.get("/api/public/island/posts/{post_id}")
+def public_feed(request: Request, response: Response, post_id: Optional[int] = None, before: Optional[int] = None):
+    viewer_id = _session_user_id(request, required=False)
+    with_public_headers(response)
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            posts, next_before = list_visible_posts(cur, viewer_id, public=True, post_id=post_id, before=before)
+        if post_id is not None and not posts:
+            raise HTTPException(status_code=404, detail="Публикация недоступна", headers={"Cache-Control": "no-store"})
+        return {"posts": posts, "next_before": next_before, "signed_in": viewer_id is not None}
+    finally:
+        conn.rollback()
+        _return_conn(conn)
+
+
+def with_public_headers(response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+
+
+@app.get("/api/public/island/residents/{resident_id}")
+def public_island_resident(resident_id: int, request: Request, response: Response):
+    with_public_headers(response)
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT u.name, u.surname, u.avatar_path, d.id, d.dream AS title
+                FROM users u JOIN dreams d ON d.user_id = u.id
+                WHERE u.id = %s AND d.is_public IS TRUE
+                  AND COALESCE(d.archived, false) = false
+                  AND d.rule_code IS DISTINCT FROM 'diary_journal'
+                ORDER BY d.id DESC
+            """, (resident_id,))
+            dreams = cur.fetchall()
+        if not dreams:
+            raise HTTPException(status_code=404, detail="Профиль недоступен", headers={"Cache-Control": "no-store"})
+        author = dreams[0]
+        return {
+            "name": " ".join(filter(None, (author["name"], author["surname"]))),
+            "avatar_path": author["avatar_path"],
+            "dreams": [{"id": dream["id"], "title": dream["title"]} for dream in dreams],
+            "signed_in": _session_user_id(request, required=False) is not None,
+        }
+    finally:
+        conn.rollback()
         _return_conn(conn)
 
 
@@ -5022,8 +5093,9 @@ def create_diary_free_entry(body: DiaryFreeEntryBody, user_id: int):
 
 
 @app.get("/steps/events")
-def list_step_events(user_id: int, limit: int = 100, viewer_id: Optional[int] = None):
+def list_step_events(user_id: int, request: Request, limit: int = 100, viewer_id: Optional[int] = None):
     """Дневник событий по шагам (мечты владельца user_id). viewer_id: кто смотрит, если это бадди (как GET /dreams)."""
+    viewer_id = _require_session_user(request)
     lim = max(1, min(int(limit or 100), 500))
     conn = None
     try:

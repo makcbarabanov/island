@@ -905,6 +905,11 @@
         .app-footer-logout { font-size: 12px; color: #888; background: none; border: none; cursor: pointer; padding: 6px 10px; white-space: nowrap; flex-shrink: 0; }
         .app-footer-logout:hover { color: #666; }
         .app-version { font-size: 11px; color: #999; margin-left: auto; }
+        #public-island { max-width: 660px; margin: auto; padding: 12px; }
+        #public-island > header, #public-island > footer { justify-content: space-between; padding: 12px 0; }
+        #public-island > footer { justify-content: center; }
+        #island-install { position: fixed; z-index: 101; top: 12px; right: 12px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 12px; background: white; border: 1px solid #cfd8dc; border-radius: 12px; }
+        .feed-share-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px; }
         /* Дневник: модалка привязки и лента */
         .diary-link-section { margin: 0 0 12px; }
         .diary-link-hint { margin: 0 0 10px; font-size: 13px; color: #888; line-height: 1.4; }
@@ -2506,6 +2511,20 @@
         <h1 id="page-title" class="hidden">Остров исполнения желаний — Личный кабинет</h1>
 
         <!-- Лендинг: миссия, статистика, вход/регистрация по периферии -->
+        <section id="public-island" class="hidden">
+            <header class="feed-author"><a href="/island/feed"><strong>Остров</strong></a>
+                <button type="button" data-island-auth="login">Войти</button>
+                <button type="button" data-island-auth="register">Регистрация</button>
+            </header>
+            <div id="public-island-feed" class="island-feed"></div>
+            <button type="button" id="public-island-more" hidden>Ещё публикации</button>
+            <footer class="modal-actions"><button type="button" id="public-island-create">Создать свою мечту</button></footer>
+        </section>
+        <aside id="island-install" class="hidden" role="status">
+            <span id="island-install-copy">Установи Остров на телефон.</span>
+            <button type="button" id="island-install-button" hidden>Установить</button>
+            <button type="button" id="island-install-dismiss">Закрыть</button>
+        </aside>
         <div id="landing-view">
             <div class="landing-card">
             <div class="landing-hero">
@@ -3535,7 +3554,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">467</span>
+                    <span class="app-version" aria-hidden="true">468</span>
                 </div>
             </footer>
         </div>
@@ -4022,7 +4041,8 @@
                     try { localStorage.setItem('savedUser', JSON.stringify(currentUser)); } catch (e) {}
                     try { localStorage.setItem('island_registered', '1'); } catch (e) {}
                     try { localStorage.removeItem('tim_onboarding_v1'); } catch (e) {}
-                    showProfile();
+                    if (isPublicIsland()) await finishPublicIslandLogin();
+                    else showProfile();
                 } catch (error) {
                     errorDiv.innerText = 'Не удалось подключиться к серверу.';
                     errorDiv.classList.remove('hidden');
@@ -13394,7 +13414,11 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     ? '<img class="feed-avatar" alt="" src="' + escapeHtml(buildMediaUrl(post.avatar_path, '')) + '">'
                     : '<span class="feed-avatar-fallback">' + escapeHtml((post.author || 'О').slice(0, 1)) + '</span>');
             var mark = payload.demo_label ? '<span class="feed-demo-badge is-inline">' + escapeHtml(payload.demo_label) + '</span>' : '';
-            return '<header class="feed-author">' + avatar + '<div><strong>' + escapeHtml(post.author || payload.author || '') + '</strong><div class="feed-kind">' + demoIcon(icon) + escapeHtml(kind) + (when ? ' · ' + escapeHtml(when) : '') + '</div></div>' + mark + '</header>';
+            var name = escapeHtml(post.author || payload.author || '');
+            if (post.author_id) name = '<a href="/island/resident/' + encodeURIComponent(post.author_id) + '">' + name + '</a>';
+            var share = !demo && !post.demo && /^[1-9]\d*$/.test(String(post.id))
+                ? '<span class="feed-share-actions"><button type="button" data-island-share="' + escapeHtml(String(post.id)) + '">Поделиться</button><button type="button" data-island-share="' + escapeHtml(String(post.id)) + '" data-copy-link>Копировать ссылку</button></span>' : '';
+            return '<header class="feed-author">' + avatar + '<div><strong>' + name + '</strong><div class="feed-kind">' + demoIcon(icon) + escapeHtml(kind) + (when ? ' · ' + escapeHtml(when) : '') + '</div></div>' + mark + share + '</header>';
         }
         function feedReactionHtml(post) {
             var selected = Array.isArray(post.my_reactions) ? post.my_reactions : (post.my_reaction ? [post.my_reaction] : []);
@@ -13477,10 +13501,18 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 return '<article class="feed-post">' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
             }).join('');
         }
-        function bindFeedCards(host, demo) {
+        function bindFeedCards(host, demo, publicFeed) {
             if (!host) return;
+            host.querySelectorAll('[data-island-share]').forEach(function(button) {
+                button.onclick = function() { shareIslandPost(button.dataset.islandShare, button.hasAttribute('data-copy-link')); };
+            });
             host.querySelectorAll('.feed-reaction').forEach(function(button) {
                 button.addEventListener('click', function() {
+                    if (publicFeed) {
+                        if (!publicIslandSignedIn) openPublicIslandAuth('register');
+                        else reactPublicIsland(button);
+                        return;
+                    }
                     if (button.dataset.demo === '1') {
                         sendDemoReaction(button.dataset.post, button.dataset.reaction);
                         return;
@@ -14339,6 +14371,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 document.getElementById('password').value = data.password;
                 showLoginForm();
                 updatePhonePlaceholders();
+                if (isPublicIsland()) publicIslandRegistered = true;
                 await login();
             } catch (e) {
                 var msgNet = 'Не удалось подключиться к серверу.';
@@ -14380,8 +14413,137 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             } catch (e) {}
         })();
         // При загрузке страницы — восстановить сессию из localStorage и обновить данные с сервера (чтобы аватар бадди и др. не устаревали)
-        loadLandingStats();
+        var publicIslandRoute = location.pathname.match(/^\/island\/(?:feed|(post|resident)\/([1-9]\d*))\/?$/);
+        var publicIslandSignedIn = false;
+        var publicIslandRegistered = false;
+        var publicIslandCreate = false;
+        var publicIslandBefore = null;
+        var islandInstallPrompt = null;
+
+        function isPublicIsland() { return Boolean(publicIslandRoute); }
+
+        async function shareIslandPost(id, copyOnly) {
+            var url = new URL('/island/post/' + id, location.origin).href;
+            if (!copyOnly && navigator.share) {
+                try { await navigator.share({title: 'Остров', url: url}); return; }
+                catch (error) { if (error.name === 'AbortError') return; }
+            }
+            try {
+                await navigator.clipboard.writeText(url);
+                showToast('Ссылка скопирована');
+            } catch (error) { window.prompt('Скопируй ссылку', url); }
+        }
+
+        function openPublicIslandAuth(mode) {
+            publicIslandCreate = mode === 'create';
+            document.getElementById('public-island').classList.add('hidden');
+            document.getElementById('landing-view').classList.remove('hidden');
+            document.body.classList.add('landing-visible');
+            if (mode === 'login') showLoginForm();
+            else showRegisterForm();
+        }
+
+        async function finishPublicIslandLogin() {
+            if (publicIslandCreate) {
+                history.replaceState(null, '', '/');
+                publicIslandRoute = null;
+                await showProfile();
+                openNewDreamModal();
+            } else {
+                await initPublicIsland();
+            }
+            if (publicIslandRegistered) offerIslandInstall();
+            publicIslandRegistered = false;
+        }
+
+        function offerIslandInstall() {
+            if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+            document.getElementById('island-install-copy').textContent = islandInstallPrompt
+                ? 'Установи Остров на телефон.'
+                : 'Чтобы установить Остров, открой меню браузера и выбери «На экран Домой» или «Установить приложение».';
+            document.getElementById('island-install-button').hidden = !islandInstallPrompt;
+            document.getElementById('island-install').classList.remove('hidden');
+        }
+
+        window.addEventListener('beforeinstallprompt', function(event) {
+            if (!isPublicIsland()) return;
+            event.preventDefault();
+            islandInstallPrompt = event;
+        });
+        document.getElementById('island-install-dismiss').onclick = function() {
+            document.getElementById('island-install').classList.add('hidden');
+        };
+        document.getElementById('island-install-button').onclick = async function() {
+            if (!islandInstallPrompt) return;
+            var prompt = islandInstallPrompt;
+            islandInstallPrompt = null;
+            document.getElementById('island-install').classList.add('hidden');
+            await prompt.prompt();
+        };
+
+        async function initPublicIsland(append) {
+            var shell = document.getElementById('public-island');
+            var host = document.getElementById('public-island-feed');
+            var more = document.getElementById('public-island-more');
+            document.getElementById('landing-view').classList.add('hidden');
+            document.body.classList.remove('landing-visible');
+            shell.classList.remove('hidden');
+            shell.querySelectorAll('[data-island-auth]').forEach(function(button) {
+                button.onclick = function() { openPublicIslandAuth(button.dataset.islandAuth); };
+            });
+            document.getElementById('public-island-create').onclick = function() {
+                if (!publicIslandSignedIn) openPublicIslandAuth('create');
+                else {
+                    sessionStorage.setItem('island_public_create', '1');
+                    location.assign('/');
+                }
+            };
+            more.onclick = function() { initPublicIsland(true); };
+            more.hidden = true;
+            var kind = publicIslandRoute[1];
+            var id = publicIslandRoute[2];
+            var endpoint = kind === 'post' ? '/posts/' + id : kind === 'resident' ? '/residents/' + id : '/feed';
+            if (append && publicIslandBefore) endpoint += '?before=' + publicIslandBefore;
+            try {
+                var response = await fetch('/api/public/island' + endpoint, {cache: 'no-store'});
+                if (!response.ok) throw new Error('unavailable');
+                var data = await response.json();
+                publicIslandSignedIn = Boolean(data.signed_in);
+                shell.querySelectorAll('[data-island-auth]').forEach(function(button) { button.hidden = publicIslandSignedIn; });
+                if (kind === 'resident') {
+                    var avatar = data.avatar_path ? '<img class="feed-avatar" alt="" src="' + escapeHtml(buildMediaUrl(data.avatar_path, '')) + '">' : '';
+                    host.innerHTML = '<header class="feed-author">' + avatar + '<h2>' + escapeHtml(data.name) + '</h2></header>' + data.dreams.map(function(dream) {
+                        return demoHero(dream.title, '', demoPhoto(dream), false);
+                    }).join('');
+                    return;
+                }
+                if (!append) host.replaceChildren();
+                var page = document.createElement('div');
+                page.innerHTML = renderFeedCards(data.posts, false);
+                host.append(page);
+                bindFeedCards(page, false, true);
+                publicIslandBefore = data.next_before;
+                more.hidden = !publicIslandBefore;
+                if (kind === 'post') host.insertAdjacentHTML('beforeend', '<p><a href="/island/feed">Вся лента Острова</a></p>');
+            } catch (error) {
+                host.innerHTML = '<p>Страница недоступна. <a href="/island/feed">Лента Острова</a></p>';
+            }
+        }
+
+        async function reactPublicIsland(button) {
+            var response = await fetch('/feed/reactions', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({post_id: Number(button.dataset.post), reaction: button.dataset.reaction})
+            });
+            if (response.ok) await initPublicIsland();
+            else if (response.status === 401) openPublicIslandAuth('register');
+        }
+
+        if (isPublicIsland()) initPublicIsland();
+        else loadLandingStats();
         (async function tryRestoreUser() {
+            if (isPublicIsland()) return;
             var saved = null;
             try { saved = localStorage.getItem('savedUser'); } catch (e) { return; }
             if (!saved) {
@@ -14431,7 +14593,11 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     if (loadingEl) loadingEl.classList.remove('hidden');
                     var appContent = document.querySelector('.app-content');
                     if (appContent) appContent.classList.add('hidden');
-                    showProfile();
+                    await showProfile();
+                    if (sessionStorage.getItem('island_public_create') === '1') {
+                        sessionStorage.removeItem('island_public_create');
+                        openNewDreamModal();
+                    }
                 } else { document.body.classList.add('landing-visible'); document.body.classList.remove('profile-visible'); }
             } catch (e) {
                 try { localStorage.removeItem('savedUser'); } catch (e2) {}
@@ -14443,10 +14609,11 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
     <script>
       (function () {
         if (!("serviceWorker" in navigator)) return;
+        var guestEntry = isPublicIsland();
         var refreshing = false;
         navigator.serviceWorker.addEventListener("controllerchange", function () {
           // Новый SW взял контроль — один авто-reload на свежий фронт
-          if (refreshing) return;
+          if (refreshing || guestEntry) return;
           refreshing = true;
           location.reload();
         });
