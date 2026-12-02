@@ -70,6 +70,8 @@ def main() -> int:
             f" posts={result['posts']}"
             f" dreams={result['dreams']}"
             f" steps={result['steps_done']}/{result['steps_total']}"
+            f" removed_b={result['removed_b']}"
+            f" removed_reactions={result['removed_reactions']}"
             f" feed_posts={result['feed_posts']}"
         )
         return 0

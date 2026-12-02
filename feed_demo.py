@@ -399,14 +399,11 @@ def finale_summary(groups: list) -> dict:
     return {"done": done, "total": total, "dreams": len(groups)}
 
 
-def finale_payload(groups: list, variant: str) -> dict:
-    """Два финальных слайда на одном снимке. А хранит список шагов, Б — нет."""
-    if variant not in {"a", "b"}:
-        raise ValueError("variant")
-    label = "ДЕМО А" if variant == "a" else "ДЕМО Б"
+def finale_payload(groups: list) -> dict:
+    """Снимок дня для демо А2. Вариант Б больше не создаётся."""
     return {
-        "demo_label": label,
-        "day_finale": variant,
+        "demo_label": "ДЕМО А2",
+        "day_finale": "a2",
         "image": DAY_FINALE_IMAGE,
         "summary": finale_summary(groups),
         "dreams": json.loads(json.dumps(groups)),
@@ -436,7 +433,7 @@ def choose_finale_day(cur, user_id: int = DAY_FINALE_USER_ID):
 
 
 def seed_day_finale_samples(cur) -> dict:
-    """Два демопоста одного дня. Реальные посты, шаги и мечты не пишет."""
+    """Один демопост А2. Вариант Б и его демореакции удаляет. Реальные посты не пишет."""
     from feed_core import day_groups
 
     apply_migration(cur)
@@ -466,24 +463,40 @@ def seed_day_finale_samples(cur) -> dict:
         ON CONFLICT (run_id) DO UPDATE
             SET enabled = TRUE, label = EXCLUDED.label, virtual_date = EXCLUDED.virtual_date
         """,
-        (DAY_FINALE_RUN, "Два финала дня в пути", day),
+        (DAY_FINALE_RUN, "Финал дня в пути А2", day),
     )
-    for variant in ("a", "b"):
-        cur.execute(
-            """
-            INSERT INTO feed_demo_posts (run_id, user_id, author_key, post_type, post_date, payload)
-            VALUES (%s, %s, %s, 'day', %s, %s)
-            ON CONFLICT (run_id, author_key, post_type, post_date) DO UPDATE
-                SET payload = EXCLUDED.payload, user_id = EXCLUDED.user_id
-            """,
-            (
-                DAY_FINALE_RUN,
-                DAY_FINALE_USER_ID,
-                f"day-finale-{variant}",
-                day,
-                Json(finale_payload(groups, variant)),
-            ),
-        )
+    cur.execute(
+        """
+        SELECT COUNT(*) AS n
+        FROM feed_demo_reactions r
+        JOIN feed_demo_posts p ON p.id = r.post_id
+        WHERE p.run_id = %s AND p.author_key = 'day-finale-b'
+        """,
+        (DAY_FINALE_RUN,),
+    )
+    removed_reactions = int(cur.fetchone()["n"])
+    cur.execute(
+        """
+        DELETE FROM feed_demo_posts
+        WHERE run_id = %s AND author_key = 'day-finale-b'
+        """,
+        (DAY_FINALE_RUN,),
+    )
+    removed_b = cur.rowcount
+    cur.execute(
+        """
+        INSERT INTO feed_demo_posts (run_id, user_id, author_key, post_type, post_date, payload)
+        VALUES (%s, %s, 'day-finale-a', 'day', %s, %s)
+        ON CONFLICT (run_id, author_key, post_type, post_date) DO UPDATE
+            SET payload = EXCLUDED.payload, user_id = EXCLUDED.user_id
+        """,
+        (
+            DAY_FINALE_RUN,
+            DAY_FINALE_USER_ID,
+            day,
+            Json(finale_payload(groups)),
+        ),
+    )
     cur.execute("SELECT COUNT(*) AS n FROM feed_posts")
     after = int(cur.fetchone()["n"])
     if after != before:
@@ -497,6 +510,8 @@ def seed_day_finale_samples(cur) -> dict:
         "dreams": summary["dreams"],
         "steps_done": summary["done"],
         "steps_total": summary["total"],
+        "removed_b": removed_b,
+        "removed_reactions": removed_reactions,
         "feed_posts": after,
     }
 

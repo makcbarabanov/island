@@ -1,4 +1,4 @@
-"""Два финала одного дня. База не нужна."""
+"""Демо А2 одного дня. База не нужна."""
 
 from feed_demo import finale_payload, finale_summary
 
@@ -20,17 +20,13 @@ def test_summary_counts_completed_only():
     assert summary == {"done": 1, "total": 3, "dreams": 2}
 
 
-def test_variants_share_the_snapshot_and_differ_by_finale():
+def test_a2_keeps_one_snapshot():
     source = groups()
-    detailed = finale_payload(source, "a")
-    emotional = finale_payload(source, "b")
-    assert detailed["day_finale"] == "a"
-    assert emotional["day_finale"] == "b"
-    assert detailed["demo_label"] == "ДЕМО А"
-    assert emotional["demo_label"] == "ДЕМО Б"
-    assert detailed["dreams"] == emotional["dreams"] == source
-    assert detailed["summary"] == emotional["summary"]
-    assert detailed["image"] == emotional["image"] == "/assets/ui/feed-day-path.png"
-    detailed["dreams"][0]["title"] = "изменено"
+    payload = finale_payload(source)
+    assert payload["day_finale"] == "a2"
+    assert payload["demo_label"] == "ДЕМО А2"
+    assert payload["image"] == "/assets/ui/feed-day-path.png"
+    assert payload["summary"] == {"done": 1, "total": 3, "dreams": 2}
+    assert payload["dreams"] == source
+    payload["dreams"][0]["title"] = "изменено"
     assert source[0]["title"] == "Море"
-    assert emotional["dreams"][0]["title"] == "Море"
