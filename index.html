@@ -1234,6 +1234,24 @@
         .feed-glass-progress .feed-bar { flex: 1 1 auto; height: 6px; margin: 0; background: rgba(255,255,255,.35); }
         .feed-glass-progress .feed-bar i { background: #3DDC57; }
         .feed-glass-progress em { flex: 0 0 auto; color: #fff; font-style: normal; font-size: 10px; font-weight: 800; }
+        .feed-demo-badge.is-inline { position: static; margin-left: auto; flex: 0 0 auto; }
+        .feed-post.has-day-finale.is-on-finale > .feed-author { display: none; }
+        .feed-slide.feed-day-finale { position: relative; box-sizing: border-box; padding: calc(22% + 36px) 8px 8px; gap: 8px; color: #fff; background: #163024 var(--day-photo) center 34% / cover no-repeat; }
+        .feed-day-badge-row { display: flex; justify-content: flex-end; min-height: 18px; }
+        .feed-day-finale .feed-demo-badge { position: static; }
+        .feed-day-shade { position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(0,0,0,.18) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0) 58%, rgba(0,0,0,.28) 100%); pointer-events: none; }
+        .feed-slide.feed-day-finale > :not(.feed-day-shade) { position: relative; z-index: 1; }
+        .feed-day-finale .feed-collective-copy { flex: 0 0 auto; }
+        .feed-day-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 8px; border-radius: 14px; background: rgba(12, 16, 14, .42); border: 1px solid rgba(255,255,255,.28); }
+        .feed-day-list .feed-step { border-top-color: rgba(255,255,255,.16); }
+        .feed-day-list .feed-step b { color: #fff; }
+        .feed-day-list .feed-step small { color: rgba(255,255,255,.8); }
+        .feed-day-list .feed-tick.is-open { color: rgba(255,255,255,.72); }
+        .feed-day-spacer { flex: 1 1 auto; min-height: 8px; }
+        .feed-day-finale.is-detail .feed-day-spacer { flex: 0 0 8px; }
+        .feed-day-finale .feed-glass-row, .feed-day-finale .feed-day-bar { flex: 0 0 auto; }
+        .feed-day-bar { height: 8px; margin: 0; background: rgba(255,255,255,.35); }
+        .feed-day-bar i { background: #3DDC57; }
         .feed-reactions.is-capsule { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 0; min-width: 0; width: 100%; }
         .feed-reactions.is-capsule button { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow: visible; white-space: nowrap; border-radius: 999px; padding: 10px 12px; gap: 8px; background: linear-gradient(180deg, #ffffff 0%, #d9f5df 100%); color: #1f9d4e; font-size: 14px; font-weight: 800; box-shadow: 0 8px 18px rgba(0,0,0,.18); }
         .feed-reactions.is-capsule button span { min-width: 0; overflow: visible; text-overflow: clip; }
@@ -3483,7 +3501,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">460</span>
+                    <span class="app-version" aria-hidden="true">461</span>
                 </div>
             </footer>
         </div>
@@ -13341,7 +13359,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 : (post.avatar_path
                     ? '<img class="feed-avatar" alt="" src="' + escapeHtml(buildMediaUrl(post.avatar_path, '')) + '">'
                     : '<span class="feed-avatar-fallback">' + escapeHtml((post.author || 'О').slice(0, 1)) + '</span>');
-            return '<header class="feed-author">' + avatar + '<div><strong>' + escapeHtml(post.author || payload.author || '') + '</strong><div class="feed-kind">' + demoIcon(icon) + escapeHtml(kind) + (when ? ' · ' + escapeHtml(when) : '') + '</div></div></header>';
+            var mark = payload.demo_label ? '<span class="feed-demo-badge is-inline">' + escapeHtml(payload.demo_label) + '</span>' : '';
+            return '<header class="feed-author">' + avatar + '<div><strong>' + escapeHtml(post.author || payload.author || '') + '</strong><div class="feed-kind">' + demoIcon(icon) + escapeHtml(kind) + (when ? ' · ' + escapeHtml(when) : '') + '</div></div>' + mark + '</header>';
         }
         function feedReactionHtml(post) {
             var selected = Array.isArray(post.my_reactions) ? post.my_reactions : (post.my_reaction ? [post.my_reaction] : []);
@@ -13353,12 +13372,13 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 var demoAttr = post.demo ? ' data-demo="1"' : '';
                 return { className: togetherClass, html: '<button type="button" class="feed-reaction' + togetherOn + '"' + demoAttr + ' data-post="' + post.id + '" data-reaction="together">' + demoIcon('heart-handshake') + '<span>' + togetherLabel + '</span><span class="feed-count"' + (together ? '' : ' style="opacity:0"') + '>' + (together || 0) + '</span></button>' };
             }
+            var personalDemo = post.demo ? ' data-demo="1"' : '';
             var html = ['proud', 'believe', 'with_you'].map(function(key) {
                 var label = key === 'proud' ? 'Горжусь' : (key === 'believe' ? 'Верю в тебя' : 'Я с тобой');
                 var glyph = key === 'proud' ? 'heart' : (key === 'believe' ? 'flame' : 'hands');
                 var n = (post.reactions && post.reactions[key]) || 0;
                 var mine = selected.indexOf(key) >= 0 ? ' is-mine' : '';
-                return '<button type="button" class="feed-reaction' + mine + '" data-post="' + post.id + '" data-reaction="' + key + '">' + demoIcon(glyph) + '<span>' + label + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
+                return '<button type="button" class="feed-reaction' + mine + '"' + personalDemo + ' data-post="' + post.id + '" data-reaction="' + key + '">' + demoIcon(glyph) + '<span>' + label + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
             }).join('');
             return { className: 'feed-reactions', html: html };
         }
@@ -13416,11 +13436,12 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     return '<article class="feed-post">' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-hero is-whole">' + image + '</div><div class="feed-body feed-body-scroll"><div class="feed-welcome-text">' + escapeHtml(payload.text) + '</div></div></div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
                 }
                 var slides = demoSlides(post, demo);
+                var finale = payload.day_finale === 'a' || payload.day_finale === 'b';
                 var count = (slides.match(/feed-slide/g) || []).length;
                 var dots = count > 1 ? '<div class="feed-dots">' + Array.from({ length: count }, function(_, index) {
                     return '<i class="feed-dot' + (index === 0 ? ' is-on' : '') + '"></i>';
                 }).join('') + '</div>' : '';
-                return '<article class="feed-post">' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
+                return '<article class="feed-post' + (finale ? ' has-day-finale' : '') + '">' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
             }).join('');
         }
         function bindFeedCards(host, demo) {
@@ -13457,6 +13478,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     if (index < 0) index = 0;
                     if (index > dots.length - 1) index = dots.length - 1;
                     dots.forEach(function(dot, number) { dot.classList.toggle('is-on', number === index); });
+                    var article = scroller.closest('.feed-post');
+                    if (article && article.classList.contains('has-day-finale')) article.classList.toggle('is-on-finale', index === dots.length - 1);
                 };
                 scroller.addEventListener('scroll', sync, { passive: true });
                 sync();
@@ -13559,6 +13582,48 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var width = total ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
             return '<div class="feed-bar"><i style="width:' + width + '%"></i></div>';
         }
+        function dreamCountWord(count) {
+            var number = Math.abs(Number(count) || 0);
+            var mod10 = number % 10;
+            var mod100 = number % 100;
+            if (mod10 === 1 && mod100 !== 11) return 'мечта';
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'мечты';
+            return 'мечт';
+        }
+        function dayFinaleSlide(post, summary) {
+            var payload = post.payload || {};
+            var dreams = payload.dreams || [];
+            var done = Number(summary && summary.done) || 0;
+            var total = Number(summary && summary.total) || 0;
+            var dreamCount = summary && summary.dreams != null ? Number(summary.dreams) : dreams.length;
+            var percent = total ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
+            var photo = payload.image || '/assets/ui/feed-day-path.png';
+            var detailed = payload.day_finale === 'a';
+            var avatar = post.avatar_path
+                ? '<img class="feed-avatar" alt="" src="' + escapeHtml(buildMediaUrl(post.avatar_path, '')) + '">'
+                : '<span class="feed-avatar-fallback">' + escapeHtml((post.author || 'М').slice(0, 1)) + '</span>';
+            var list = detailed
+                ? '<div class="feed-day-list">' + dreams.map(function(dream) {
+                    return (dream.steps || []).map(function(step) {
+                        return demoStepRow(step.title, feedStepState(step), 'Мечта: ' + (dream.title || ''));
+                    }).join('');
+                }).join('') + '</div>'
+                : '';
+            return '<div class="feed-slide feed-day-finale ' + (detailed ? 'is-detail' : 'is-emotion') + '" style="--day-photo:url(\'' + escapeHtml(photo) + '\')">'
+                + '<div class="feed-day-shade"></div>'
+                + '<div class="feed-day-badge-row"><span class="feed-demo-badge">' + escapeHtml((payload.demo_label || 'ДЕМО')) + '</span></div>'
+                + '<header class="feed-collective-author">' + avatar + '<div><strong>' + escapeHtml(post.author || '') + '</strong><div class="feed-kind">' + escapeHtml(demoDateLabel(post.date)) + '</div></div></header>'
+                + '<div class="feed-collective-copy"><h3 class="feed-collective-title"><span class="feed-collective-kicker">Мой день</span><span class="feed-collective-accent">в пути</span></h3><p class="feed-collective-sub">Маленькие шаги к мечтам</p></div>'
+                + list
+                + '<div class="feed-day-spacer"></div>'
+                + '<div class="feed-glass-row">'
+                + '<div class="feed-glass">' + demoIcon('summit') + '<b>' + dreamCount + '</b><span>' + dreamCountWord(dreamCount) + '</span></div>'
+                + '<div class="feed-glass">' + demoIcon('check') + '<b>' + done + ' из ' + total + '</b><span>шагов выполнено</span></div>'
+                + '<div class="feed-glass">' + demoIcon('target') + '<b>' + percent + '%</b><span>выполнения</span></div>'
+                + '</div>'
+                + '<div class="feed-bar feed-day-bar"><i style="width:' + percent + '%"></i></div>'
+                + '</div>';
+        }
         function demoSlides(post, demo) {
             var payload = post.payload || {};
             if (post.type === 'event' || post.type === 'achievement') {
@@ -13596,7 +13661,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     return demoStepRow(step.title, feedStepState(step), 'Мечта: ' + (dream.title || ''));
                 }).join('');
             }).join('');
-            slides.push('<div class="feed-slide">' + demoHero('Мой день в пути', 'Все мои шаги за сегодня — по всем мечтам', '', demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + (summary.done || 0) + ' из ' + (summary.total || 0) + ' выполнено</span></div>' + demoBar(summary.done || 0, summary.total || 0) + '<div class="feed-steps">' + allRows + '</div></div></div>');
+            if (payload.day_finale === 'a' || payload.day_finale === 'b') slides.push(dayFinaleSlide(post, summary));
+            else slides.push('<div class="feed-slide">' + demoHero('Мой день в пути', 'Все мои шаги за сегодня — по всем мечтам', '', demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + (summary.done || 0) + ' из ' + (summary.total || 0) + ' выполнено</span></div>' + demoBar(summary.done || 0, summary.total || 0) + '<div class="feed-steps">' + allRows + '</div></div></div>');
             return slides.join('');
         }
         function renderDemoFeed(data) {
