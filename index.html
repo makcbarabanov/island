@@ -429,11 +429,35 @@
         .modal-hints-accordion-toggle:hover { color: #37474f; }
         .modal-hints-accordion-chevron { font-size: 11px; transition: transform 0.2s ease; }
         .modal-hints-accordion.is-open .modal-hints-accordion-chevron { transform: rotate(180deg); }
-        /* Слот фиксированной высоты — модалка не прыгает при раскрытии (UI-standards § стабильность) */
         .modal-hints-accordion-panel {
-            min-height: 108px;
+            min-height: 0;
             box-sizing: border-box;
-            padding: 0 0 4px;
+            padding: 0;
+        }
+        .modal-hints-accordion:not(.is-open) .modal-hints-accordion-panel { display: none; }
+        #modal-step-waived > .modal,
+        #modal-step-comment > .modal {
+            width: min(420px, calc(100vw - 24px));
+            min-width: 0;
+            max-width: calc(100vw - 24px);
+            box-sizing: border-box;
+        }
+        .modal-step-diary-note .modal-diary-actions {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 4px;
+            align-items: stretch;
+        }
+        .modal-step-diary-note .modal-diary-actions button {
+            width: 100%;
+            min-width: 0;
+            min-height: 44px;
+            margin: 0;
+            padding: 8px 10px;
+            white-space: normal;
+            line-height: 1.25;
+            font-size: 14px;
         }
         .modal-hints-accordion-list {
             margin: 0; padding: 0; list-style: none; font-size: 13px; color: #666; line-height: 1.45;
@@ -1266,9 +1290,25 @@
         .feed-count { display: inline-block; flex: 0 0 auto; min-width: 1.1em; text-align: left; font-variant-numeric: tabular-nums; }
         .feed-notices { margin: 0 2px 10px; color: #3d4740; font-size: 14px; }
         .feed-notices p { margin: 4px 0; }
-        #modal-feed-post .modal { max-width: 280px; text-align: center; }
-        #modal-feed-post h3 { margin-bottom: 14px; }
-        #modal-feed-post .modal-actions { justify-content: center; }
+        #modal-feed-post .modal {
+            width: min(420px, calc(100vw - 24px));
+            min-width: 0;
+            max-width: none;
+            box-sizing: border-box;
+            padding: 22px 16px 16px;
+            border: 0;
+            border-radius: 28px;
+            text-align: center;
+            background:
+                linear-gradient(180deg, #fff 0 40%, rgba(255,255,255,.9) 50%, rgba(255,255,255,.35) 64%, rgba(255,255,255,.9) 80%, #fff 92%),
+                url('/assets/ui/feed-post-ask.png?v=467') center 62% / cover no-repeat;
+        }
+        #modal-feed-post h3 { margin: 0 0 8px; color: #1b5e20; font-size: clamp(28px, 8vw, 36px); font-weight: 800; line-height: 1.1; }
+        #modal-feed-post .feed-post-lead { margin: 0 auto 8px; max-width: 22em; color: #5c6560; font-size: clamp(15px, 4.2vw, 18px); line-height: 1.35; font-weight: 650; }
+        #modal-feed-post .feed-post-slogan { margin: 0 0 16px; color: #2e9d3a; font-size: clamp(16px, 4.6vw, 20px); font-weight: 800; line-height: 1.3; }
+        #modal-feed-post .modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+        #modal-feed-post .modal-actions button { width: 100%; min-height: 48px; margin: 0; border-radius: 14px; font-size: 18px; }
+        #modal-feed-post #feed-post-no { background: #fff; color: #4e5652; border: 1px solid #d5d5d5; box-shadow: none; }
         /* В хедере всегда навигация «мечты | шаги | витрина»; старые счётчики (0/2 сбылось | 0 помог) не показываем ни на десктопе, ни на мобиле */
         #stat-dreams-ratio, #stat-helped-n { display: none !important; }
         .showcase-filter-link { color:#888; text-decoration:none; }
@@ -2848,14 +2888,11 @@
                             </ul>
                         </div>
                     </div>
-                    <div class="modal-foot-links modal-foot-links--actions" role="group" aria-label="Действия">
-                        <button type="button" class="modal-foot-link" id="step-waived-skip">Пропустить</button>
-                        <span class="modal-foot-link-sep" aria-hidden="true">·</span>
-                        <button type="button" class="modal-foot-link step-modal-note-save" id="step-waived-save" aria-disabled="true">Сохранить</button>
-                        <span class="modal-foot-link-sep" aria-hidden="true">·</span>
-                        <button type="button" class="modal-foot-link modal-foot-link-muted" id="step-waived-cancel">Назад</button>
-                        <span class="modal-foot-link-sep" aria-hidden="true">·</span>
-                        <button type="button" class="modal-foot-link modal-foot-link-muted" id="step-waived-prompt-toggle" title="Не показывать эту модалку">Больше не спрашивать</button>
+                    <div class="modal-actions modal-diary-actions" role="group" aria-label="Действия">
+                        <button type="button" class="secondary" id="step-waived-skip">Пропустить</button>
+                        <button type="button" class="step-modal-note-save" id="step-waived-save" aria-disabled="true">Сохранить</button>
+                        <button type="button" class="secondary" id="step-waived-cancel">Назад</button>
+                        <button type="button" class="secondary" id="step-waived-prompt-toggle" title="Не показывать эту модалку">Больше не спрашивать</button>
                     </div>
                 </div>
             </div>
@@ -2878,14 +2915,11 @@
                             </ul>
                         </div>
                     </div>
-                    <div class="modal-foot-links modal-foot-links--actions" role="group" aria-label="Действия">
-                        <button type="button" class="modal-foot-link" id="step-comment-skip">Пропустить</button>
-                        <span class="modal-foot-link-sep" aria-hidden="true">·</span>
-                        <button type="button" class="modal-foot-link step-modal-note-save" id="step-comment-save" aria-disabled="true">Сохранить</button>
-                        <span class="modal-foot-link-sep" aria-hidden="true">·</span>
-                        <button type="button" class="modal-foot-link modal-foot-link-muted" id="step-comment-cancel">Назад</button>
-                        <span class="modal-foot-link-sep" aria-hidden="true">·</span>
-                        <button type="button" class="modal-foot-link modal-foot-link-muted" id="step-comment-prompt-toggle" title="Не показывать эту модалку">Больше не спрашивать</button>
+                    <div class="modal-actions modal-diary-actions" role="group" aria-label="Действия">
+                        <button type="button" class="secondary" id="step-comment-skip">Пропустить</button>
+                        <button type="button" class="step-modal-note-save" id="step-comment-save" aria-disabled="true">Сохранить</button>
+                        <button type="button" class="secondary" id="step-comment-cancel">Назад</button>
+                        <button type="button" class="secondary" id="step-comment-prompt-toggle" title="Не показывать эту модалку">Больше не спрашивать</button>
                     </div>
                 </div>
             </div>
@@ -3162,6 +3196,8 @@
             <div id="modal-feed-post" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-feed-post-title">
                 <div class="modal">
                     <h3 id="modal-feed-post-title">Постим?</h3>
+                    <p class="feed-post-lead">Поделись своим движением к мечте с жителями Острова.</p>
+                    <p class="feed-post-slogan">Мечты реальнее вместе!</p>
                     <div class="modal-actions">
                         <button type="button" id="feed-post-no">Нет</button>
                         <button type="button" id="feed-post-yes">Да</button>
@@ -3499,7 +3535,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">466</span>
+                    <span class="app-version" aria-hidden="true">467</span>
                 </div>
             </footer>
         </div>
