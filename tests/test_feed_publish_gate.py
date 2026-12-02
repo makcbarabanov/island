@@ -22,7 +22,7 @@ def test_gate_blocks_day_event_and_night_job(monkeypatch):
     assert decide_day(cur, 1, True) == {"ok": False, "reason": "not_launched"}
     assert decide_day(cur, 1, False)["reason"] == "not_launched"
     assert publish_achievement(cur, 1, 22, 111, 111)["reason"] == "not_launched"
-    assert publish_due_day_posts(cur) == 0
+    assert publish_due_day_posts(cur) == {"personal": 0, "collective": "skipped"}
 
 
 @pytest.mark.parametrize("flag", ["1", "true", "yes", "on"])

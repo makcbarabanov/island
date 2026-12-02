@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""В 23:59 по Москве публикует «День в пути», если человек не нажал «Нет».
+"""В 23:59 по Москве публикует личные дни с неотмеченными шагами и один итог.
 
-Повторный запуск в ту же минуту не создаёт второй пост: уникальность в feed_posts.
+Полностью отмеченный день без «Постим?» личный пост не получает.
+Повтор не создаёт второй личный день и второй коллективный итог.
+Планировщик включается отдельно: сам по времени этот файл не запускается.
 """
 from __future__ import annotations
 
@@ -52,7 +54,7 @@ def main() -> int:
         return 0
     import psycopg2
     from psycopg2.extras import RealDictCursor
-    from feed_core import ensure_feed_posts, publish_due_day_posts
+    from feed_core import ensure_feed_posts, prepare_real_feed, publish_due_day_posts
 
     kw = dict(
         host=os.getenv("DB_HOST"),
@@ -68,9 +70,14 @@ def main() -> int:
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             ensure_feed_posts(cur)
+            prepare_real_feed(cur)
             created = publish_due_day_posts(cur)
         conn.commit()
-        print(f"OK feed day tz=Europe/Moscow date={now.date().isoformat()} created={created}")
+        print(
+            "OK feed day tz=Europe/Moscow "
+            f"date={now.date().isoformat()} "
+            f"personal={created.get('personal', 0)} collective={created.get('collective')}"
+        )
         return 0
     except Exception:
         conn.rollback()

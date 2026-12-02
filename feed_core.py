@@ -154,11 +154,21 @@ def decide_day(cur, user_id: int, publish: bool, day=None) -> dict:
     return {"ok": True, "already": False, "status": row["status"], "id": row["id"]}
 
 
-def publish_due_day_posts(cur, day=None) -> int:
-    """23:59: опубликовать день, если человек не ответил «Нет» и поста ещё нет."""
+def publish_due_day_posts(cur, day=None) -> dict:
+    """23:59: личные дни только с неотмеченными шагами, затем один коллективный итог.
+
+    Полностью отмеченный день без ответа на «Постим?» личный пост не получает.
+    Явный отказ уже лежит строкой и повторно не публикуется.
+    """
     if not real_publish_enabled():
-        return 0
+        return {"personal": 0, "collective": "skipped"}
     day = day or moscow_today()
+    personal = _publish_unmarked_personal_days(cur, day)
+    collective = publish_collective_day(cur, day)
+    return {"personal": personal, "collective": collective}
+
+
+def _publish_unmarked_personal_days(cur, day) -> int:
     cur.execute(
         """
         SELECT DISTINCT d.user_id
@@ -168,6 +178,8 @@ def publish_due_day_posts(cur, day=None) -> int:
           AND COALESCE(d.archived, false) = false
           AND COALESCE(s.deleted, false) = false
           AND s.deadline = %s
+          AND COALESCE(s.completed, false) = false
+          AND COALESCE(s.waived, false) = false
           AND NOT EXISTS (
               SELECT 1 FROM feed_posts f
               WHERE f.user_id = d.user_id AND f.post_type = 'day' AND f.post_date = %s
@@ -181,6 +193,144 @@ def publish_due_day_posts(cur, day=None) -> int:
         if result.get("ok") and not result.get("already") and result.get("status") == "published":
             created += 1
     return created
+
+
+COLLECTIVE_AUTHOR = "Остров"
+COLLECTIVE_KIND = "Новости Острова"
+VICTORY_IMAGE = "/assets/ui/feed-day-victory.png"
+PARTIAL_IMAGE = "/assets/ui/feed-day-partial.png"
+PARTIAL_SUBTITLE = (
+    "Отличный результат! Мы двигаемся, поддерживаем друг друга "
+    "и продолжаем делать мечты ближе."
+)
+
+
+def collective_slug(day) -> str:
+    return f"island-day-{day.isoformat()}"
+
+
+def summarize_open_day(rows) -> dict | None:
+    """Снимок открытых шагов даты. Пустой набор — не победа и не частичный итог."""
+    by_user = {}
+    dreams = set()
+    steps_done = 0
+    steps_total = 0
+    for row in rows:
+        user_id = int(row["user_id"])
+        dreams.add(int(row["dream_id"]))
+        completed = bool(row["completed"])
+        waived = bool(row["waived"])
+        steps_total += 1
+        if completed:
+            steps_done += 1
+        by_user.setdefault(user_id, []).append(completed or waived)
+    plan = len(by_user)
+    if plan == 0:
+        return None
+    fact = sum(1 for marks in by_user.values() if marks and all(marks))
+    victory = fact == plan
+    if victory:
+        title = "Сегодня на Острове праздник!"
+        subtitle = ""
+        image = VICTORY_IMAGE
+        mode = "victory"
+    else:
+        title = f"Сегодня {fact} из {plan} участников отметили свой день!"
+        subtitle = PARTIAL_SUBTITLE
+        image = PARTIAL_IMAGE
+        mode = "partial"
+    return {
+        "mode": mode,
+        "title": title,
+        "subtitle": subtitle,
+        "participants_done": fact,
+        "participants_total": plan,
+        "dreams": len(dreams),
+        "steps_done": steps_done,
+        "steps_total": steps_total,
+        "image": image,
+    }
+
+
+def _collective_rows(cur, day):
+    cur.execute(
+        """
+        SELECT d.user_id, d.id AS dream_id, s.completed, s.waived
+        FROM dreams d
+        JOIN dreams_steps s ON s.dream_id = d.id
+        WHERE d.is_public IS TRUE
+          AND COALESCE(d.archived, false) = false
+          AND COALESCE(s.deleted, false) = false
+          AND s.deadline = %s
+        """,
+        (day,),
+    )
+    return cur.fetchall()
+
+
+def publish_collective_day(cur, day=None) -> str:
+    """Один обезличенный итог даты. Повтор и пустой план новую строку не пишут.
+
+    Сбой запроса откатывается до точки входа и итог не публикует.
+    Отказ от личной карточки на этот снимок не влияет: в запрос входят шаги, не посты.
+    """
+    if not real_publish_enabled():
+        return "skipped"
+    day = day or moscow_today()
+    cur.execute("SAVEPOINT feed_collective_day")
+    try:
+        summary = summarize_open_day(_collective_rows(cur, day))
+        if summary is None:
+            cur.execute("RELEASE SAVEPOINT feed_collective_day")
+            return "skipped"
+        slug = collective_slug(day)
+        cur.execute(
+            """
+            SELECT id FROM feed_posts
+            WHERE post_type = 'news' AND payload->>'slug' = %s
+            """,
+            (slug,),
+        )
+        if cur.fetchone():
+            cur.execute("RELEASE SAVEPOINT feed_collective_day")
+            return "already"
+        payload = {
+            "slug": slug,
+            "author": COLLECTIVE_AUTHOR,
+            "kind": COLLECTIVE_KIND,
+            "image": summary["image"],
+            "collective": summary,
+        }
+        cur.execute("SAVEPOINT feed_collective_insert")
+        try:
+            cur.execute(
+                """
+                INSERT INTO feed_posts (user_id, post_type, post_date, status, payload)
+                VALUES (NULL, 'news', %s, 'published', %s)
+                RETURNING id
+                """,
+                (day, Json(payload)),
+            )
+            cur.fetchone()
+            cur.execute("RELEASE SAVEPOINT feed_collective_insert")
+        except Exception:
+            cur.execute("ROLLBACK TO SAVEPOINT feed_collective_insert")
+            cur.execute(
+                """
+                SELECT id FROM feed_posts
+                WHERE post_type = 'news' AND payload->>'slug' = %s
+                """,
+                (slug,),
+            )
+            if not cur.fetchone():
+                raise
+            cur.execute("RELEASE SAVEPOINT feed_collective_day")
+            return "already"
+        cur.execute("RELEASE SAVEPOINT feed_collective_day")
+        return "created"
+    except Exception:
+        cur.execute("ROLLBACK TO SAVEPOINT feed_collective_day")
+        return "failed"
 
 
 def achievement_allowed(cur, user_id: int, dream_id: int, old_value, new_value) -> tuple:
@@ -333,13 +483,26 @@ def redact_post(post_type: str, payload: dict, public_ids: set):
     """Убирает из ответа закрытые мечты. Новость Острова мечты не содержит."""
     payload = dict(payload or {})
     if post_type == "news":
-        return {
+        visible = {
             "slug": payload.get("slug") or "",
             "author": payload.get("author") or WELCOME_AUTHOR,
             "kind": payload.get("kind") or "Новость Острова",
             "text": payload.get("text") or "",
             "image": payload.get("image") or "",
         }
+        collective = payload.get("collective")
+        if isinstance(collective, dict):
+            visible["collective"] = {
+                "mode": collective.get("mode") if collective.get("mode") in {"victory", "partial"} else "partial",
+                "title": str(collective.get("title") or ""),
+                "subtitle": str(collective.get("subtitle") or ""),
+                "participants_done": int(collective.get("participants_done") or 0),
+                "participants_total": int(collective.get("participants_total") or 0),
+                "dreams": int(collective.get("dreams") or 0),
+                "steps_done": int(collective.get("steps_done") or 0),
+                "steps_total": int(collective.get("steps_total") or 0),
+            }
+        return visible
     if post_type == "achievement":
         dream_id = payload.get("dream_id")
         if dream_id is None or int(dream_id) not in public_ids:
