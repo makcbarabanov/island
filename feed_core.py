@@ -572,7 +572,7 @@ def _public_ids(cur, ids: set) -> set:
     return {int(row["id"]) for row in cur.fetchall()}
 
 
-def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None, before=None) -> list:
+def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None, before=None, after=None) -> list:
     """Опубликованные посты для любого вошедшего. Закрытые мечты в ответ не попадают."""
     if not public:
         prepare_real_feed(cur)
@@ -585,7 +585,10 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
         elif before is not None:
             selection = " AND f.id < %s"
             params = (before,)
-    ordering = " ORDER BY f.id DESC LIMIT 40" if public else " ORDER BY f.created_at DESC, f.id DESC"
+        elif after is not None:
+            selection = " AND f.id > %s"
+            params = (after,)
+    ordering = (" ORDER BY f.id ASC LIMIT 40" if after is not None else " ORDER BY f.id DESC LIMIT 40") if public else " ORDER BY f.created_at DESC, f.id DESC"
     cur.execute(
         """
         SELECT f.id, f.user_id, f.post_type, f.post_date, f.payload, f.created_at,
@@ -660,6 +663,8 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
             posts[-1]["author_id"] = row["user_id"] if row["post_type"] != "news" else None
             posts[-1]["payload"] = public_post_payload(row["post_type"], payload)
     if public:
+        if after is not None:
+            posts.reverse()
         return posts, rows[-1]["id"] if len(rows) == 40 else None
     return posts
 

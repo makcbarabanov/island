@@ -4090,16 +4090,25 @@ def list_feed(request: Request):
 
 @app.get("/api/public/island/feed")
 @app.get("/api/public/island/posts/{post_id}")
-def public_feed(request: Request, response: Response, post_id: Optional[int] = None, before: Optional[int] = None):
+def public_feed(request: Request, response: Response, post_id: Optional[int] = None, before: Optional[int] = None, after: Optional[int] = None, around: Optional[int] = None):
     viewer_id = _session_user_id(request, required=False)
     with_public_headers(response)
     conn = get_db_connection()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            posts, next_before = list_visible_posts(cur, viewer_id, public=True, post_id=post_id, before=before)
+            if around is not None and post_id is None:
+                selected, _ = list_visible_posts(cur, viewer_id, public=True, post_id=around)
+                if not selected:
+                    raise HTTPException(status_code=404, detail="Публикация недоступна", headers={"Cache-Control": "no-store"})
+                newer, next_after = list_visible_posts(cur, viewer_id, public=True, after=around)
+                older, next_before = list_visible_posts(cur, viewer_id, public=True, before=around)
+                return {"posts": newer + selected + older, "next_before": next_before, "next_after": next_after, "signed_in": viewer_id is not None}
+            posts, cursor = list_visible_posts(cur, viewer_id, public=True, post_id=post_id, before=before, after=after)
+            next_before = cursor if after is None else None
+            next_after = cursor if after is not None else None
         if post_id is not None and not posts:
             raise HTTPException(status_code=404, detail="Публикация недоступна", headers={"Cache-Control": "no-store"})
-        return {"posts": posts, "next_before": next_before, "signed_in": viewer_id is not None}
+        return {"posts": posts, "next_before": next_before, "next_after": next_after, "signed_in": viewer_id is not None}
     finally:
         conn.rollback()
         _return_conn(conn)

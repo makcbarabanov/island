@@ -29,6 +29,12 @@
     </script>
     <meta name="theme-color" content="#08afc2">
     <link rel="manifest" href="/manifest.webmanifest">
+    <script>
+        (function () {
+            var match = location.pathname.match(/^\/island\/post\/([1-9]\d*)\/?$/);
+            if (match) window.initialIslandPost = fetch('/api/public/island/feed?around=' + match[1], {cache: 'no-store'}).catch(function() { return null; });
+        })();
+    </script>
     <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏝️</text></svg>">
     <link rel="preload" as="image" href="/assets/ui/showcase-dream-placeholder.png">
@@ -905,11 +911,18 @@
         .app-footer-logout { font-size: 12px; color: #888; background: none; border: none; cursor: pointer; padding: 6px 10px; white-space: nowrap; flex-shrink: 0; }
         .app-footer-logout:hover { color: #666; }
         .app-version { font-size: 11px; color: #999; margin-left: auto; }
-        #public-island { max-width: 660px; margin: auto; padding: 12px; }
+        #public-island { max-width: 660px; margin: auto; padding: 0 12px; height: 100svh; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+        body:has(#public-island:not(.hidden)) { margin: 0; overflow: hidden; }
+        body:has(#public-island:not(.hidden)) > .container { padding-block: 0; }
         #public-island > header, #public-island > footer { justify-content: space-between; padding: 12px 0; }
-        #public-island > footer { justify-content: center; }
+        #public-island > footer { justify-content: center; margin: 0; }
+        #public-island-feed { display: block; overflow-y: auto; scroll-snap-type: y mandatory; overflow-anchor: none; }
+        #public-island-feed .feed-post { height: var(--public-feed-height, 75svh); scroll-snap-align: start; scroll-snap-stop: always; }
+        #public-island-feed .feed-post { margin-bottom: 10px; }
         #island-install { position: fixed; z-index: 101; top: 12px; right: 12px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 12px; background: white; border: 1px solid #cfd8dc; border-radius: 12px; }
-        .feed-share-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px; }
+        .feed-author:has(.feed-share-icon) { position: relative; padding-right: 44px; }
+        .feed-share-icon { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: #546e7a; cursor: pointer; }
+        .feed-share-icon svg { width: 20px; height: 20px; }
         /* Дневник: модалка привязки и лента */
         .diary-link-section { margin: 0 0 12px; }
         .diary-link-hint { margin: 0 0 10px; font-size: 13px; color: #888; line-height: 1.4; }
@@ -2517,7 +2530,6 @@
                 <button type="button" data-island-auth="register">Регистрация</button>
             </header>
             <div id="public-island-feed" class="island-feed"></div>
-            <button type="button" id="public-island-more" hidden>Ещё публикации</button>
             <footer class="modal-actions"><button type="button" id="public-island-create">Создать свою мечту</button></footer>
         </section>
         <aside id="island-install" class="hidden" role="status">
@@ -3554,7 +3566,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">468</span>
+                    <span class="app-version" aria-hidden="true">469</span>
                 </div>
             </footer>
         </div>
@@ -13417,7 +13429,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var name = escapeHtml(post.author || payload.author || '');
             if (post.author_id) name = '<a href="/island/resident/' + encodeURIComponent(post.author_id) + '">' + name + '</a>';
             var share = !demo && !post.demo && /^[1-9]\d*$/.test(String(post.id))
-                ? '<span class="feed-share-actions"><button type="button" data-island-share="' + escapeHtml(String(post.id)) + '">Поделиться</button><button type="button" data-island-share="' + escapeHtml(String(post.id)) + '" data-copy-link>Копировать ссылку</button></span>' : '';
+                ? '<button class="feed-share-icon" type="button" data-island-share="' + escapeHtml(String(post.id)) + '" aria-label="Поделиться публикацией" title="Поделиться"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v10h16V11h-2"/></svg></button>' : '';
             return '<header class="feed-author">' + avatar + '<div><strong>' + name + '</strong><div class="feed-kind">' + demoIcon(icon) + escapeHtml(kind) + (when ? ' · ' + escapeHtml(when) : '') + '</div></div>' + mark + share + '</header>';
         }
         function feedReactionHtml(post) {
@@ -13504,7 +13516,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         function bindFeedCards(host, demo, publicFeed) {
             if (!host) return;
             host.querySelectorAll('[data-island-share]').forEach(function(button) {
-                button.onclick = function() { shareIslandPost(button.dataset.islandShare, button.hasAttribute('data-copy-link')); };
+                button.onclick = function() { shareIslandPost(button.dataset.islandShare); };
             });
             host.querySelectorAll('.feed-reaction').forEach(function(button) {
                 button.addEventListener('click', function() {
@@ -14418,13 +14430,17 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         var publicIslandRegistered = false;
         var publicIslandCreate = false;
         var publicIslandBefore = null;
+        var publicIslandAfter = null;
+        var publicIslandLoading = false;
+        var publicIslandRevision = 0;
+        var publicIslandImages = null;
         var islandInstallPrompt = null;
 
         function isPublicIsland() { return Boolean(publicIslandRoute); }
 
-        async function shareIslandPost(id, copyOnly) {
+        async function shareIslandPost(id) {
             var url = new URL('/island/post/' + id, location.origin).href;
-            if (!copyOnly && navigator.share) {
+            if (navigator.share) {
                 try { await navigator.share({title: 'Остров', url: url}); return; }
                 catch (error) { if (error.name === 'AbortError') return; }
             }
@@ -14481,10 +14497,12 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             await prompt.prompt();
         };
 
-        async function initPublicIsland(append) {
+        async function initPublicIsland(direction) {
             var shell = document.getElementById('public-island');
             var host = document.getElementById('public-island-feed');
-            var more = document.getElementById('public-island-more');
+            if (direction && publicIslandLoading) return;
+            var revision = ++publicIslandRevision;
+            publicIslandLoading = true;
             document.getElementById('landing-view').classList.add('hidden');
             document.body.classList.remove('landing-visible');
             shell.classList.remove('hidden');
@@ -14498,16 +14516,25 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     location.assign('/');
                 }
             };
-            more.onclick = function() { initPublicIsland(true); };
-            more.hidden = true;
+            host.style.setProperty('--public-feed-height', host.clientHeight + 'px');
+            host.onscroll = function() {
+                if (publicIslandLoading) return;
+                if (publicIslandAfter && host.scrollTop < host.clientHeight / 2) initPublicIsland('after');
+                else if (publicIslandBefore && host.scrollHeight - host.scrollTop - host.clientHeight < host.clientHeight / 2) initPublicIsland('before');
+            };
             var kind = publicIslandRoute[1];
             var id = publicIslandRoute[2];
-            var endpoint = kind === 'post' ? '/posts/' + id : kind === 'resident' ? '/residents/' + id : '/feed';
-            if (append && publicIslandBefore) endpoint += '?before=' + publicIslandBefore;
+            var endpoint = kind === 'resident' ? '/residents/' + id : '/feed';
+            if (direction === 'before') endpoint += '?before=' + publicIslandBefore;
+            else if (direction === 'after') endpoint += '?after=' + publicIslandAfter;
+            else if (kind === 'post') endpoint += '?around=' + id;
             try {
-                var response = await fetch('/api/public/island' + endpoint, {cache: 'no-store'});
+                var initial = !direction && kind === 'post' ? window.initialIslandPost : null;
+                window.initialIslandPost = null;
+                var response = (initial && await initial) || await fetch('/api/public/island' + endpoint, {cache: 'no-store'});
                 if (!response.ok) throw new Error('unavailable');
                 var data = await response.json();
+                if (revision !== publicIslandRevision) return;
                 publicIslandSignedIn = Boolean(data.signed_in);
                 shell.querySelectorAll('[data-island-auth]').forEach(function(button) { button.hidden = publicIslandSignedIn; });
                 if (kind === 'resident') {
@@ -14517,18 +14544,58 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     }).join('');
                     return;
                 }
-                if (!append) host.replaceChildren();
+                if (!direction) host.replaceChildren();
                 var page = document.createElement('div');
-                page.innerHTML = renderFeedCards(data.posts, false);
-                host.append(page);
+                page.style.display = 'contents';
+                page.innerHTML = renderFeedCards(data.posts, false)
+                    .replaceAll('/assets/ui/feed-day-path.png', '/assets/ui/feed-day-path-mobile.webp')
+                    .replaceAll('<img ', '<img loading="lazy" decoding="async" ');
+                var cards = page.querySelectorAll('.feed-post');
+                if (!direction && publicIslandImages) publicIslandImages.disconnect();
+                if (!direction || !publicIslandImages) publicIslandImages = new IntersectionObserver(function(entries, observer) {
+                    entries.forEach(function(entry) {
+                        if (!entry.isIntersecting) return;
+                        entry.target.querySelectorAll('img[data-feed-src]').forEach(function(img) {
+                            img.src = img.dataset.feedSrc;
+                            img.removeAttribute('data-feed-src');
+                        });
+                        observer.unobserve(entry.target);
+                    });
+                }, {root: host, threshold: 0.15});
+                cards.forEach(function(card, index) {
+                    card.dataset.feedPostId = data.posts[index].id;
+                    if (!direction && (kind === 'post' ? String(data.posts[index].id) === id : index === 0)) return;
+                    card.querySelectorAll('img[src]').forEach(function(img) {
+                        img.dataset.feedSrc = img.getAttribute('src');
+                        img.removeAttribute('src');
+                    });
+                    publicIslandImages.observe(card);
+                });
+                var previousHeight = host.scrollHeight;
+                var previousScroll = host.scrollTop;
+                if (direction === 'after') host.prepend(page);
+                else host.append(page);
                 bindFeedCards(page, false, true);
-                publicIslandBefore = data.next_before;
-                more.hidden = !publicIslandBefore;
-                if (kind === 'post') host.insertAdjacentHTML('beforeend', '<p><a href="/island/feed">Вся лента Острова</a></p>');
+                if (direction !== 'after') publicIslandBefore = data.next_before;
+                if (direction !== 'before') publicIslandAfter = data.next_after;
+                if (direction === 'after' && data.posts.length) {
+                    host.scrollTop = previousScroll + host.scrollHeight - previousHeight;
+                } else if (!direction && kind === 'post') {
+                    var selected = data.posts.findIndex(function(post) { return String(post.id) === id; });
+                    var card = cards[selected];
+                    if (card) host.scrollTop += card.getBoundingClientRect().top - host.getBoundingClientRect().top;
+                }
             } catch (error) {
-                host.innerHTML = '<p>Страница недоступна. <a href="/island/feed">Лента Острова</a></p>';
+                if (!direction && revision === publicIslandRevision) host.textContent = 'Страница недоступна.';
+            } finally {
+                if (revision === publicIslandRevision) publicIslandLoading = false;
             }
         }
+
+        window.addEventListener('resize', function() {
+            var host = document.getElementById('public-island-feed');
+            if (host.clientHeight) host.style.setProperty('--public-feed-height', host.clientHeight + 'px');
+        });
 
         async function reactPublicIsland(button) {
             var response = await fetch('/feed/reactions', {
