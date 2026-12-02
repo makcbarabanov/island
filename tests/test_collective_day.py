@@ -3,7 +3,7 @@
 import os
 from datetime import date
 
-from feed_core import publish_due_day_posts, redact_post, summarize_open_day
+from feed_core import partial_day_title, publish_due_day_posts, redact_post, summarize_open_day
 
 
 DAY = date(2026, 12, 2)
@@ -26,6 +26,7 @@ def test_victory_counts_waived_as_marked_but_not_done():
     ])
     assert summary["mode"] == "victory"
     assert summary["title"] == "Сегодня на Острове праздник!"
+    assert "общая победа" in summary["subtitle"]
     assert summary["participants_done"] == 2
     assert summary["participants_total"] == 2
     assert summary["dreams"] == 2
@@ -40,7 +41,7 @@ def test_partial_and_zero_fact_use_the_same_template():
         step(2, 11, completed=False),
     ])
     assert partial["mode"] == "partial"
-    assert partial["title"] == "Сегодня 1 из 2 участников отметили свой день!"
+    assert partial["title"] == "Сегодня 1 из 2 жителей отметил свой день!"
     assert partial["participants_done"] == 1
     assert partial["participants_total"] == 2
     assert "Отличный результат" in partial["subtitle"]
@@ -48,9 +49,17 @@ def test_partial_and_zero_fact_use_the_same_template():
 
     zero = summarize_open_day([step(1, 10), step(2, 11)])
     assert zero["mode"] == "partial"
-    assert zero["title"] == "Сегодня 0 из 2 участников отметили свой день!"
+    assert zero["title"] == "Сегодня 0 из 2 жителей отметили свой день!"
     assert zero["participants_done"] == 0
     assert zero["steps_done"] == 0
+
+
+def test_resident_word_follows_the_number():
+    assert partial_day_title(1, 1) == "Сегодня 1 из 1 жителя отметил свой день!"
+    assert partial_day_title(2, 2) == "Сегодня 2 из 2 жителей отметили свой день!"
+    assert partial_day_title(5, 11) == "Сегодня 5 из 11 жителей отметили свой день!"
+    assert partial_day_title(21, 21) == "Сегодня 21 из 21 жителя отметил свой день!"
+    assert partial_day_title(11, 22) == "Сегодня 11 из 22 жителей отметили свой день!"
 
 
 def test_empty_plan_is_not_a_victory():

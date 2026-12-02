@@ -199,10 +199,37 @@ COLLECTIVE_AUTHOR = "Остров"
 COLLECTIVE_KIND = "Новости Острова"
 VICTORY_IMAGE = "/assets/ui/feed-day-victory.png"
 PARTIAL_IMAGE = "/assets/ui/feed-day-partial.png"
+VICTORY_SUBTITLE = (
+    "Все жители отметили свои запланированные открытые шаги. "
+    "Это наша общая победа!"
+)
 PARTIAL_SUBTITLE = (
     "Отличный результат! Мы двигаемся, поддерживаем друг друга "
     "и продолжаем делать мечты ближе."
 )
+
+
+def residents_after_iz(count: int) -> str:
+    """Форма после «из N»: 1 жителя, 2 жителей, 11 жителей, 21 жителя."""
+    number = abs(int(count))
+    if number % 10 == 1 and number % 100 != 11:
+        return "жителя"
+    return "жителей"
+
+
+def marked_day_verb(count: int) -> str:
+    """1 отметил, 0 и 2 отметили, 11 отметили, 21 отметил."""
+    number = abs(int(count))
+    if number % 10 == 1 and number % 100 != 11:
+        return "отметил"
+    return "отметили"
+
+
+def partial_day_title(fact: int, plan: int) -> str:
+    return (
+        f"Сегодня {fact} из {plan} {residents_after_iz(plan)} "
+        f"{marked_day_verb(fact)} свой день!"
+    )
 
 
 def collective_slug(day) -> str:
@@ -231,11 +258,11 @@ def summarize_open_day(rows) -> dict | None:
     victory = fact == plan
     if victory:
         title = "Сегодня на Острове праздник!"
-        subtitle = ""
+        subtitle = VICTORY_SUBTITLE
         image = VICTORY_IMAGE
         mode = "victory"
     else:
-        title = f"Сегодня {fact} из {plan} участников отметили свой день!"
+        title = partial_day_title(fact, plan)
         subtitle = PARTIAL_SUBTITLE
         image = PARTIAL_IMAGE
         mode = "partial"

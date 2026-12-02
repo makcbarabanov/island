@@ -222,6 +222,10 @@ def list_demo(cur, viewer_id: int) -> dict:
 
 
 COLLECTIVE_RUN = "collective-samples"
+VICTORY_SUBTITLE = (
+    "Все жители отметили свои запланированные открытые шаги. "
+    "Это наша общая победа!"
+)
 PARTIAL_SUBTITLE = (
     "Отличный результат! Мы двигаемся, поддерживаем друг друга "
     "и продолжаем делать мечты ближе."
@@ -241,7 +245,7 @@ def collective_sample_rows() -> list:
             "collective": {
                 "mode": "victory",
                 "title": "Сегодня на Острове праздник!",
-                "subtitle": "",
+                "subtitle": VICTORY_SUBTITLE,
                 "participants_done": 12,
                 "participants_total": 12,
                 **shared,
@@ -257,7 +261,7 @@ def collective_sample_rows() -> list:
             "image": "/assets/ui/feed-day-partial.png",
             "collective": {
                 "mode": "partial",
-                "title": "Сегодня 7 из 10 участников отметили свой день!",
+                "title": "Сегодня 7 из 10 жителей отметили свой день!",
                 "subtitle": PARTIAL_SUBTITLE,
                 "participants_done": 7,
                 "participants_total": 10,

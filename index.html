@@ -1222,15 +1222,15 @@
         .feed-collective-copy { align-self: stretch; padding: 8px 10px 10px; border-radius: 16px; background: rgba(12, 16, 14, .48); text-align: center; }
         .feed-collective-title { display: block; margin: 0; color: #fff; text-shadow: none; }
         .feed-collective-kicker, .feed-collective-line { display: block; font-size: clamp(18px, 5vw, 26px); line-height: 1.12; font-weight: 800; }
-        .feed-collective-accent { display: inline-block; margin-top: 1px; font-size: clamp(24px, 6.4vw, 34px); line-height: 1.28; font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: #7CFF4E; text-underline-offset: 0.28em; background: none; }
+        .feed-collective-accent { display: inline-block; margin-top: 1px; font-size: clamp(24px, 6.4vw, 34px); line-height: 1.28; font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: #7CFF4E; text-underline-offset: 0.2em; background: none; }
         .feed-collective-sub { margin: 6px 0 0; color: rgba(255,255,255,.96); font-size: clamp(12px, 3.1vw, 15px); line-height: 1.3; font-weight: 600; }
         .feed-collective-spacer { flex: 1 1 auto; min-height: 8px; }
         .feed-glass-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
-        .feed-glass { box-sizing: border-box; min-height: 0; height: auto; padding: 6px 4px; border-radius: 14px; border: 1px solid rgba(255,255,255,.55); background: rgba(36, 44, 38, .42); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); backdrop-filter: blur(8px); text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
-        .feed-glass svg { width: 16px; height: 16px; flex: 0 0 16px; color: #7CFF4E; }
-        .feed-glass b { display: flex; align-items: center; justify-content: center; min-height: 1.15em; margin-top: 2px; color: #fff; font-size: clamp(13px, 3.8vw, 18px); line-height: 1.1; font-weight: 800; }
-        .feed-glass span { display: block; color: rgba(255,255,255,.92); font-size: clamp(9px, 2.4vw, 11px); line-height: 1.15; font-weight: 600; }
-        .feed-glass-progress { display: flex; align-items: center; gap: 3px; width: 100%; margin-top: 4px; }
+        .feed-glass { box-sizing: border-box; min-height: 0; height: auto; padding: 4px 4px 3px; border-radius: 14px; border: 1px solid rgba(255,255,255,.55); background: rgba(36, 44, 38, .42); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); backdrop-filter: blur(8px); text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+        .feed-glass svg { width: 14px; height: 14px; flex: 0 0 14px; color: #7CFF4E; }
+        .feed-glass b { display: flex; align-items: center; justify-content: center; min-height: 1.15em; margin-top: 1px; color: #fff; font-size: clamp(13px, 3.8vw, 18px); line-height: 1.1; font-weight: 800; }
+        .feed-glass span { display: block; color: rgba(255,255,255,.92); font-size: clamp(9px, 2.4vw, 11px); line-height: 1.1; font-weight: 600; }
+        .feed-glass-progress { display: flex; align-items: center; gap: 3px; width: 100%; margin-top: 2px; }
         .feed-glass-progress .feed-bar { flex: 1 1 auto; height: 6px; margin: 0; background: rgba(255,255,255,.35); }
         .feed-glass-progress .feed-bar i { background: #3DDC57; }
         .feed-glass-progress em { flex: 0 0 auto; color: #fff; font-style: normal; font-size: 10px; font-weight: 800; }
@@ -3483,7 +3483,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">458</span>
+                    <span class="app-version" aria-hidden="true">459</span>
                 </div>
             </footer>
         </div>
@@ -13362,6 +13362,16 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             }).join('');
             return { className: 'feed-reactions', html: html };
         }
+        function residentFormAfterIz(count) {
+            var number = Math.abs(Number(count) || 0);
+            if (number % 10 === 1 && number % 100 !== 11) return 'жителя';
+            return 'жителей';
+        }
+        function markedDayVerb(count) {
+            var number = Math.abs(Number(count) || 0);
+            if (number % 10 === 1 && number % 100 !== 11) return 'отметил';
+            return 'отметили';
+        }
         function renderCollectiveCard(post, demo) {
             var payload = post.payload || {};
             var collective = payload.collective || {};
@@ -13373,11 +13383,15 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var total = Number(collective.steps_total) || 0;
             var percent = total ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
             var photo = payload.image || (collective.mode === 'victory' ? '/assets/ui/feed-day-victory.png' : '/assets/ui/feed-day-partial.png');
+            var residents = residentFormAfterIz(plan);
+            var marked = markedDayVerb(fact);
             var accent = collective.mode === 'victory'
                 ? '<span class="feed-collective-kicker">Сегодня на Острове</span><span class="feed-collective-accent">праздник!</span>'
-                : '<span class="feed-collective-kicker">Сегодня ' + fact + ' из ' + plan + '</span><span class="feed-collective-line">участников отметили</span><span class="feed-collective-accent">свой день!</span>';
-            var subtitle = collective.mode === 'partial' && collective.subtitle
-                ? '<p class="feed-collective-sub">' + escapeHtml(collective.subtitle) + '</p>' : '';
+                : '<span class="feed-collective-kicker">Сегодня ' + fact + ' из ' + plan + ' ' + residents + '</span><span class="feed-collective-line">' + marked + '</span><span class="feed-collective-accent">свой день!</span>';
+            var subtitle = collective.mode === 'victory'
+                ? '<p class="feed-collective-sub">Все жители отметили свои запланированные открытые шаги. Это наша общая победа!</p>'
+                : (collective.mode === 'partial' && collective.subtitle
+                    ? '<p class="feed-collective-sub">' + escapeHtml(collective.subtitle) + '</p>' : '');
             var when = demoDateLabel(post.date);
             var badge = (demo || post.demo) ? '<div class="feed-collective-demo-row"><span class="feed-demo-badge">ДЕМО</span></div>' : '<div class="feed-collective-demo-row"></div>';
             return '<article class="feed-post feed-collective' + (collective.mode === 'victory' ? ' is-victory' : ' is-partial') + '" style="--collective-photo:url(\'' + escapeHtml(photo) + '\')">'
@@ -13387,7 +13401,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 + '<div class="feed-collective-copy"><h3 class="feed-collective-title"><span>' + accent + '</span></h3>' + subtitle + '</div>'
                 + '<div class="feed-collective-spacer"></div>'
                 + '<div class="feed-glass-row">'
-                + '<div class="feed-glass">' + demoIcon('people') + '<b>' + fact + ' из ' + plan + '</b><span>участников</span><span>отметили день</span></div>'
+                + '<div class="feed-glass">' + demoIcon('people') + '<b>' + fact + ' из ' + plan + '</b><span>' + residents + '</span><span>' + marked + ' день</span></div>'
                 + '<div class="feed-glass">' + demoIcon('summit') + '<b>' + dreams + '</b><span>мечт</span><span>в работе</span></div>'
                 + '<div class="feed-glass">' + demoIcon('check') + '<b>' + done + ' из ' + total + '</b><span>шагов выполнено</span><div class="feed-glass-progress"><div class="feed-bar"><i style="width:' + percent + '%"></i></div><em>' + percent + '%</em></div></div>'
                 + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
