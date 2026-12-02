@@ -2413,13 +2413,13 @@
 <body>
     <div id="port-hint-banner" role="alert">Приложение работает на порту <strong>8000</strong>. Открой: <a href="http://23.172.217.180:8000/index.html" id="port-hint-link">http://23.172.217.180:8000/index.html</a></div>
     <div class="container">
-        <h1 id="page-title" class="hidden">Завтрак исполняющий желания — Личный кабинет</h1>
+        <h1 id="page-title" class="hidden">Остров исполнения желаний — Личный кабинет</h1>
 
         <!-- Лендинг: миссия, статистика, вход/регистрация по периферии -->
         <div id="landing-view">
             <div class="landing-card">
             <div class="landing-hero">
-                <h2 class="landing-title">Завтрак исполняющий желания</h2>
+                <h2 class="landing-title">Остров исполнения желаний</h2>
                 <p class="landing-mission">Миссия: воплотить 1 миллион мечт в жизнь</p>
             </div>
             <div class="landing-stats">
@@ -3449,7 +3449,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">451</span>
+                    <span class="app-version" aria-hidden="true">453</span>
                 </div>
             </footer>
         </div>
@@ -7517,6 +7517,7 @@
                     finStepModalContext = null;
                     dreamIdToRestoreAfterRefresh = dreamId;
                     refreshAfterDreamChange();
+                    maybeOfferDayPost();
                 })
                 .catch(function() { alert('Ошибка сохранения'); });
         }
@@ -7576,6 +7577,17 @@
             if (btnSend) btnSend.addEventListener('click', function() {
                 if (!stepReportUnmarkedModal.dayIso || !currentUser) return;
                 var dayIso = stepReportUnmarkedModal.dayIso;
+                var daySteps = getAllPlannedStepsForCalendarDay(dayIso);
+                var unmarked = daySteps.filter(function(s) { normalizeStepForUi(s); return !s.completed && !s.waived; });
+                if (unmarked.length) {
+                    var hint2 = document.getElementById('step-report-unmarked-hint');
+                    if (hint2) {
+                        hint2.textContent = 'Сначала отметьте все шаги за этот день (выполнено или не выполнено).';
+                        hint2.style.color = '#c62828';
+                        hint2.classList.remove('hidden');
+                    }
+                    return;
+                }
                 performShareStepsDayReport(dayIso).then(function(ok) {
                     if (ok) closeStepReportUnmarkedModal();
                 });
@@ -9275,7 +9287,12 @@
                 btnCopy.setAttribute('data-day-iso', dayIso);
                 btnCopy.textContent = '📋';
                 btnCopy.setAttribute('aria-label', 'Скопировать отчёт в буфер');
-                if (sent) {
+                if (!closed) {
+                    btnCopy.className = 'reports-day-icon-btn reports-day-action-copy reports-day-icon-btn--blocked';
+                    btnCopy.setAttribute('aria-disabled', 'true');
+                    btnCopy.tabIndex = reportsCenterFilter === 'dobit' ? 0 : -1;
+                    btnCopy.title = reportsCenterFilter === 'dobit' ? 'Сначала отметь шаги снизу' : 'День не закрыт — нажмите строку или разверните зачистку долгов';
+                } else if (sent) {
                     btnCopy.className = 'reports-day-icon-btn reports-day-action-copy sent';
                     btnCopy.removeAttribute('aria-disabled');
                     btnCopy.tabIndex = 0;
@@ -9284,9 +9301,7 @@
                     btnCopy.className = 'reports-day-icon-btn reports-day-action-copy ready';
                     btnCopy.removeAttribute('aria-disabled');
                     btnCopy.tabIndex = 0;
-                    btnCopy.title = closed
-                        ? 'Скопировать отчёт в буфер'
-                        : 'Скопировать отчёт (день не полностью отмечен — в отчёте будут ⭕)';
+                    btnCopy.title = 'Скопировать отчёт в буфер';
                 }
                 tdC.appendChild(btnCopy);
                 var tdS = document.createElement('td');
@@ -9296,7 +9311,12 @@
                 btnShare.setAttribute('data-day-iso', dayIso);
                 btnShare.textContent = '✈️';
                 btnShare.setAttribute('aria-label', 'Отправить отчёт');
-                if (sent) {
+                if (!closed) {
+                    btnShare.className = 'reports-day-icon-btn reports-day-action-share reports-day-icon-btn--blocked';
+                    btnShare.setAttribute('aria-disabled', 'true');
+                    btnShare.tabIndex = reportsCenterFilter === 'dobit' ? 0 : -1;
+                    btnShare.title = reportsCenterFilter === 'dobit' ? 'Сначала отметь шаги снизу' : 'День не закрыт — нажмите строку или эту кнопку, чтобы открыть зачистку';
+                } else if (sent) {
                     btnShare.className = 'reports-day-icon-btn reports-day-action-share sent';
                     btnShare.removeAttribute('aria-disabled');
                     btnShare.tabIndex = 0;
@@ -9305,9 +9325,7 @@
                     btnShare.className = 'reports-day-icon-btn reports-day-action-share';
                     btnShare.removeAttribute('aria-disabled');
                     btnShare.tabIndex = 0;
-                    btnShare.title = closed
-                        ? 'Отправить отчёт: меню «Поделиться» (мессенджер) или копирование, если недоступно'
-                        : 'Отправить отчёт с текущими отметками (⭕/❌/✅)';
+                    btnShare.title = 'Отправить отчёт: меню «Поделиться» (мессенджер) или копирование, если недоступно';
                 }
                 tdS.appendChild(btnShare);
                 tr.appendChild(tdD);
@@ -9332,6 +9350,11 @@
             if (!currentUser || !dayIso) return;
             var daySteps = getAllPlannedStepsForCalendarDay(dayIso);
             if (!daySteps.length) return;
+            var unmarked = daySteps.filter(function(s) { normalizeStepForUi(s); return !s.completed && !s.waived; });
+            if (unmarked.length) {
+                showToast('Сначала отметьте все шаги за этот день');
+                return;
+            }
             await prefetchDiaryEventsForReportIfNeeded(true);
             var titleCounterMap = buildStepTitleCounterMapForAllSteps();
             var text = buildStepsDayReportText(dayIso, daySteps, titleCounterMap);
@@ -9523,15 +9546,11 @@
                     hint.style.color = '#666';
                     hint.classList.remove('hidden');
                 }
-            } else if (hint) {
-                hint.textContent = 'Можно отправить отчёт с текущими отметками — незакрытые шаги попадут как ⭕.';
-                hint.style.color = '#666';
-                hint.classList.remove('hidden');
-            }
-            if (sendBtn) sendBtn.disabled = false;
-            if (unmarked.length === 0) {
+                if (sendBtn) sendBtn.disabled = false;
                 return;
             }
+            if (hint) hint.classList.add('hidden');
+            if (sendBtn) sendBtn.disabled = true;
             unmarked.forEach(function(s) {
                 var li = document.createElement('li');
                 li.className = 'step-item-plain step-unified-line' + (s.completed ? ' completed' : '') + (s.waived ? ' step-waived' : '');
@@ -9575,6 +9594,8 @@
             var titleCounterMap = buildStepTitleCounterMapForAllSteps();
             var daySteps = getAllPlannedStepsForCalendarDay(dayIso);
             if (!daySteps.length) return false;
+            var unmarkedShare = daySteps.filter(function(s) { normalizeStepForUi(s); return !s.completed && !s.waived; });
+            if (unmarkedShare.length) return false;
             await prefetchDiaryEventsForReportIfNeeded(true);
             var text = buildStepsDayReportText(dayIso, daySteps, titleCounterMap);
             var ok = await shareStepsDayReportText(text);
@@ -9803,7 +9824,9 @@
                         st.completed = action === 'done_on';
                         if (action === 'done_on') st.waived = false;
                     });
-                }));
+                })).then(function() {
+                    if (action === 'done_on') maybeOfferDayPost();
+                });
             }
             if (action === 'waive_on' || action === 'waive_off') {
                 return Promise.all(steps.map(function(st) {
@@ -9812,7 +9835,9 @@
                         st.waived = action === 'waive_on';
                         if (action === 'waive_on') st.completed = false;
                     });
-                }));
+                })).then(function() {
+                    if (action === 'waive_on') maybeOfferDayPost();
+                });
             }
             if (action === 'delete_on') {
                 return Promise.all(steps.map(function(st) {
@@ -13597,7 +13622,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             } catch (e) {}
         }
         async function maybeOfferDayPost() {
-            if (!currentUser || (dreamEditContext && dreamEditContext.viewerId != null)) return;
+            if (!currentUser) return;
+            if (stepsViewIsBuddy || lastCabinetSection === 'buddy' || lastCabinetSection === 'steps-buddy') return;
             try {
                 var res = await fetch(API_BASE_URL + '/feed/day/offer', { method: 'POST' });
                 if (!res.ok) return;
@@ -13718,6 +13744,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             try {
                 var body = { completed: true };
                 await patchStep(dreamId, stepId, body);
+                maybeOfferDayPost();
                 var sb = document.getElementById('steps-block');
                 if (sb && !sb.classList.contains('hidden')) renderStepsList(getStepsFilterActive(), !!stepsViewIsBuddy);
                 syncStepsFilterOverdueAttention(!!stepsViewIsBuddy);
