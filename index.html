@@ -3496,7 +3496,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">464</span>
+                    <span class="app-version" aria-hidden="true">465</span>
                 </div>
             </footer>
         </div>
@@ -13652,13 +13652,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 });
                 summary = { done: doneAll, total: total };
             }
-            var allRows = (payload.dreams || []).map(function(dream) {
-                return (dream.steps || []).map(function(step) {
-                    return demoStepRow(step.title, feedStepState(step), 'Мечта: ' + (dream.title || ''));
-                }).join('');
-            }).join('');
-            if (payload.day_finale === 'a' || payload.day_finale === 'a2' || payload.day_finale === 'a3' || payload.day_finale === 'a4') slides.push(dayFinaleSlide(post, summary));
-            else slides.push('<div class="feed-slide">' + demoHero('Мой день в пути', 'Все мои шаги за сегодня — по всем мечтам', '', demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + (summary.done || 0) + ' из ' + (summary.total || 0) + ' выполнено</span></div>' + demoBar(summary.done || 0, summary.total || 0) + '<div class="feed-steps">' + allRows + '</div></div></div>');
+            slides.push(dayFinaleSlide(post, summary));
             return slides.join('');
         }
         function renderDemoFeed(data) {
