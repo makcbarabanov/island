@@ -8,6 +8,7 @@
 
 | Роль | Файл |
 | --- | --- |
+| Схема расположения после приёмки 457 | `Readme/design/feed/05-layout-scheme.png` |
 | Макет «Победа», 05-А | `Readme/design/feed/05-a-victory-layout.png` |
 | Чистое фото 05-А | `assets/ui/feed-day-victory.png` |
 | Макет «Частичная победа», 05-Б | `Readme/design/feed/05-b-partial-layout.png` |

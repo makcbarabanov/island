@@ -1210,32 +1210,37 @@
         .feed-reactions button:hover { opacity: 1; }
         .feed-reactions.is-island { grid-template-columns: minmax(0, 1fr); }
         .feed-reactions.is-island button { width: 100%; font-size: 14px; padding: 10px 16px; gap: 8px; }
-        .feed-post.feed-collective { position: relative; padding: 12px; color: #fff; background-color: #163024; background-image: var(--collective-photo); background-position: center; background-size: cover; }
-        .feed-collective .feed-demo-badge { top: 16px; right: 14px; left: auto; }
-        .feed-collective-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.28) 0%, rgba(0,0,0,.05) 24%, rgba(0,0,0,.12) 48%, rgba(8,16,12,.55) 100%); pointer-events: none; }
+        .feed-post.feed-collective { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; color: #fff; background-color: #163024; background-image: var(--collective-photo); background-position: center 42%; background-size: cover; overflow: hidden; }
         .feed-post.feed-collective > * { position: relative; z-index: 1; }
-        .feed-collective-author { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; padding: 6px 14px 6px 6px; border-radius: 999px; background: rgba(255,255,255,.78); color: #17211c; box-shadow: 0 6px 16px rgba(0,0,0,.12); }
-        .feed-collective-author strong { color: #17211c; font-size: 16px; }
-        .feed-collective-author .feed-kind { color: #4d564f; }
-        .feed-collective-body { margin-top: auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-        .feed-collective-title { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.35); }
-        .feed-collective-title svg { width: 34px; height: 34px; flex: 0 0 34px; margin-top: 4px; color: #7CFF4E; }
-        .feed-collective-kicker, .feed-collective-line { display: block; font-size: clamp(22px, 5.4vw, 32px); line-height: 1.05; font-weight: 800; }
-        .feed-collective-accent { display: inline-block; margin-top: 2px; font-size: clamp(28px, 7vw, 42px); line-height: 1.02; font-weight: 800; background-image: linear-gradient(#7CFF4E, #7CFF4E); background-repeat: no-repeat; background-size: 100% 9px; background-position: 0 86%; }
-        .feed-collective-sub { margin: 8px 0 0; max-width: 34em; color: rgba(255,255,255,.94); font-size: clamp(13px, 3.2vw, 16px); line-height: 1.35; font-weight: 600; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
-        .feed-glass-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-        .feed-glass { min-height: 112px; padding: 10px 6px 8px; border-radius: 18px; border: 1px solid rgba(255,255,255,.55); background: rgba(36, 44, 38, .42); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); backdrop-filter: blur(8px); text-align: center; display: flex; flex-direction: column; align-items: center; }
-        .feed-glass svg { width: 22px; height: 22px; color: #7CFF4E; }
-        .feed-glass b { display: block; margin-top: 4px; color: #fff; font-size: clamp(15px, 4.4vw, 22px); line-height: 1.05; font-weight: 800; }
-        .feed-glass span { display: block; color: rgba(255,255,255,.92); font-size: clamp(10px, 2.5vw, 12px); line-height: 1.15; font-weight: 600; }
-        .feed-glass-progress { display: flex; align-items: center; gap: 4px; width: 100%; margin-top: 6px; }
-        .feed-glass-progress .feed-bar { flex: 1 1 auto; height: 7px; margin: 0; background: rgba(255,255,255,.35); }
+        .feed-post.feed-collective > .feed-collective-shade { position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(0,0,0,.16) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 62%, rgba(0,0,0,.22) 100%); pointer-events: none; }
+        .feed-collective-author { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: calc(100% - 8px); padding: 4px 12px 4px 4px; border-radius: 999px; background: rgba(255,255,255,.82); color: #17211c; box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+        .feed-collective-author .feed-avatar { width: 38px; height: 38px; flex-basis: 38px; }
+        .feed-collective-author strong { color: #17211c; font-size: 15px; line-height: 1.15; }
+        .feed-collective-author .feed-kind { color: #4d564f; margin-top: 0; font-size: 13px; }
+        .feed-collective-demo-row { display: flex; justify-content: flex-end; min-height: 18px; }
+        .feed-collective .feed-demo-badge { position: static; padding: 2px 7px; font-size: 10px; letter-spacing: .03em; }
+        .feed-collective-copy { align-self: stretch; padding: 8px 10px 10px; border-radius: 16px; background: rgba(12, 16, 14, .48); text-align: center; }
+        .feed-collective-title { display: block; margin: 0; color: #fff; text-shadow: none; }
+        .feed-collective-kicker, .feed-collective-line { display: block; font-size: clamp(18px, 5vw, 26px); line-height: 1.12; font-weight: 800; }
+        .feed-collective-accent { display: inline-block; margin-top: 1px; font-size: clamp(24px, 6.4vw, 34px); line-height: 1.28; font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: #7CFF4E; text-underline-offset: 0.28em; background: none; }
+        .feed-collective-sub { margin: 6px 0 0; color: rgba(255,255,255,.96); font-size: clamp(12px, 3.1vw, 15px); line-height: 1.3; font-weight: 600; }
+        .feed-collective-spacer { flex: 1 1 auto; min-height: 8px; }
+        .feed-glass-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+        .feed-glass { box-sizing: border-box; min-height: 0; height: auto; padding: 6px 4px; border-radius: 14px; border: 1px solid rgba(255,255,255,.55); background: rgba(36, 44, 38, .42); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); backdrop-filter: blur(8px); text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+        .feed-glass svg { width: 16px; height: 16px; flex: 0 0 16px; color: #7CFF4E; }
+        .feed-glass b { display: flex; align-items: center; justify-content: center; min-height: 1.15em; margin-top: 2px; color: #fff; font-size: clamp(13px, 3.8vw, 18px); line-height: 1.1; font-weight: 800; }
+        .feed-glass span { display: block; color: rgba(255,255,255,.92); font-size: clamp(9px, 2.4vw, 11px); line-height: 1.15; font-weight: 600; }
+        .feed-glass-progress { display: flex; align-items: center; gap: 3px; width: 100%; margin-top: 4px; }
+        .feed-glass-progress .feed-bar { flex: 1 1 auto; height: 6px; margin: 0; background: rgba(255,255,255,.35); }
         .feed-glass-progress .feed-bar i { background: #3DDC57; }
-        .feed-glass-progress em { flex: 0 0 auto; color: #fff; font-style: normal; font-size: 11px; font-weight: 800; }
-        .feed-reactions.is-capsule { margin-top: 0; min-width: 0; }
-        .feed-reactions.is-capsule button { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow: hidden; border-radius: 999px; padding: 11px 12px; gap: 6px; background: linear-gradient(180deg, #ffffff 0%, #d9f5df 100%); color: #1f9d4e; font-size: clamp(12px, 3.2vw, 16px); font-weight: 800; box-shadow: 0 8px 18px rgba(0,0,0,.18); }
-        .feed-reactions.is-capsule button span { min-width: 0; }
+        .feed-glass-progress em { flex: 0 0 auto; color: #fff; font-style: normal; font-size: 10px; font-weight: 800; }
+        .feed-reactions.is-capsule { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 0; min-width: 0; width: 100%; }
+        .feed-reactions.is-capsule button { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow: visible; white-space: nowrap; border-radius: 999px; padding: 10px 12px; gap: 8px; background: linear-gradient(180deg, #ffffff 0%, #d9f5df 100%); color: #1f9d4e; font-size: 14px; font-weight: 800; box-shadow: 0 8px 18px rgba(0,0,0,.18); }
+        .feed-reactions.is-capsule button span { min-width: 0; overflow: visible; text-overflow: clip; }
         .feed-reactions.is-capsule button svg { width: 18px; height: 18px; flex-basis: 18px; color: #1f9d4e; }
+        @media (max-width: 360px) {
+            .feed-reactions.is-capsule button { font-size: 13px; padding: 10px 8px; gap: 6px; }
+        }
         .feed-reactions.is-capsule button.is-mine { background: linear-gradient(180deg, #8ee7a8 0%, #2ea85a 100%); color: #fff; }
         .feed-reactions.is-capsule button.is-mine svg { color: #fff; }
         .feed-reactions.is-capsule button:active { transform: scale(.98); }
@@ -3478,7 +3483,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">457</span>
+                    <span class="app-version" aria-hidden="true">458</span>
                 </div>
             </footer>
         </div>
@@ -13374,16 +13379,18 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var subtitle = collective.mode === 'partial' && collective.subtitle
                 ? '<p class="feed-collective-sub">' + escapeHtml(collective.subtitle) + '</p>' : '';
             var when = demoDateLabel(post.date);
-            var badge = (demo || post.demo) ? '<span class="feed-demo-badge">ДЕМО</span>' : '';
+            var badge = (demo || post.demo) ? '<div class="feed-collective-demo-row"><span class="feed-demo-badge">ДЕМО</span></div>' : '<div class="feed-collective-demo-row"></div>';
             return '<article class="feed-post feed-collective' + (collective.mode === 'victory' ? ' is-victory' : ' is-partial') + '" style="--collective-photo:url(\'' + escapeHtml(photo) + '\')">'
-                + '<div class="feed-collective-shade"></div>' + badge
-                + '<header class="feed-collective-author"><img class="feed-avatar" alt="" src="/assets/ui/island-palm.png"><div><strong>' + escapeHtml(post.author || payload.author || 'Остров') + '</strong><div class="feed-kind">' + demoIcon('flag') + escapeHtml(payload.kind || 'Новости Острова') + (when ? ' · ' + escapeHtml(when) : '') + '</div></div></header>'
-                + '<div class="feed-collective-body"><h3 class="feed-collective-title">' + demoIcon('target') + '<span>' + accent + '</span></h3>' + subtitle
+                + '<div class="feed-collective-shade"></div>'
+                + '<header class="feed-collective-author"><img class="feed-avatar" alt="" src="/assets/ui/island-palm.png"><div><strong>' + escapeHtml(payload.kind || 'Новости Острова') + '</strong><div class="feed-kind">' + escapeHtml(when) + '</div></div></header>'
+                + badge
+                + '<div class="feed-collective-copy"><h3 class="feed-collective-title"><span>' + accent + '</span></h3>' + subtitle + '</div>'
+                + '<div class="feed-collective-spacer"></div>'
                 + '<div class="feed-glass-row">'
                 + '<div class="feed-glass">' + demoIcon('people') + '<b>' + fact + ' из ' + plan + '</b><span>участников</span><span>отметили день</span></div>'
                 + '<div class="feed-glass">' + demoIcon('summit') + '<b>' + dreams + '</b><span>мечт</span><span>в работе</span></div>'
                 + '<div class="feed-glass">' + demoIcon('check') + '<b>' + done + ' из ' + total + '</b><span>шагов выполнено</span><div class="feed-glass-progress"><div class="feed-bar"><i style="width:' + percent + '%"></i></div><em>' + percent + '%</em></div></div>'
-                + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></div></article>';
+                + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
         }
         function renderFeedCards(posts, demo) {
             return (posts || []).map(function(post) {
