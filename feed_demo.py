@@ -221,6 +221,183 @@ def list_demo(cur, viewer_id: int) -> dict:
     }
 
 
+COLLECTIVE_RUN = "collective-samples"
+PARTIAL_SUBTITLE = (
+    "Отличный результат! Мы двигаемся, поддерживаем друг друга "
+    "и продолжаем делать мечты ближе."
+)
+
+
+def collective_sample_rows() -> list:
+    """Два образца коллективного итога. Числа условные, в расчёт ночи не входят."""
+    shared = {"dreams": 28, "steps_done": 76, "steps_total": 100}
+    victory = {
+        "author_key": "island-victory",
+        "post_date": "2026-12-02",
+        "payload": {
+            "author": "Остров",
+            "kind": "Новости Острова",
+            "image": "/assets/ui/feed-day-victory.png",
+            "collective": {
+                "mode": "victory",
+                "title": "Сегодня на Острове праздник!",
+                "subtitle": "",
+                "participants_done": 12,
+                "participants_total": 12,
+                **shared,
+            },
+        },
+    }
+    partial = {
+        "author_key": "island-partial",
+        "post_date": "2026-12-02",
+        "payload": {
+            "author": "Остров",
+            "kind": "Новости Острова",
+            "image": "/assets/ui/feed-day-partial.png",
+            "collective": {
+                "mode": "partial",
+                "title": "Сегодня 7 из 10 участников отметили свой день!",
+                "subtitle": PARTIAL_SUBTITLE,
+                "participants_done": 7,
+                "participants_total": 10,
+                **shared,
+            },
+        },
+    }
+    return [victory, partial]
+
+
+def seed_collective_samples(cur) -> dict:
+    """Включает только прогон образцов. Другой включённый прогон не выключает и feed_posts не трогает."""
+    apply_migration(cur)
+    cur.execute(
+        """
+        SELECT run_id FROM feed_demo_runs
+        WHERE enabled IS TRUE AND run_id <> %s
+        """,
+        (COLLECTIVE_RUN,),
+    )
+    other = cur.fetchone()
+    if other:
+        return {"ok": False, "reason": "other_run", "run_id": other["run_id"]}
+    cur.execute("SELECT COUNT(*) AS n FROM feed_posts")
+    before = int(cur.fetchone()["n"])
+    cur.execute(
+        """
+        INSERT INTO feed_demo_runs (run_id, enabled, label, virtual_date)
+        VALUES (%s, TRUE, %s, %s)
+        ON CONFLICT (run_id) DO UPDATE
+            SET enabled = TRUE, label = EXCLUDED.label, virtual_date = EXCLUDED.virtual_date
+        """,
+        (COLLECTIVE_RUN, "Образцы коллективного итога", "2026-12-02"),
+    )
+    for row in collective_sample_rows():
+        cur.execute(
+            """
+            INSERT INTO feed_demo_posts (run_id, user_id, author_key, post_type, post_date, payload)
+            VALUES (%s, NULL, %s, 'news', %s, %s)
+            ON CONFLICT (run_id, author_key, post_type, post_date) DO UPDATE
+                SET payload = EXCLUDED.payload, user_id = NULL
+            """,
+            (COLLECTIVE_RUN, row["author_key"], row["post_date"], Json(row["payload"])),
+        )
+    cur.execute("SELECT COUNT(*) AS n FROM feed_posts")
+    after = int(cur.fetchone()["n"])
+    if after != before:
+        raise RuntimeError("образцы изменили число реальных постов")
+    cur.execute("SELECT COUNT(*) AS n FROM feed_demo_posts WHERE run_id = %s", (COLLECTIVE_RUN,))
+    return {"ok": True, "run_id": COLLECTIVE_RUN, "posts": int(cur.fetchone()["n"])}
+
+
+def list_collective_samples(cur, viewer_id: int) -> list:
+    """Образцы для обычной ленты. Пустой список, если прогона нет. Реальные посты не читает."""
+    cur.execute("SAVEPOINT collective_samples")
+    try:
+        cur.execute(
+            """
+            SELECT 1 FROM feed_demo_runs
+            WHERE run_id = %s AND enabled IS TRUE
+            """,
+            (COLLECTIVE_RUN,),
+        )
+        if not cur.fetchone():
+            cur.execute("RELEASE SAVEPOINT collective_samples")
+            return []
+        cur.execute(
+            """
+            SELECT id, post_type, post_date, payload
+            FROM feed_demo_posts
+            WHERE run_id = %s
+            ORDER BY CASE author_key WHEN 'island-victory' THEN 0 ELSE 1 END, id
+            """,
+            (COLLECTIVE_RUN,),
+        )
+        rows = cur.fetchall()
+        ids = [row["id"] for row in rows]
+        counts = {}
+        mine = {}
+        if ids:
+            cur.execute(
+                """
+                SELECT post_id, reaction, COUNT(*) AS n
+                FROM feed_demo_reactions
+                WHERE run_id = %s AND post_id = ANY(%s)
+                GROUP BY post_id, reaction
+                """,
+                (COLLECTIVE_RUN, ids),
+            )
+            for row in cur.fetchall():
+                counts.setdefault(row["post_id"], {})[row["reaction"]] = int(row["n"])
+            cur.execute(
+                """
+                SELECT post_id, reaction FROM feed_demo_reactions
+                WHERE run_id = %s AND viewer_id = %s AND post_id = ANY(%s)
+                """,
+                (COLLECTIVE_RUN, viewer_id, ids),
+            )
+            for row in cur.fetchall():
+                mine.setdefault(row["post_id"], []).append(row["reaction"])
+        posts = []
+        for row in rows:
+            posts.append({
+                "id": row["id"],
+                "type": row["post_type"],
+                "date": row["post_date"].isoformat(),
+                "author": "Остров",
+                "avatar_path": None,
+                "demo": True,
+                "payload": row["payload"] or {},
+                "reactions": counts.get(row["id"], {}),
+                "my_reactions": mine.get(row["id"], []),
+            })
+        cur.execute("RELEASE SAVEPOINT collective_samples")
+        return posts
+    except Exception:
+        cur.execute("ROLLBACK TO SAVEPOINT collective_samples")
+        return []
+
+
+def remove_collective_samples(cur) -> dict:
+    """Удаляет только прогон образцов. Реакции и заметки уходят вместе с ним. feed_posts не трогает."""
+    cur.execute("SELECT COUNT(*) AS n FROM feed_posts")
+    before = int(cur.fetchone()["n"])
+    cur.execute(
+        """
+        DELETE FROM feed_demo_runs
+        WHERE run_id = %s
+        RETURNING run_id
+        """,
+        (COLLECTIVE_RUN,),
+    )
+    deleted = cur.fetchall()
+    cur.execute("SELECT COUNT(*) AS n FROM feed_posts")
+    after = int(cur.fetchone()["n"])
+    if after != before:
+        raise RuntimeError("удаление образцов изменило число реальных постов")
+    return {"ok": True, "deleted": len(deleted), "feed_posts": after}
+
+
 def set_demo_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
     if reaction not in REACTIONS:
         return {"ok": False, "reason": "unknown"}
@@ -229,9 +406,9 @@ def set_demo_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
         SELECT p.id, p.user_id, p.run_id, p.post_type
         FROM feed_demo_posts p
         JOIN feed_demo_runs r ON r.run_id = p.run_id AND r.enabled
-        WHERE p.id = %s AND p.run_id = %s
+        WHERE p.id = %s AND p.run_id = ANY(%s)
         """,
-        (post_id, RUN_ID),
+        (post_id, [RUN_ID, COLLECTIVE_RUN]),
     )
     post = cur.fetchone()
     if not post:
@@ -248,7 +425,7 @@ def set_demo_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
         WHERE run_id = %s AND post_id = %s AND viewer_id = %s AND reaction = %s
         RETURNING id
         """,
-        (RUN_ID, post["id"], viewer_id, reaction),
+        (post["run_id"], post["id"], viewer_id, reaction),
     )
     if cur.fetchone():
         cur.execute(
@@ -256,8 +433,8 @@ def set_demo_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
             DELETE FROM feed_demo_notices
             WHERE run_id = %s AND post_id = %s AND actor_id = %s AND reaction = %s
             """,
-            (RUN_ID, post["id"], viewer_id, reaction),
+            (post["run_id"], post["id"], viewer_id, reaction),
         )
         return {"ok": True, "on": False}
-    _write_reaction(cur, RUN_ID, post, viewer_id, reaction)
+    _write_reaction(cur, post["run_id"], post, viewer_id, reaction)
     return {"ok": True, "on": True}

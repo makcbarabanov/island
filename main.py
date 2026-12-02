@@ -57,7 +57,7 @@ from feed_core import (
     reaction_notices,
     set_feed_reaction,
 )
-from feed_demo import bell_keeps, list_demo, set_demo_reaction
+from feed_demo import bell_keeps, list_collective_samples, list_demo, set_demo_reaction
 from feed_demo_data import REACTIONS as DEMO_REACTIONS
 
 # bcrypt принимает пароль не длиннее 72 байт; длинные обрезаем, чтобы не было 500 при входе/регистрации
@@ -4030,8 +4030,9 @@ def list_feed(request: Request):
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             posts = list_visible_posts(cur, actor_id)
+            samples = list_collective_samples(cur, actor_id)
             conn.commit()
-            return {"posts": posts}
+            return {"posts": samples + posts}
     finally:
         _return_conn(conn)
 

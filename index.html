@@ -1210,7 +1210,8 @@
         .feed-reactions button:hover { opacity: 1; }
         .feed-reactions.is-island { grid-template-columns: minmax(0, 1fr); }
         .feed-reactions.is-island button { width: 100%; font-size: 14px; padding: 10px 16px; gap: 8px; }
-        .feed-post.feed-collective { padding: 12px; color: #fff; background-color: #163024; background-image: var(--collective-photo); background-position: center; background-size: cover; }
+        .feed-post.feed-collective { position: relative; padding: 12px; color: #fff; background-color: #163024; background-image: var(--collective-photo); background-position: center; background-size: cover; }
+        .feed-collective .feed-demo-badge { top: 16px; right: 14px; left: auto; }
         .feed-collective-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.28) 0%, rgba(0,0,0,.05) 24%, rgba(0,0,0,.12) 48%, rgba(8,16,12,.55) 100%); pointer-events: none; }
         .feed-post.feed-collective > * { position: relative; z-index: 1; }
         .feed-collective-author { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; padding: 6px 14px 6px 6px; border-radius: 999px; background: rgba(255,255,255,.78); color: #17211c; box-shadow: 0 6px 16px rgba(0,0,0,.12); }
@@ -1231,9 +1232,10 @@
         .feed-glass-progress .feed-bar { flex: 1 1 auto; height: 7px; margin: 0; background: rgba(255,255,255,.35); }
         .feed-glass-progress .feed-bar i { background: #3DDC57; }
         .feed-glass-progress em { flex: 0 0 auto; color: #fff; font-style: normal; font-size: 11px; font-weight: 800; }
-        .feed-reactions.is-capsule { margin-top: 0; }
-        .feed-reactions.is-capsule button { width: 100%; border-radius: 999px; padding: 12px 16px; gap: 8px; background: linear-gradient(180deg, #ffffff 0%, #d9f5df 100%); color: #1f9d4e; font-size: clamp(14px, 3.8vw, 18px); font-weight: 800; box-shadow: 0 8px 18px rgba(0,0,0,.18); }
-        .feed-reactions.is-capsule button svg { width: 22px; height: 22px; flex-basis: 22px; color: #1f9d4e; }
+        .feed-reactions.is-capsule { margin-top: 0; min-width: 0; }
+        .feed-reactions.is-capsule button { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow: hidden; border-radius: 999px; padding: 11px 12px; gap: 6px; background: linear-gradient(180deg, #ffffff 0%, #d9f5df 100%); color: #1f9d4e; font-size: clamp(12px, 3.2vw, 16px); font-weight: 800; box-shadow: 0 8px 18px rgba(0,0,0,.18); }
+        .feed-reactions.is-capsule button span { min-width: 0; }
+        .feed-reactions.is-capsule button svg { width: 18px; height: 18px; flex-basis: 18px; color: #1f9d4e; }
         .feed-reactions.is-capsule button.is-mine { background: linear-gradient(180deg, #8ee7a8 0%, #2ea85a 100%); color: #fff; }
         .feed-reactions.is-capsule button.is-mine svg { color: #fff; }
         .feed-reactions.is-capsule button:active { transform: scale(.98); }
@@ -3476,7 +3478,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">456</span>
+                    <span class="app-version" aria-hidden="true">457</span>
                 </div>
             </footer>
         </div>
@@ -13343,7 +13345,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 var togetherOn = selected.indexOf('together') >= 0 ? ' is-mine' : '';
                 var togetherLabel = (post.payload && post.payload.collective) ? 'Мечты реальнее вместе!' : 'Мечты реальнее вместе';
                 var togetherClass = (post.payload && post.payload.collective) ? 'feed-reactions is-capsule' : 'feed-reactions is-island';
-                return { className: togetherClass, html: '<button type="button" class="feed-reaction' + togetherOn + '" data-post="' + post.id + '" data-reaction="together">' + demoIcon('heart-handshake') + '<span>' + togetherLabel + '</span><span class="feed-count"' + (together ? '' : ' style="opacity:0"') + '>' + (together || 0) + '</span></button>' };
+                var demoAttr = post.demo ? ' data-demo="1"' : '';
+                return { className: togetherClass, html: '<button type="button" class="feed-reaction' + togetherOn + '"' + demoAttr + ' data-post="' + post.id + '" data-reaction="together">' + demoIcon('heart-handshake') + '<span>' + togetherLabel + '</span><span class="feed-count"' + (together ? '' : ' style="opacity:0"') + '>' + (together || 0) + '</span></button>' };
             }
             var html = ['proud', 'believe', 'with_you'].map(function(key) {
                 var label = key === 'proud' ? 'Горжусь' : (key === 'believe' ? 'Верю в тебя' : 'Я с тобой');
@@ -13354,7 +13357,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             }).join('');
             return { className: 'feed-reactions', html: html };
         }
-        function renderCollectiveCard(post) {
+        function renderCollectiveCard(post, demo) {
             var payload = post.payload || {};
             var collective = payload.collective || {};
             var reactions = feedReactionHtml(post);
@@ -13371,8 +13374,9 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var subtitle = collective.mode === 'partial' && collective.subtitle
                 ? '<p class="feed-collective-sub">' + escapeHtml(collective.subtitle) + '</p>' : '';
             var when = demoDateLabel(post.date);
+            var badge = (demo || post.demo) ? '<span class="feed-demo-badge">ДЕМО</span>' : '';
             return '<article class="feed-post feed-collective' + (collective.mode === 'victory' ? ' is-victory' : ' is-partial') + '" style="--collective-photo:url(\'' + escapeHtml(photo) + '\')">'
-                + '<div class="feed-collective-shade"></div>'
+                + '<div class="feed-collective-shade"></div>' + badge
                 + '<header class="feed-collective-author"><img class="feed-avatar" alt="" src="/assets/ui/island-palm.png"><div><strong>' + escapeHtml(post.author || payload.author || 'Остров') + '</strong><div class="feed-kind">' + demoIcon('flag') + escapeHtml(payload.kind || 'Новости Острова') + (when ? ' · ' + escapeHtml(when) : '') + '</div></div></header>'
                 + '<div class="feed-collective-body"><h3 class="feed-collective-title">' + demoIcon('target') + '<span>' + accent + '</span></h3>' + subtitle
                 + '<div class="feed-glass-row">'
@@ -13385,7 +13389,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             return (posts || []).map(function(post) {
                 var payload = post.payload || {};
                 var reactions = feedReactionHtml(post);
-                if (post.type === 'news' && payload.collective) return renderCollectiveCard(post);
+                if (post.type === 'news' && payload.collective) return renderCollectiveCard(post, demo || post.demo);
                 if (post.type === 'news' && payload.text) {
                     var image = payload.image ? '<img class="feed-hero-img" alt="" src="' + escapeHtml(payload.image) + '">' : '';
                     return '<article class="feed-post">' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-hero is-whole">' + image + '</div><div class="feed-body feed-body-scroll"><div class="feed-welcome-text">' + escapeHtml(payload.text) + '</div></div></div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
@@ -13402,6 +13406,10 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (!host) return;
             host.querySelectorAll('.feed-reaction').forEach(function(button) {
                 button.addEventListener('click', function() {
+                    if (button.dataset.demo === '1') {
+                        sendDemoReaction(button.dataset.post, button.dataset.reaction);
+                        return;
+                    }
                     if (host.dataset.preview === '1') {
                         var on = button.classList.toggle('is-mine');
                         var count = button.querySelector('.feed-count');
@@ -13647,49 +13655,9 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 if (res.ok) loadIslandFeed();
             } catch (e) {}
         }
-        function collectivePreviewRequested() {
-            return /(?:\?|&)collective=preview\b/.test(location.search || '') && currentUser && Number(currentUser.id) === 1;
-        }
-        function collectiveSamplePost(mode) {
-            var victory = mode === 'victory';
-            return {
-                id: victory ? 'sample-victory' : 'sample-partial',
-                type: 'news',
-                date: moscowFeedDate(new Date()),
-                author: 'Остров',
-                payload: {
-                    author: 'Остров',
-                    kind: 'Новости Острова',
-                    image: victory ? '/assets/ui/feed-day-victory.png' : '/assets/ui/feed-day-partial.png',
-                    collective: {
-                        mode: victory ? 'victory' : 'partial',
-                        subtitle: victory ? '' : 'Отличный результат! Мы двигаемся, поддерживаем друг друга и продолжаем делать мечты ближе.',
-                        participants_done: victory ? 12 : 7,
-                        participants_total: victory ? 12 : 10,
-                        dreams: 28,
-                        steps_done: 76,
-                        steps_total: 100
-                    }
-                },
-                reactions: { together: 0 },
-                my_reactions: []
-            };
-        }
-        function renderCollectivePreview() {
-            var host = document.getElementById('island-feed');
-            if (!host) return;
-            host.dataset.preview = '1';
-            host.innerHTML = '<p class="island-demo-head">Образец для приёмки. В общую ленту не записано, числа условные.</p>' + renderFeedCards([collectiveSamplePost('victory'), collectiveSamplePost('partial')], false);
-            bindFeedCards(host, false);
-        }
         async function loadIslandFeed() {
             var host = document.getElementById('island-feed');
             if (!currentUser) return;
-            if (collectivePreviewRequested()) {
-                renderCollectivePreview();
-                return;
-            }
-            if (host) delete host.dataset.preview;
             try {
                 var demo = await fetch(API_BASE_URL + '/feed/demo', { cache: 'no-store' });
                 if (demo.status === 401) { if (host) host.innerHTML = '<p class="island-empty">Войдите снова, чтобы открыть ленту.</p>'; return; }
