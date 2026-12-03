@@ -3346,7 +3346,7 @@ def add_dream_favorite(dream_id: int, body: ShowcaseActionBody, request: Request
                         owner_id = row["user_id"]
                         if owner_id != actor_id:
                             cur2.execute(
-                                "INSERT INTO dream_favorite_notifications (owner_id, dream_id) VALUES (%s, %s)",
+                                "INSERT INTO dream_favorite_notifications (owner_id, dream_id, notice_unread) VALUES (%s, %s, TRUE)",
                                 (owner_id, dream_id),
                             )
                 conn.commit()
@@ -3479,9 +3479,12 @@ def get_dreams_notifications(user_id: int, request: Request):
             favorite_list = []
             try:
                 cur.execute("""
-                    SELECT n.dream_id, n.created_at, d.dream, d.deadline
+                    SELECT n.id, n.dream_id, n.created_at, n.notice_unread, d.dream, d.deadline,
+                           (SELECT count(DISTINCT f.user_id) FROM user_dream_favorites f
+                            WHERE f.dream_id = n.dream_id) AS favorites_count
                     FROM dream_favorite_notifications n
                     JOIN dreams d ON d.id = n.dream_id AND d.user_id = %s
+                    WHERE n.owner_id = d.user_id
                     ORDER BY n.created_at DESC
                 """, (user_id,))
                 fav_rows = cur.fetchall()
@@ -3490,6 +3493,9 @@ def get_dreams_notifications(user_id: int, request: Request):
             for r in fav_rows:
                 favorite_list.append({
                     "type": "favorite",
+                    "favorite_id": r["id"],
+                    "unread": r["notice_unread"],
+                    "favorites_count": r["favorites_count"],
                     "dream_id": r["dream_id"],
                     "dream": r.get("dream") or "",
                     "deadline": str(r["deadline"]) if r.get("deadline") else None,
@@ -3512,6 +3518,10 @@ def get_dreams_notifications(user_id: int, request: Request):
                 at_str = at_val.isoformat() if at_val and hasattr(at_val, "isoformat") else str(at_val or "")
                 out.append({
                     "type": "favorite",
+                    "favorite_id": o["favorite_id"],
+                    "unread": o["unread"],
+                    "favorites_count": o["favorites_count"],
+                    "created_at": at_str,
                     "dream_id": o["dream_id"],
                     "dream": o["dream"],
                     "deadline": o["deadline"],
@@ -3568,7 +3578,8 @@ def get_dreams_notifications(user_id: int, request: Request):
 
 
 class SupportReadBody(BaseModel):
-    ids: list[int] = Field(min_length=1, max_length=200)
+    ids: list[int] = Field(default_factory=list, max_length=200)
+    favorite_ids: list[int] = Field(default_factory=list, max_length=200)
 
 
 @app.get("/dreams/notifications/unread")
@@ -3588,7 +3599,7 @@ def acknowledge_support_notices(body: SupportReadBody, request: Request):
     conn = get_db_connection()
     try:
         with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
-            return {"count": mark_support_read(cur, user_id, body.ids)}
+            return {"count": mark_support_read(cur, user_id, body.ids, body.favorite_ids)}
     finally:
         _return_conn(conn)
 

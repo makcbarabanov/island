@@ -13,6 +13,8 @@ from zoneinfo import ZoneInfo
 
 from psycopg2.extras import Json
 
+from support_phrases import SUPPORT_PHRASES
+
 MOSCOW = ZoneInfo("Europe/Moscow")
 
 
@@ -714,47 +716,52 @@ def publish_welcome(cur) -> dict:
     return {"ok": True, "already": False, "id": row["id"]}
 
 
-SUPPORT_PHRASES = {
-    "proud": (
-        "Горжусь твоим упорством!",
-        "Горжусь твоими маленькими шагами к большим мечтам!",
-        "Горжусь твоей целеустремлённостью!",
-        "Горжусь тем, что ты продолжаешь идти!",
-        "Горжусь твоим движением к мечте!",
-    ),
-    "believe": (
-        "Верю в тебя и твои мечты!",
-        "Верю, что у тебя получится!",
-        "Верю в твои силы!",
-        "Верю в каждый твой шаг!",
-        "Верю, что ты справишься!",
-    ),
-    "with_you": (
-        "Я с тобой на пути к мечте!",
-        "Ты не один на этом пути!",
-        "Я рядом, продолжай идти!",
-        "Вместе мечты становятся ближе!",
-        "Я с тобой, шаг за шагом!",
-    ),
-}
+def backfill_support_phrases(cur):
+    """Оформить прежние уведомления, сохранив их прочитанными."""
+    cur.execute("""
+        SELECT r.id, r.reaction
+        FROM feed_reactions r JOIN feed_posts f ON f.id = r.post_id
+        WHERE r.support_phrase IS NULL AND f.user_id <> r.viewer_id
+          AND r.reaction = ANY(%s)
+        FOR UPDATE OF r
+    """, (list(SUPPORT_PHRASES),))
+    rows = cur.fetchall()
+    cur.executemany("""
+        UPDATE feed_reactions SET support_phrase = %s,
+            support_read_at = COALESCE(support_read_at, NOW())
+        WHERE id = %s
+    """, [(choice(SUPPORT_PHRASES[row["reaction"]]), row["id"]) for row in rows])
+    return len(rows)
 
 
 def unread_support_count(cur, user_id):
     cur.execute("""
-        SELECT count(*) AS count FROM feed_reactions r JOIN feed_posts f ON f.id = r.post_id
-        WHERE f.user_id = %s AND f.status = 'published' AND r.viewer_id <> f.user_id
-          AND r.support_phrase IS NOT NULL AND r.support_read_at IS NULL
-    """, (user_id,))
+        SELECT (
+            SELECT count(*) FROM feed_reactions r JOIN feed_posts f ON f.id = r.post_id
+            WHERE f.user_id = %s AND f.status = 'published' AND r.viewer_id <> f.user_id
+              AND r.support_phrase IS NOT NULL AND r.support_read_at IS NULL
+        ) + (
+            SELECT count(*) FROM dream_favorite_notifications n JOIN dreams d ON d.id = n.dream_id
+            WHERE n.owner_id = %s AND d.user_id = n.owner_id AND n.notice_unread
+        ) AS count
+    """, (user_id, user_id))
     return cur.fetchone()["count"]
 
 
-def mark_support_read(cur, user_id, ids):
-    cur.execute("""
-        UPDATE feed_reactions r SET support_read_at = NOW() FROM feed_posts f
-        WHERE f.id = r.post_id AND f.user_id = %s AND f.status = 'published'
-          AND r.viewer_id <> f.user_id AND r.id = ANY(%s)
-          AND r.support_phrase IS NOT NULL AND r.support_read_at IS NULL
-    """, (user_id, ids))
+def mark_support_read(cur, user_id, ids, favorite_ids=()):
+    if ids:
+        cur.execute("""
+            UPDATE feed_reactions r SET support_read_at = NOW() FROM feed_posts f
+            WHERE f.id = r.post_id AND f.user_id = %s AND f.status = 'published'
+              AND r.viewer_id <> f.user_id AND r.id = ANY(%s)
+              AND r.support_phrase IS NOT NULL AND r.support_read_at IS NULL
+        """, (user_id, ids))
+    if favorite_ids:
+        cur.execute("""
+            UPDATE dream_favorite_notifications n SET notice_unread = FALSE FROM dreams d
+            WHERE d.id = n.dream_id AND d.user_id = n.owner_id AND n.owner_id = %s
+              AND n.id = ANY(%s) AND n.notice_unread
+        """, (user_id, favorite_ids))
     return unread_support_count(cur, user_id)
 
 
