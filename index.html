@@ -3597,7 +3597,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">478</span>
+                    <span class="app-version" aria-hidden="true">479</span>
                 </div>
             </footer>
         </div>
@@ -6907,9 +6907,7 @@
             return 'Отметить ' + frag + ' как не выполненные';
         }
         var stepWaivedModal = { dreamId: 0, stepId: 0, onSuccess: null };
-        function finishStepWaivedSuccess(did, midD, midS, onSuccess) {
-            var row = stepsFlatCache.find(function(x) { return Number(x.dream_id) === midD && Number(x.id) === midS; });
-            if (row) { row.waived = true; row.completed = false; normalizeStepForUi(row); }
+        function finishStepWaivedSuccess(did, onSuccess) {
             if (typeof onSuccess === 'function') onSuccess();
             else {
                 dreamIdToRestoreAfterRefresh = did;
@@ -6958,9 +6956,8 @@
         function openStepWaivedModal(dreamId, stepId, opts) {
             var onSuccess = opts && opts.onSuccess;
             if (!isStepOptionalDiaryCommentModalEnabled()) {
-                var midD = Number(dreamId), midS = Number(stepId);
                 patchStep(dreamId, stepId, { waived: true }).then(function(data) {
-                    finishStepWaivedSuccess(dreamId, midD, midS, onSuccess);
+                    finishStepWaivedSuccess(dreamId, onSuccess);
                     maybeOfferDayPost(data.step && data.step.deadline);
                 }).catch(function() { alert('Не удалось сохранить'); });
                 return;
@@ -8283,13 +8280,13 @@
         }
         function submitStepWaivedFromModal() {
             if (!stepWaivedModal.dreamId) { closeStepWaivedModal(); return; }
-            var did = stepWaivedModal.dreamId, midD = Number(did), midS = Number(stepWaivedModal.stepId);
+            var did = stepWaivedModal.dreamId;
             var onSuccess = stepWaivedModal.onSuccess;
             var note = (document.getElementById('step-waived-note-text') && document.getElementById('step-waived-note-text').value || '').trim();
             var body = { waived: true };
             if (note) body.note = note;
             patchStep(stepWaivedModal.dreamId, stepWaivedModal.stepId, body).then(function(data) {
-                finishStepWaivedSuccess(did, midD, midS, onSuccess);
+                finishStepWaivedSuccess(did, onSuccess);
                 closeStepWaivedModal();
                 maybeOfferDayPost(data.step && data.step.deadline);
             }).catch(function() { alert('Не удалось сохранить'); });
@@ -14098,16 +14095,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         if (feedNo) feedNo.addEventListener('click', function() { answerFeedPrompt(false); });
         async function saveStepCompleted(dreamId, stepId, completed) {
             try {
-                var didSC = Number(dreamId), sidSC = Number(stepId);
-                var payload = { completed: completed };
-                var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '/steps/' + stepId + '?' + dreamApiUserParams(), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-                var data = await res.json().catch(function() { return {}; });
-                if (!res.ok) throw new Error((data && data.detail) || 'Ошибка');
-                var row = stepsFlatCache.find(function(x) { return Number(x.dream_id) === didSC && Number(x.id) === sidSC; });
-                if (row && data.step) {
-                    row.completed = !!data.step.completed;
-                    row.waived = !!data.step.waived;
-                }
+                var data = await patchStep(dreamId, stepId, { completed: completed });
                 if (completed) maybeOfferDayPost(data.step && data.step.deadline);
             } catch (e) {
                 alert((e && e.message) || 'Ошибка сети');
@@ -14157,6 +14145,16 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '/steps/' + stepId + '?' + dreamApiUserParams(), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
                 var data = await res.json().catch(function() { return {}; });
                 if (!res.ok) throw new Error(data.detail || 'Ошибка');
+                if (body.scope !== 'all_series' && (body.waived === true || typeof body.completed === 'boolean')) {
+                    var confirmed = data.step;
+                    var valid = confirmed && Number(confirmed.id) === Number(stepId);
+                    if (body.waived === true) {
+                        valid = valid && confirmed.waived === true && confirmed.completed === false;
+                    } else {
+                        valid = valid && confirmed.completed === body.completed;
+                    }
+                    if (!valid) throw new Error('Сервер не подтвердил отметку шага');
+                }
                 var did = Number(dreamId), sid = Number(stepId);
                 var row = stepsFlatCache.find(function(x) { return Number(x.dream_id) === did && Number(x.id) === sid; });
                 if (row) {

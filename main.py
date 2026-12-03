@@ -914,6 +914,7 @@ def _diary_event_duplicate_exists(
     """Одинаковый текст + те же привязки + тот же step_id в один календарный день (UTC)."""
     ld = [int(x) for x in (linked_dream_ids or []) if x and int(x) > 0]
     ls = [int(x) for x in (linked_step_ids or []) if x and int(x) > 0]
+    cur.execute("SAVEPOINT diary_duplicate_check")
     try:
         cur.execute(
             """SELECT 1 FROM dreams_steps_events
@@ -924,12 +925,8 @@ def _diary_event_duplicate_exists(
                LIMIT 1""",
             (user_id, message, step_id, Json(ld), Json(ls)),
         )
-        return cur.fetchone() is not None
-    except psycopg2.ProgrammingError:
-        try:
-            cur.connection.rollback()
-        except Exception:
-            pass
+    except psycopg2.errors.UndefinedColumn:
+        cur.execute("ROLLBACK TO SAVEPOINT diary_duplicate_check")
         cur.execute(
             """SELECT 1 FROM dreams_steps_events
                WHERE user_id = %s AND message = %s AND step_id = %s
@@ -937,7 +934,9 @@ def _diary_event_duplicate_exists(
                LIMIT 1""",
             (user_id, message, step_id),
         )
-        return cur.fetchone() is not None
+    duplicate = cur.fetchone() is not None
+    cur.execute("RELEASE SAVEPOINT diary_duplicate_check")
+    return duplicate
 
 
 def _normalize_id_list(raw: Optional[List[int]]) -> List[int]:
