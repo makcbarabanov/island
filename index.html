@@ -1193,6 +1193,9 @@
         .feed-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         .feed-carousel { display: flex; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
         .feed-carousel::-webkit-scrollbar { display: none; }
+        .feed-single-image-stage { flex: 1 1 auto; min-height: 0; width: 100%; background: center / contain no-repeat; border-radius: 14px; }
+        .feed-post.feed-single-image .feed-stage { padding: 0; }
+        .feed-post.feed-single-image .feed-reactions { flex-wrap: nowrap; }
         .feed-slide { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
         .feed-hero { position: relative; flex: 0 0 54%; min-height: 0; border-radius: 22px; overflow: hidden; background: linear-gradient(180deg, #f3c98a 0%, #d4844d 42%, #243044 100%); }
         .feed-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
@@ -13590,6 +13593,16 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }
         function feedReactionHtml(post) {
             var selected = Array.isArray(post.my_reactions) ? post.my_reactions : (post.my_reaction ? [post.my_reaction] : []);
+            if (post.payload && post.payload.single_personal) {
+                var personalHtml = ['proud', 'believe', 'with_you'].map(function(key) {
+                    var label = key === 'proud' ? 'Горжусь' : (key === 'believe' ? 'Верю в тебя' : 'Я с тобой');
+                    var glyph = key === 'proud' ? 'heart' : (key === 'believe' ? 'flame' : 'hands');
+                    var n = (post.reactions && post.reactions[key]) || 0;
+                    var mine = selected.indexOf(key) >= 0 ? ' is-mine' : '';
+                    return '<button type="button" class="feed-reaction' + mine + '" data-post="' + post.id + '" data-reaction="' + key + '">' + demoIcon(glyph) + '<span>' + label + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
+                }).join('');
+                return { className: 'feed-reactions', html: personalHtml };
+            }
             if (post.type === 'news') {
                 var together = (post.reactions && post.reactions.together) || 0;
                 var togetherOn = selected.indexOf('together') >= 0 ? ' is-mine' : '';
@@ -13656,6 +13669,9 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             return (posts || []).map(function(post) {
                 var payload = post.payload || {};
                 var reactions = feedReactionHtml(post);
+                if (payload.single_image) {
+                    return '<article class="feed-post feed-single-image">' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-single-image-stage" style="background-image:url(\'' + escapeHtml(payload.single_image) + '\')"></div></div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
+                }
                 if (post.type === 'news' && payload.collective) return renderCollectiveCard(post, demo || post.demo);
                 if (post.type === 'news' && payload.text) {
                     var image = payload.image ? '<img class="feed-hero-img" alt="" src="' + escapeHtml(payload.image) + '">' : '';

@@ -552,6 +552,9 @@ def redact_post(post_type: str, payload: dict, public_ids: set):
             if slides:
                 visible["carousel"] = True
                 visible["slides"] = slides
+        if payload.get("single_image"):
+            visible["single_image"] = str(payload["single_image"])
+            visible["single_personal"] = True
         return visible
     if post_type == "achievement":
         dream_id = payload.get("dream_id")
