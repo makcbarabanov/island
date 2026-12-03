@@ -1444,6 +1444,14 @@
         .app-header-bell:hover { background: rgba(0,0,0,0.06); }
         .app-header-bell-dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: #4CAF50; border: 2px solid #fff; }
         .app-header-bell-dot.hidden { display: none; }
+        #header-bell-dot { top: 0; right: -3px; width: auto; height: auto; min-width: 16px; box-sizing: border-box; padding: 0 3px; border: 1px solid #fff; border-radius: 999px; background: #2e7d32; color: #fff; font: 700 10px/14px Arial, sans-serif; }
+        .support-notice { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; box-sizing: border-box; background: #fff; color: #17211c; border: 0; border-radius: 12px; padding: 12px; margin: 0 0 8px; font: inherit; text-align: left; cursor: pointer; }
+        .support-notice.is-unread { background: #eaf6ec; }
+        .support-notice .feed-avatar, .support-notice .feed-avatar-fallback { width: 44px; height: 44px; }
+        .support-notice-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: baseline; }
+        .support-notice-copy strong { min-width: 0; overflow-wrap: anywhere; }
+        .support-notice-copy time { color: #626b63; font-size: 11px; white-space: nowrap; }
+        .support-notice-phrase { grid-column: 1 / -1; overflow-wrap: anywhere; line-height: 1.35; }
         .cabinet-nav-reports-wrap { position: relative; display: inline-block; vertical-align: baseline; }
         .app-header-reports-dot {
             position: absolute;
@@ -3567,7 +3575,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">471</span>
+                    <span class="app-version" aria-hidden="true">472</span>
                 </div>
             </footer>
         </div>
@@ -5806,10 +5814,97 @@
             /* copy/share больше не пишут report_submitted в SSOT (см. POST /daily-report-sent). */
             return false;
         }
-        function syncHeaderBellDot(data) {
+        function setSupportUnreadCount(count) {
             var dot = document.getElementById('header-bell-dot');
-            if (!dot) return;
-            dot.classList.add('hidden');
+            dot.textContent = count;
+            dot.classList.toggle('hidden', !count);
+        }
+        var supportCountRevision = 0;
+        async function syncHeaderBellDot() {
+            var revision = ++supportCountRevision;
+            var user = currentUser && currentUser.id;
+            if (!user) { setSupportUnreadCount(0); return; }
+            try {
+                var response = await fetch('/dreams/notifications/unread', {cache: 'no-store'});
+                if (!response.ok) return;
+                var data = await response.json();
+                if (revision === supportCountRevision && currentUser && currentUser.id === user) setSupportUnreadCount(data.count);
+            } catch (error) {}
+        }
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden) syncHeaderBellDot();
+        });
+        setInterval(function() {
+            if (!document.hidden && currentUser) syncHeaderBellDot();
+        }, 30000);
+
+        var supportTime = new Intl.DateTimeFormat('ru-RU', {
+            timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        });
+        function formatSupportNoticeDate(value, now) {
+            var date = new Date(value);
+            if (!value || !Number.isFinite(date.valueOf())) return '';
+            function parts(instant) {
+                return Object.fromEntries(supportTime.formatToParts(instant).map(function(part) { return [part.type, part.value]; }));
+            }
+            function dayNumber(parts) { return Date.UTC(+parts.year, +parts.month - 1, +parts.day) / 86400000; }
+            var mark = parts(date), today = parts(now || new Date());
+            var difference = dayNumber(today) - dayNumber(mark);
+            var day = difference === 0 ? 'Сегодня' : difference === 1 ? 'Вчера'
+                : mark.day + '.' + mark.month + (mark.year !== today.year ? '.' + mark.year : '');
+            return day + ', ' + mark.hour + ':' + mark.minute;
+        }
+        function supportNoticeCard(n) {
+            var card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'support-notice' + (n.unread ? ' is-unread' : '');
+            var fallback = document.createElement('span');
+            fallback.className = 'feed-avatar-fallback';
+            fallback.textContent = (n.actor || 'Житель').slice(0, 1);
+            fallback.setAttribute('aria-hidden', 'true');
+            if (n.avatar_path) {
+                var avatar = document.createElement('img');
+                avatar.className = 'feed-avatar';
+                avatar.src = buildMediaUrl(n.avatar_path, '');
+                avatar.alt = '';
+                avatar.onerror = function() { avatar.replaceWith(fallback); };
+                card.append(avatar);
+            } else card.append(fallback);
+            var copy = document.createElement('span');
+            copy.className = 'support-notice-copy';
+            var name = document.createElement('strong');
+            name.textContent = n.actor || 'Житель';
+            var time = document.createElement('time');
+            time.dateTime = n.created_at || '';
+            time.textContent = formatSupportNoticeDate(n.created_at);
+            var phrase = document.createElement('span');
+            phrase.className = 'support-notice-phrase';
+            phrase.textContent = n.support_phrase || ({proud: 'Горжусь', believe: 'Верю в тебя', with_you: 'Я с тобой'})[n.type];
+            copy.append(name, time, phrase);
+            card.append(copy);
+            card.onclick = function() {
+                if (!n.post_id) return;
+                residentFeedAnchor = String(n.post_id);
+                switchMenu('island');
+            };
+            return card;
+        }
+        var supportListRevision = 0;
+        async function acknowledgeShownSupport(ids, user, revision) {
+            if (revision !== supportListRevision || !currentUser || currentUser.id !== user ||
+                document.hidden || document.getElementById('notifications-block').classList.contains('hidden')) return;
+            try {
+                for (var i = 0; i < ids.length; i += 200) {
+                    var response = await fetch('/dreams/notifications/read', {
+                        method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ids: ids.slice(i, i + 200)})
+                    });
+                    if (!response.ok) break;
+                }
+            } finally {
+                syncHeaderBellDot();
+            }
         }
 
         function loadProfileEditForm() {
@@ -5870,9 +5965,11 @@
         var showcaseFilter = 'all';
         function loadNotifications() {
             if (!currentUser || !currentUser.id) return;
-            fetch(API_BASE_URL + '/dreams/notifications?user_id=' + currentUser.id, { cache: 'no-store' })
-                .then(function(r) { return r.json(); })
+            var user = currentUser.id, revision = ++supportListRevision;
+            fetch(API_BASE_URL + '/dreams/notifications?user_id=' + user, { cache: 'no-store' })
+                .then(function(r) { if (!r.ok) throw new Error('notifications unavailable'); return r.json(); })
                 .then(function(data) {
+                    if (revision !== supportListRevision || !currentUser || currentUser.id !== user) return;
                     var list = document.getElementById('notifications-list');
                     var emptyEl = document.getElementById('notifications-empty');
                     if (!list) return;
@@ -5881,11 +5978,18 @@
                         return n.type !== 'completion' && n.type !== 'steps_success_100' && n.type !== 'steps_missed' && n.type !== 'report_not_sent';
                     });
                     if (notifications.length === 0) {
+                        emptyEl.textContent = 'Нет уведомлений.';
                         emptyEl.classList.remove('hidden');
                         return;
                     }
                     emptyEl.classList.add('hidden');
+                    var shownUnread = [];
                     notifications.forEach(function(n) {
+                        if (n.type === 'proud' || n.type === 'believe' || n.type === 'with_you') {
+                            list.appendChild(supportNoticeCard(n));
+                            if (n.unread && n.reaction_id) shownUnread.push(n.reaction_id);
+                            return;
+                        }
                         var card = document.createElement('div');
                         card.className = 'showcase-card';
                         card.style.marginBottom = '12px';
@@ -5897,9 +6001,6 @@
                             label.textContent = 'Вашу мечту добавили в избранное';
                         } else if (n.type === 'like') {
                             label.textContent = 'Вашу мечту лайкнули';
-                        } else if (n.type === 'proud' || n.type === 'believe' || n.type === 'with_you') {
-                            var reactionName = n.type === 'proud' ? 'Горжусь' : (n.type === 'believe' ? 'Верю в тебя' : 'Я с тобой');
-                            label.textContent = (n.actor || 'Житель') + ': ' + reactionName;
                         } else if (isBuddyAlertNotificationType(n.type)) {
                             label.textContent = buildBuddyNotificationTitle(n);
                             if (n.id) markBuddyAlertNotificationRead(n.id);
@@ -5922,10 +6023,6 @@
                         dreamP.style.marginBottom = '10px';
                         dreamP.textContent = (n.dream || '').slice(0, 150) + ((n.dream || '').length > 150 ? '…' : '');
                         card.appendChild(dreamP);
-                        if (n.type === 'proud' || n.type === 'believe' || n.type === 'with_you') {
-                            list.appendChild(card);
-                            return;
-                        }
                         if (n.type !== 'favorite') {
                             var btnWrap = document.createElement('div');
                             btnWrap.style.display = 'flex';
@@ -5948,8 +6045,12 @@
                         }
                         list.appendChild(card);
                     });
+                    if (shownUnread.length) requestAnimationFrame(function() {
+                        requestAnimationFrame(function() { acknowledgeShownSupport(shownUnread, user, revision).catch(function() {}); });
+                    });
                 })
                 .catch(function() {
+                    if (revision !== supportListRevision || !currentUser || currentUser.id !== user) return;
                     var list = document.getElementById('notifications-list');
                     if (list) list.innerHTML = '';
                     var emptyEl = document.getElementById('notifications-empty');

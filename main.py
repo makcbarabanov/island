@@ -24,7 +24,7 @@ from fastapi import FastAPI, HTTPException, File, UploadFile, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List, Tuple
 from dotenv import load_dotenv
 from passlib.hash import bcrypt
@@ -53,10 +53,12 @@ from feed_core import (
     decide_day,
     ensure_feed_posts,
     list_visible_posts,
+    mark_support_read,
     moscow_today,
     publish_achievement,
     reaction_notices,
     set_feed_reaction,
+    unread_support_count,
 )
 from feed_demo import bell_keeps, list_collective_samples, list_day_finale_samples, list_demo, set_demo_reaction
 from feed_demo_data import REACTIONS as DEMO_REACTIONS
@@ -3445,8 +3447,9 @@ def create_completion_request(dream_id: int, body: ShowcaseActionBody):
 
 
 @app.get("/dreams/notifications")
-def get_dreams_notifications(user_id: int):
+def get_dreams_notifications(user_id: int, request: Request):
     """Уведомления владельца: (1) мечты, по которым помощник нажал «Готово!»; (2) мечты, которые добавили в избранное. Для колокольчика."""
+    _require_session_user(request, user_id)
     conn = None
     try:
         conn = get_db_connection()
@@ -3560,6 +3563,32 @@ def get_dreams_notifications(user_id: int):
             return {"notifications": visible}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        _return_conn(conn)
+
+
+class SupportReadBody(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=200)
+
+
+@app.get("/dreams/notifications/unread")
+def get_support_unread(request: Request):
+    user_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            return {"count": unread_support_count(cur, user_id)}
+    finally:
+        _return_conn(conn)
+
+
+@app.post("/dreams/notifications/read")
+def acknowledge_support_notices(body: SupportReadBody, request: Request):
+    user_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+            return {"count": mark_support_read(cur, user_id, body.ids)}
     finally:
         _return_conn(conn)
 

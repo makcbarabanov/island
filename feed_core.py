@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+from random import choice
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -461,6 +462,8 @@ def prepare_real_feed(cur) -> None:
             viewer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             reaction TEXT NOT NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            support_phrase TEXT,
+            support_read_at TIMESTAMPTZ,
             UNIQUE (post_id, viewer_id, reaction)
         )
         """
@@ -711,17 +714,61 @@ def publish_welcome(cur) -> dict:
     return {"ok": True, "already": False, "id": row["id"]}
 
 
+SUPPORT_PHRASES = {
+    "proud": (
+        "Горжусь твоим упорством!",
+        "Горжусь твоими маленькими шагами к большим мечтам!",
+        "Горжусь твоей целеустремлённостью!",
+        "Горжусь тем, что ты продолжаешь идти!",
+        "Горжусь твоим движением к мечте!",
+    ),
+    "believe": (
+        "Верю в тебя и твои мечты!",
+        "Верю, что у тебя получится!",
+        "Верю в твои силы!",
+        "Верю в каждый твой шаг!",
+        "Верю, что ты справишься!",
+    ),
+    "with_you": (
+        "Я с тобой на пути к мечте!",
+        "Ты не один на этом пути!",
+        "Я рядом, продолжай идти!",
+        "Вместе мечты становятся ближе!",
+        "Я с тобой, шаг за шагом!",
+    ),
+}
+
+
+def unread_support_count(cur, user_id):
+    cur.execute("""
+        SELECT count(*) AS count FROM feed_reactions r JOIN feed_posts f ON f.id = r.post_id
+        WHERE f.user_id = %s AND f.status = 'published' AND r.viewer_id <> f.user_id
+          AND r.support_phrase IS NOT NULL AND r.support_read_at IS NULL
+    """, (user_id,))
+    return cur.fetchone()["count"]
+
+
+def mark_support_read(cur, user_id, ids):
+    cur.execute("""
+        UPDATE feed_reactions r SET support_read_at = NOW() FROM feed_posts f
+        WHERE f.id = r.post_id AND f.user_id = %s AND f.status = 'published'
+          AND r.viewer_id <> f.user_id AND r.id = ANY(%s)
+          AND r.support_phrase IS NOT NULL AND r.support_read_at IS NULL
+    """, (user_id, ids))
+    return unread_support_count(cur, user_id)
+
+
 def reaction_notices(cur, user_id: int) -> list:
     """Личные реакции на посты жителя. Фирменная реакция новости в колокольчик не входит."""
-    prepare_real_feed(cur)
     cur.execute(
         """
-        SELECT r.reaction, r.created_at, r.post_id, f.post_type,
-               u.name, u.surname
+        SELECT r.id, r.reaction, r.created_at, r.post_id, f.post_type,
+               r.support_phrase, r.support_read_at, u.name, u.surname, u.avatar_path
         FROM feed_reactions r
         JOIN feed_posts f ON f.id = r.post_id
         JOIN users u ON u.id = r.viewer_id
         WHERE f.user_id = %s
+          AND f.status = 'published'
           AND r.viewer_id <> %s
           AND r.reaction IN ('proud', 'believe', 'with_you')
         ORDER BY r.created_at DESC
@@ -735,7 +782,12 @@ def reaction_notices(cur, user_id: int) -> list:
         created = row["created_at"]
         notices.append({
             "type": row["reaction"],
+            "reaction_id": row["id"],
             "actor": actor,
+            "avatar_path": row["avatar_path"],
+            "support_phrase": row["support_phrase"],
+            "unread": row["support_phrase"] is not None and row["support_read_at"] is None,
+            "created_at": created.isoformat() if created else "",
             "post_id": row["post_id"],
             "dream": labels.get(row["post_type"], "Публикация"),
             "_at": created.isoformat() if created else "",
@@ -768,14 +820,15 @@ def set_feed_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
     )
     if cur.fetchone():
         return {"ok": True, "on": False, "inserted": False}
+    phrase = choice(SUPPORT_PHRASES[reaction]) if reaction in SUPPORT_PHRASES and post["user_id"] != viewer_id else None
     cur.execute(
         """
-        INSERT INTO feed_reactions (post_id, viewer_id, reaction)
-        VALUES (%s, %s, %s)
+        INSERT INTO feed_reactions (post_id, viewer_id, reaction, support_phrase)
+        VALUES (%s, %s, %s, %s)
         ON CONFLICT (post_id, viewer_id, reaction) DO NOTHING
         RETURNING id
         """,
-        (post_id, viewer_id, reaction),
+        (post_id, viewer_id, reaction, phrase),
     )
     inserted = cur.fetchone()
     return {
