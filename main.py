@@ -3501,6 +3501,7 @@ def get_dreams_notifications(user_id: int, request: Request):
                     FROM dream_favorite_notifications n
                     JOIN dreams d ON d.id = n.dream_id AND d.user_id = %s
                     WHERE n.owner_id = d.user_id
+                      AND n.created_at >= TIMESTAMPTZ '2026-12-01 00:00:00+03'
                     ORDER BY n.created_at DESC
                 """, (user_id,))
                 fav_rows = cur.fetchall()

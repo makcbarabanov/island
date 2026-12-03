@@ -772,6 +772,7 @@ def unread_support_count(cur, user_id):
         ) + (
             SELECT count(*) FROM dream_favorite_notifications n JOIN dreams d ON d.id = n.dream_id
             WHERE n.owner_id = %s AND d.user_id = n.owner_id AND n.notice_unread
+              AND n.created_at >= TIMESTAMPTZ '2026-12-01 00:00:00+03'
         ) AS count
     """, (user_id, user_id))
     return cur.fetchone()["count"]
