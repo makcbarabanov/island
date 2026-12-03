@@ -536,6 +536,22 @@ def redact_post(post_type: str, payload: dict, public_ids: set):
                 "steps_done": int(collective.get("steps_done") or 0),
                 "steps_total": int(collective.get("steps_total") or 0),
             }
+        if payload.get("carousel") and isinstance(payload.get("slides"), list):
+            slides = []
+            for slide in payload["slides"]:
+                if not isinstance(slide, dict) or not slide.get("image"):
+                    continue
+                item = {"image": str(slide["image"])}
+                if slide.get("caption"):
+                    item["caption"] = str(slide["caption"])
+                if slide.get("link_url"):
+                    item["link_url"] = str(slide["link_url"])
+                if slide.get("link_label"):
+                    item["link_label"] = str(slide["link_label"])
+                slides.append(item)
+            if slides:
+                visible["carousel"] = True
+                visible["slides"] = slides
         return visible
     if post_type == "achievement":
         dream_id = payload.get("dream_id")
@@ -641,8 +657,12 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
         if payload is None:
             continue
         if row["post_type"] == "news":
-            author = payload.get("author") or WELCOME_AUTHOR
-            avatar = None
+            if payload.get("carousel") and row.get("user_id"):
+                author = " ".join(part for part in ((row.get("name") or "").strip(), (row.get("surname") or "").strip()) if part) or WELCOME_AUTHOR
+                avatar = row.get("avatar_path")
+            else:
+                author = payload.get("author") or WELCOME_AUTHOR
+                avatar = None
         else:
             author = " ".join(part for part in ((row.get("name") or "").strip(), (row.get("surname") or "").strip()) if part) or "Участник"
             avatar = row.get("avatar_path")
