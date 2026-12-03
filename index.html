@@ -1213,6 +1213,7 @@
         .feed-step { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid #eef1f4; }
         .feed-step b { display: block; font-size: 15px; font-weight: 650; color: #1d2420; }
         .feed-step small { display: block; color: #8b939c; font-size: 12px; margin-top: 1px; }
+        .feed-step .feed-step-comment { color: #8b8f94; font-style: italic; font-size: 12px; line-height: 1.35; margin-top: 3px; overflow-wrap: anywhere; }
         .feed-tick { width: 22px; height: 22px; flex: 0 0 22px; margin-top: 1px; }
         .feed-tick svg { width: 22px; height: 22px; }
         .feed-tick.is-done { color: #2fbe58; }
@@ -2822,7 +2823,7 @@
                                 </label>
                                 <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:0;font-size:14px;color:#444;cursor:pointer;line-height:1.35;">
                                     <input type="checkbox" id="profile-edit-report-diary-comments" style="margin-top:3px;flex-shrink:0;">
-                                    <span>Добавлять комментарий из дневника в отчёт (📋 и ✈️)</span>
+                                    <span>Добавлять комментарии из дневника в отчёт и пост (📋 и ✈️)</span>
                                 </label>
                             </div>
                         </div>
@@ -13820,10 +13821,11 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (step.waived) return 'skipped';
             return 'unmarked';
         }
-        function demoStepRow(title, state, caption) {
+        function demoStepRow(title, state, caption, comment) {
             var done = state === 'done';
             var note = caption || (state === 'unmarked' ? 'Нет отметки' : '');
-            return '<div class="feed-step"><span class="feed-tick ' + (done ? 'is-done' : 'is-open') + '">' + demoIcon(done ? 'check' : 'circle') + '</span><div><b>' + escapeHtml(title || 'Шаг') + '</b>' + (note ? '<small>' + escapeHtml(note) + '</small>' : '') + '</div></div>';
+            var diaryComment = comment ? '<small class="feed-step-comment">' + escapeHtml(comment) + '</small>' : '';
+            return '<div class="feed-step"><span class="feed-tick ' + (done ? 'is-done' : 'is-open') + '">' + demoIcon(done ? 'check' : 'circle') + '</span><div><b>' + escapeHtml(title || 'Шаг') + '</b>' + (note ? '<small>' + escapeHtml(note) + '</small>' : '') + diaryComment + '</div></div>';
         }
         function demoBar(done, total) {
             var width = total ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
@@ -13888,7 +13890,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var slides = (payload.dreams || []).map(function(dream) {
                 var steps = dream.steps || [];
                 var done = steps.filter(function(step) { return feedStepState(step) === 'done'; }).length;
-                var rows = steps.map(function(step) { return demoStepRow(step.title, feedStepState(step), ''); }).join('');
+                var rows = steps.map(function(step) { return demoStepRow(step.title, feedStepState(step), '', step.comment); }).join('');
                 return '<div class="feed-slide">' + demoHero(dream.title || 'Мечта', '', demoPhoto(dream), demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + done + ' из ' + steps.length + ' выполнено</span></div>' + demoBar(done, steps.length) + islandActivityLine(dream) + '<div class="feed-steps">' + rows + '</div></div></div>';
             });
             var summary = payload.summary;
