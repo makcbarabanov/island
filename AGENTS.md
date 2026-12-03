@@ -122,5 +122,5 @@ Codex не видит переписку Cursor. Начинать с файло�
 *Обновлено для быстрого цикла разработки. Текущие номера версий и коммиты намеренно не зафиксированы: Forge устанавливает их перед каждой задачей.*
 # I-13: test.islanddream.ru
 
-Песочница I-13 — это тот же frontend и отдельные mock-файлы в `test/`. Не добавлять второй frontend, backend или PostgreSQL. На hostname `test.islanddream.ru` `test/mock-api.js` перехватывает API и блокирует неизвестные запросы (без fallback на production). Production не подключать к тестовой странице. Изменения test-файлов можно обновлять отдельно от production-релиза. Перед изменениями production обязателен дамп с проверенным восстановлением.
+Песочница I-13 — это тот же frontend и отдельные mock-файлы в `test/`. Не добавлять второй frontend, backend или PostgreSQL. Публикуемый web root — `/home/makc/island-test-static`, только allowlist frontend/assets/test-файлов; корень репозитория не публиковать. На hostname `test.islanddream.ru` `test/mock-api.js` перехватывает API и блокирует неизвестные запросы (без fallback на production). Nginx не проксирует backend-маршруты. Basic Auth включается только после HTTPS redirect. Production не подключать к тестовой странице. Изменения test-файлов можно обновлять отдельно от production-релиза. Перед изменениями production обязателен дамп с проверенным восстановлением.
 
