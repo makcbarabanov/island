@@ -13572,10 +13572,11 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         function feedAuthorHtml(post, demo) {
             var payload = post.payload || {};
             var personal = post.type === 'event' || post.type === 'achievement';
-            var kind = personal ? 'Событие' : (post.type === 'news' ? (payload.kind || 'Новость Острова') : 'День в пути');
-            var icon = personal ? 'calendar' : (post.type === 'news' ? 'flag' : 'path');
+            var carousel = post.type === 'news' && payload.carousel;
+            var kind = personal ? 'Событие' : (carousel ? 'Мечта' : (post.type === 'news' ? (payload.kind || 'Новость Острова') : 'День в пути'));
+            var icon = personal ? 'calendar' : (carousel ? 'target' : (post.type === 'news' ? 'flag' : 'path'));
             var when = (!demo && post.type === 'news' && post.created_at) ? formatFeedWhen(post.created_at) : demoDateLabel(post.date);
-            var avatar = post.type === 'news'
+            var avatar = post.type === 'news' && !carousel
                 ? '<img class="feed-avatar" alt="" src="/assets/ui/island-palm.png">'
                 : (post.avatar_path
                     ? '<img class="feed-avatar" alt="" src="' + escapeHtml(buildMediaUrl(post.avatar_path, '')) + '">'
@@ -13883,6 +13884,13 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }
         function demoSlides(post, demo) {
             var payload = post.payload || {};
+            if (payload.carousel && Array.isArray(payload.slides)) {
+                return payload.slides.map(function(slide) {
+                    var image = slide.image ? '<img class="feed-hero-img" alt="" src="' + escapeHtml(slide.image) + '">' : '';
+                    var caption = slide.caption ? '<div class="feed-welcome-text">' + escapeHtml(slide.caption) + '</div>' : '';
+                    return '<div class="feed-slide"><div class="feed-hero is-whole">' + image + '</div>' + (caption ? '<div class="feed-body feed-body-scroll">' + caption + '</div>' : '') + '</div>';
+                }).join('');
+            }
             if (post.type === 'event' || post.type === 'achievement') {
                 var delta = Number(payload.delta || 0);
                 var diffClass = delta > 0 ? 'feed-diff' : 'feed-diff is-flat';
