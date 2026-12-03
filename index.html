@@ -3567,7 +3567,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">470</span>
+                    <span class="app-version" aria-hidden="true">471</span>
                 </div>
             </footer>
         </div>
@@ -6802,9 +6802,9 @@
             var onSuccess = opts && opts.onSuccess;
             if (!isStepOptionalDiaryCommentModalEnabled()) {
                 var midD = Number(dreamId), midS = Number(stepId);
-                patchStep(dreamId, stepId, { waived: true }).then(function() {
+                patchStep(dreamId, stepId, { waived: true }).then(function(data) {
                     finishStepWaivedSuccess(dreamId, midD, midS, onSuccess);
-                    maybeOfferDayPost();
+                    maybeOfferDayPost(data.step && data.step.deadline);
                 }).catch(function() { alert('Не удалось сохранить'); });
                 return;
             }
@@ -7630,13 +7630,14 @@
             var stepId = finStepModalContext.step.id;
             var finBody = { completed: true, fact_amount: amount };
             fetch(API_BASE_URL + '/dreams/' + dreamId + '/steps/' + stepId + '?' + dreamApiUserParams(), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(finBody) })
-                .then(function(r) {
+                .then(async function(r) {
                     if (!r.ok) return Promise.reject();
+                    var data = await r.json();
                     document.getElementById('modal-fin-step-confirm').classList.add('hidden');
                     finStepModalContext = null;
                     dreamIdToRestoreAfterRefresh = dreamId;
                     refreshAfterDreamChange();
-                    maybeOfferDayPost();
+                    maybeOfferDayPost(data.step && data.step.deadline);
                 })
                 .catch(function() { alert('Ошибка сохранения'); });
         }
@@ -8130,10 +8131,10 @@
             var note = (document.getElementById('step-waived-note-text') && document.getElementById('step-waived-note-text').value || '').trim();
             var body = { waived: true };
             if (note) body.note = note;
-            patchStep(stepWaivedModal.dreamId, stepWaivedModal.stepId, body).then(function() {
+            patchStep(stepWaivedModal.dreamId, stepWaivedModal.stepId, body).then(function(data) {
                 finishStepWaivedSuccess(did, midD, midS, onSuccess);
                 closeStepWaivedModal();
-                maybeOfferDayPost();
+                maybeOfferDayPost(data.step && data.step.deadline);
             }).catch(function() { alert('Не удалось сохранить'); });
         }
         var stepWaivedSkip = document.getElementById('step-waived-skip');
@@ -9943,19 +9944,18 @@
                         st.completed = action === 'done_on';
                         if (action === 'done_on') st.waived = false;
                     });
-                })).then(function() {
-                    if (action === 'done_on') maybeOfferDayPost();
-                });
+                }));
             }
             if (action === 'waive_on' || action === 'waive_off') {
                 return Promise.all(steps.map(function(st) {
                     var did = st.dream_id || seriesObj.dream_id || dreamId;
-                    return patchStep(did, st.id, { waived: action === 'waive_on' }).then(function() {
+                    return patchStep(did, st.id, { waived: action === 'waive_on' }).then(function(data) {
                         st.waived = action === 'waive_on';
                         if (action === 'waive_on') st.completed = false;
+                        return data.step && data.step.deadline;
                     });
-                })).then(function() {
-                    if (action === 'waive_on') maybeOfferDayPost();
+                })).then(function(days) {
+                    if (action === 'waive_on') new Set(days).forEach(maybeOfferDayPost);
                 });
             }
             if (action === 'delete_on') {
@@ -13878,7 +13878,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (!prompt) return;
             if (prompt.kind === 'achievement' && !publish) return;
             var url = prompt.kind === 'day' ? '/feed/day' : '/feed/achievement';
-            var body = prompt.kind === 'day' ? { publish: !!publish } : { dream_id: prompt.dreamId, old_value: prompt.old, new_value: prompt.new };
+            var body = prompt.kind === 'day' ? { publish: !!publish, day: prompt.day } : { dream_id: prompt.dreamId, old_value: prompt.old, new_value: prompt.new };
             try {
                 var res = await fetch(API_BASE_URL + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
                 if (publish && res.ok) {
@@ -13887,14 +13887,15 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 }
             } catch (e) {}
         }
-        async function maybeOfferDayPost() {
+        async function maybeOfferDayPost(day) {
             if (!currentUser) return;
             if (stepsViewIsBuddy || lastCabinetSection === 'buddy' || lastCabinetSection === 'steps-buddy') return;
             try {
-                var res = await fetch(API_BASE_URL + '/feed/day/offer', { method: 'POST' });
+                var query = day ? '?day=' + encodeURIComponent(day) : '';
+                var res = await fetch(API_BASE_URL + '/feed/day/offer' + query, { method: 'POST' });
                 if (!res.ok) return;
                 var data = await res.json();
-                if (data && data.ask) openFeedPrompt({ kind: 'day' });
+                if (data && data.ask && !feedPostPrompt) openFeedPrompt({ kind: 'day', day: data.date });
             } catch (e) {}
         }
         async function maybeOfferAchievement(dreamId, oldValue, newValue) {
@@ -13925,7 +13926,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     row.completed = !!data.step.completed;
                     row.waived = !!data.step.waived;
                 }
-                if (completed) maybeOfferDayPost();
+                if (completed) maybeOfferDayPost(data.step && data.step.deadline);
             } catch (e) {
                 alert((e && e.message) || 'Ошибка сети');
                 throw e;
@@ -14009,8 +14010,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         async function reportsExpressCompleteStep(dreamId, stepId) {
             try {
                 var body = { completed: true };
-                await patchStep(dreamId, stepId, body);
-                maybeOfferDayPost();
+                var data = await patchStep(dreamId, stepId, body);
+                maybeOfferDayPost(data.step && data.step.deadline);
                 var sb = document.getElementById('steps-block');
                 if (sb && !sb.classList.contains('hidden')) renderStepsList(getStepsFilterActive(), !!stepsViewIsBuddy);
                 syncStepsFilterOverdueAttention(!!stepsViewIsBuddy);

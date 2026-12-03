@@ -133,31 +133,25 @@ def _open():
     os.environ["FEED_REAL_PUBLISH"] = "1"
 
 
-def test_night_publishes_unmarked_personal_day_and_one_summary():
+def test_night_publishes_only_collective_summary():
     _open()
     cur = ScriptedCursor([
-        [{"user_id": 7}],
-        [_group_row()],
-        None,
-        {"id": 4, "status": "published"},
-        [step(7, 10), step(8, 11, completed=True)],
+        [step(7, 10), step(8, 11, completed=True), step(8, 12)],
         None,
         {"id": 5},
     ])
     result = publish_due_day_posts(cur, DAY)
-    assert result == {"personal": 1, "collective": "created"}
+    assert result == {"personal": 0, "collective": "created"}
     joined = "\n".join(cur.sql)
-    assert "COALESCE(s.completed, false) = false" in joined
+    assert "'day'" not in joined
     assert "is_public IS TRUE" in joined
     assert "archived" in joined
-    assert "feed_posts" not in cur.sql[4]
     assert any("island-day-" in sql or "payload->>'slug'" in sql for sql in cur.sql)
 
 
 def test_repeat_does_not_create_a_second_summary():
     _open()
     cur = ScriptedCursor([
-        [],
         [step(7, 10, completed=True)],
         [{"id": 5}],
     ])
@@ -166,28 +160,12 @@ def test_repeat_does_not_create_a_second_summary():
 
 def test_zero_plan_skips_summary():
     _open()
-    cur = ScriptedCursor([[], []])
+    cur = ScriptedCursor([[]])
     assert publish_due_day_posts(cur, DAY) == {"personal": 0, "collective": "skipped"}
 
 
 def test_stats_failure_does_not_publish_victory():
     _open()
-    cur = ScriptedCursor([[], RuntimeError("обрыв")])
+    cur = ScriptedCursor([RuntimeError("обрыв")])
     assert publish_due_day_posts(cur, DAY) == {"personal": 0, "collective": "failed"}
     assert any(sql.startswith("ROLLBACK TO SAVEPOINT") for sql in cur.sql)
-
-
-def test_declined_personal_post_is_excluded_by_the_personal_query():
-    _open()
-    cur = ScriptedCursor([
-        [],
-        [step(7, 10, completed=True), step(9, 12)],
-        None,
-        {"id": 6},
-    ])
-    result = publish_due_day_posts(cur, DAY)
-    assert result["personal"] == 0
-    assert result["collective"] == "created"
-    personal_sql = cur.sql[0]
-    assert "NOT EXISTS" in personal_sql
-    assert "post_type = 'day'" in personal_sql

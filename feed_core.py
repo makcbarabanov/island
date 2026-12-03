@@ -137,6 +137,8 @@ def decide_day(cur, user_id: int, publish: bool, day=None) -> dict:
     existing = _existing(cur, user_id, "day", day)
     if existing:
         return {"ok": True, "already": True, "status": existing["status"]}
+    if not day_is_explicit(groups):
+        return {"ok": False, "reason": "unmarked_steps"}
     status = "published" if publish else "declined"
     payload_groups = with_island_activity(cur, user_id, groups, day) if publish else groups
     cur.execute(
@@ -156,44 +158,12 @@ def decide_day(cur, user_id: int, publish: bool, day=None) -> dict:
 
 
 def publish_due_day_posts(cur, day=None) -> dict:
-    """23:59: личные дни только с неотмеченными шагами, затем один коллективный итог.
-
-    Полностью отмеченный день без ответа на «Постим?» личный пост не получает.
-    Явный отказ уже лежит строкой и повторно не публикуется.
-    """
+    """В 23:59 публикуется только коллективный итог."""
     if not real_publish_enabled():
         return {"personal": 0, "collective": "skipped"}
     day = day or moscow_today()
-    personal = _publish_unmarked_personal_days(cur, day)
     collective = publish_collective_day(cur, day)
-    return {"personal": personal, "collective": collective}
-
-
-def _publish_unmarked_personal_days(cur, day) -> int:
-    cur.execute(
-        """
-        SELECT DISTINCT d.user_id
-        FROM dreams d
-        JOIN dreams_steps s ON s.dream_id = d.id
-        WHERE d.is_public IS TRUE
-          AND COALESCE(d.archived, false) = false
-          AND COALESCE(s.deleted, false) = false
-          AND s.deadline = %s
-          AND COALESCE(s.completed, false) = false
-          AND COALESCE(s.waived, false) = false
-          AND NOT EXISTS (
-              SELECT 1 FROM feed_posts f
-              WHERE f.user_id = d.user_id AND f.post_type = 'day' AND f.post_date = %s
-          )
-        """,
-        (day, day),
-    )
-    created = 0
-    for row in cur.fetchall():
-        result = decide_day(cur, int(row["user_id"]), True, day)
-        if result.get("ok") and not result.get("already") and result.get("status") == "published":
-            created += 1
-    return created
+    return {"personal": 0, "collective": collective}
 
 
 COLLECTIVE_AUTHOR = "Остров"

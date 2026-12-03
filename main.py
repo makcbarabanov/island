@@ -53,6 +53,7 @@ from feed_core import (
     decide_day,
     ensure_feed_posts,
     list_visible_posts,
+    moscow_today,
     publish_achievement,
     reaction_notices,
     set_feed_reaction,
@@ -645,6 +646,7 @@ class MeasureUpdate(BaseModel):
 
 class FeedDayBody(BaseModel):
     publish: bool
+    day: Optional[date] = None
 
 class FeedAchievementBody(BaseModel):
     dream_id: int
@@ -4211,15 +4213,19 @@ def react_feed_demo(body: FeedDemoReactionBody, request: Request):
 
 
 @app.post("/feed/day/offer")
-def feed_day_offer(request: Request):
-    """Спросить «Постим?», только если все шаги сегодняшнего дня уже отмечены выполненными."""
+def feed_day_offer(request: Request, day: Optional[date] = None):
+    """Спросить «Постим?» после явной отметки всех шагов сегодня или вчера."""
     actor_id = _require_session_user(request)
+    today = moscow_today()
+    day = day or today
+    if day not in (today, today - timedelta(days=1)):
+        return {"ask": False, "date": day.isoformat(), "preview": {"dreams": []}}
     conn = None
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             ensure_feed_posts(cur)
-            offer = day_offer(cur, actor_id)
+            offer = day_offer(cur, actor_id, day)
             conn.commit()
             return offer
     finally:
@@ -4228,14 +4234,18 @@ def feed_day_offer(request: Request):
 
 @app.post("/feed/day")
 def feed_day_decide(body: FeedDayBody, request: Request):
-    """Да — опубликовать «День в пути». Нет — не публиковать и не создавать тот же пост в 23:59."""
+    """Сохранить добровольное решение о публикации за указанную дату."""
     actor_id = _require_session_user(request)
+    today = moscow_today()
+    day = body.day or today
+    if day not in (today, today - timedelta(days=1)):
+        raise HTTPException(status_code=400, detail="Можно опубликовать итог за сегодня или вчера")
     conn = None
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             ensure_feed_posts(cur)
-            result = decide_day(cur, actor_id, bool(body.publish))
+            result = decide_day(cur, actor_id, bool(body.publish), day)
             if result.get("reason") == "not_launched":
                 conn.rollback()
                 raise HTTPException(status_code=403, detail="Публикации ленты ещё не запущены")
