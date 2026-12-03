@@ -13575,7 +13575,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         function feedAuthorHtml(post, demo) {
             var payload = post.payload || {};
             var personal = post.type === 'event' || post.type === 'achievement';
-            var carousel = post.type === 'news' && payload.carousel;
+            var carousel = post.type === 'news' && (payload.carousel || payload.single_personal);
             var kind = personal ? 'Событие' : (carousel ? 'Мечта' : (post.type === 'news' ? (payload.kind || 'Новость Острова') : 'День в пути'));
             var icon = personal ? 'calendar' : (carousel ? 'target' : (post.type === 'news' ? 'flag' : 'path'));
             var when = (!demo && post.type === 'news' && post.created_at) ? formatFeedWhen(post.created_at) : demoDateLabel(post.date);

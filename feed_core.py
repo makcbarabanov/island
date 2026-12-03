@@ -660,7 +660,7 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
         if payload is None:
             continue
         if row["post_type"] == "news":
-            if payload.get("carousel") and row.get("user_id"):
+            if (payload.get("carousel") or payload.get("single_personal")) and row.get("user_id"):
                 author = " ".join(part for part in ((row.get("name") or "").strip(), (row.get("surname") or "").strip()) if part) or WELCOME_AUTHOR
                 avatar = row.get("avatar_path")
             else:
