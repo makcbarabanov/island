@@ -30,6 +30,9 @@
     <meta name="theme-color" content="#08afc2">
     <link rel="manifest" href="/manifest.webmanifest">
     <script>
+      if (location.hostname === 'test.islanddream.ru') document.write('<script src="/test/mock-api.js"><\\/script>');
+    </script>
+    <script>
         (function () {
             var match = location.pathname.match(/^\/island\/post\/([1-9]\d*)\/?$/);
             if (match) window.initialIslandPost = fetch('/api/public/island/feed?around=' + match[1], {cache: 'no-store'}).catch(function() { return null; });

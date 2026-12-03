@@ -1,0 +1,11 @@
+{
+  "name": "Остров TEST",
+  "short_name": "Остров TEST",
+  "start_url": "/island/feed?test=1",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff4e6",
+  "theme_color": "#f28c28",
+  "lang": "ru",
+  "icons": [{"src":"/test/icon-test.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}

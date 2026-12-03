@@ -1,0 +1,29 @@
+{
+  "posts": [
+    {
+      "id": "test-diary-comments",
+      "type": "day",
+      "date": "2026-12-30",
+      "author": "Макс",
+      "demo": true,
+      "payload": {
+        "demo_label": "TEST",
+        "code": "TEST",
+        "dreams": [
+          {
+            "title": "ДЕМО: комментарии из дневника",
+            "steps": [
+              {"title": "Выполненный шаг", "state": "done"},
+              {"title": "Невыполненный шаг с коротким комментарием", "state": "skipped", "comment": "Не хватило времени."},
+              {"title": "Невыполненный шаг с длинным комментарием", "state": "skipped", "comment": "Сегодня не получилось выполнить шаг: возникли дополнительные дела, поэтому вернусь к нему завтра утром и продолжу по плану."},
+              {"title": "Невыполненный шаг без комментария", "state": "skipped"}
+            ]
+          }
+        ],
+        "summary": {"total": 4, "done": 1, "skipped": 3, "unmarked": 0}
+      },
+      "reactions": {},
+      "my_reactions": []
+    }
+  ]
+}
