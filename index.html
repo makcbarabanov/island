@@ -13887,7 +13887,9 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (payload.carousel && Array.isArray(payload.slides)) {
                 return payload.slides.map(function(slide) {
                     var image = slide.image ? '<img class="feed-hero-img" alt="" src="' + escapeHtml(slide.image) + '">' : '';
-                    var caption = slide.caption ? '<div class="feed-welcome-text">' + escapeHtml(slide.caption) + '</div>' : '';
+                    var captionText = slide.caption ? escapeHtml(slide.caption) : '';
+                    var link = slide.link_url ? '<a href="' + escapeAttr(slide.link_url) + '" target="_blank" rel="noopener">' + escapeHtml(slide.link_label || slide.link_url) + '</a>' : '';
+                    var caption = (captionText || link) ? '<div class="feed-welcome-text">' + captionText + (captionText && link ? '<br>' : '') + link + '</div>' : '';
                     return '<div class="feed-slide"><div class="feed-hero is-whole">' + image + '</div>' + (caption ? '<div class="feed-body feed-body-scroll">' + caption + '</div>' : '') + '</div>';
                 }).join('');
             }
