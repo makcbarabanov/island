@@ -11,6 +11,10 @@
       (function () {
         try {
           var path = location.pathname || "/";
+          if (location.hostname === 'test.islanddream.ru' && (path === '/' || path === '/index.html')) {
+            location.replace('/island/feed');
+            return;
+          }
           if (path !== "/" && path !== "/index.html") return;
           var q = location.search || "";
           if (/[?&](force_tim|stay)=1\b/.test(q)) return;
