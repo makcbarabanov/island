@@ -3580,7 +3580,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">474</span>
+                    <span class="app-version" aria-hidden="true">475</span>
                 </div>
             </footer>
         </div>
@@ -5867,6 +5867,7 @@
         }
         function supportNoticeCard(n) {
             var favorite = n.type === 'favorite';
+            var milestone = favorite && n.favorite_milestone > 0;
             var card = document.createElement(favorite ? 'article' : 'button');
             if (!favorite) card.type = 'button';
             card.className = 'support-notice' + (n.unread ? ' is-unread' : '') + (favorite ? ' support-notice--favorite' : '');
@@ -5878,10 +5879,11 @@
                 var star = document.createElement('span');
                 star.className = 'support-notice-star';
                 star.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.2-6.2 3.2L7 14.2l-5-4.9 6.9-1Z"/></svg>';
-                if (n.favorites_count > 0) {
+                var badgeNumber = milestone ? n.favorite_milestone : n.favorites_count;
+                if (badgeNumber > 0) {
                     var count = document.createElement('span');
                     count.className = 'support-notice-star-count';
-                    count.textContent = n.favorites_count;
+                    count.textContent = badgeNumber;
                     star.append(count);
                 }
                 card.append(star);
@@ -5896,7 +5898,7 @@
             var copy = document.createElement('span');
             copy.className = 'support-notice-copy';
             var name = document.createElement('strong');
-            name.textContent = favorite ? n.dream : (n.actor || 'Житель');
+            name.textContent = milestone ? n.milestone_phrase : favorite ? n.dream : (n.actor || 'Житель');
             var time = document.createElement('time');
             time.dateTime = n.created_at || '';
             var stamp = formatSupportNoticeDate(n.created_at);
@@ -5907,7 +5909,13 @@
             });
             var phrase = document.createElement('span');
             phrase.className = 'support-notice-phrase';
-            if (favorite) {
+            if (milestone) {
+                var achievement = document.createElement('span');
+                achievement.textContent = 'Уже ' + n.favorite_milestone + ' жителей добавили её в избранное!';
+                var dreamTitle = document.createElement('span');
+                dreamTitle.textContent = n.dream;
+                phrase.append(achievement, dreamTitle);
+            } else if (favorite) {
                 phrase.textContent = 'Добавили в избранное.';
             } else {
                 phrase.textContent = n.support_phrase || ({proud: 'Горжусь', believe: 'Верю в тебя', with_you: 'Я с тобой'})[n.type];

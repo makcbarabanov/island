@@ -13,6 +13,7 @@ from collections import defaultdict, deque
 from datetime import datetime, date, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from random import choice
 import re
 from threading import Lock
 from urllib.parse import urlparse
@@ -62,6 +63,7 @@ from feed_core import (
 )
 from feed_demo import bell_keeps, list_collective_samples, list_day_finale_samples, list_demo, set_demo_reaction
 from feed_demo_data import REACTIONS as DEMO_REACTIONS
+from support_phrases import FAVORITE_JUBILEE_PHRASES
 from resident_activity import (
     ensure_resident_activity,
     note_resident_activity,
@@ -3331,29 +3333,41 @@ def add_dream_favorite(dream_id: int, body: ShowcaseActionBody, request: Request
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Serialize additions and removals for this dream before reading the count.
+            cur.execute("SELECT user_id FROM dreams WHERE id = %s FOR NO KEY UPDATE", (dream_id,))
+            dream = cur.fetchone()
+            if dream is None:
+                raise HTTPException(status_code=404, detail="Мечта не найдена")
             cur.execute(
                 "INSERT INTO user_dream_favorites (user_id, dream_id) VALUES (%s, %s) ON CONFLICT (user_id, dream_id) DO NOTHING RETURNING id",
                 (actor_id, dream_id),
             )
             inserted = cur.fetchone()
+            if inserted:
+                owner_id = dream["user_id"]
+                cur.execute("SELECT count(*) AS n FROM user_dream_favorites WHERE dream_id = %s", (dream_id,))
+                count = cur.fetchone()["n"]
+                jubilee_created = False
+                if count > 0 and count % 10 == 0:
+                    cur.execute("""
+                        INSERT INTO dream_favorite_notifications
+                            (owner_id, dream_id, notice_unread, favorite_milestone, milestone_phrase)
+                        VALUES (%s, %s, TRUE, %s, %s)
+                        ON CONFLICT (dream_id, favorite_milestone) WHERE favorite_milestone IS NOT NULL
+                        DO NOTHING RETURNING id
+                    """, (owner_id, dream_id, count, choice(FAVORITE_JUBILEE_PHRASES)))
+                    jubilee_created = cur.fetchone() is not None
+                if not jubilee_created and owner_id != actor_id:
+                    cur.execute(
+                        "INSERT INTO dream_favorite_notifications (owner_id, dream_id, notice_unread) VALUES (%s, %s, TRUE)",
+                        (owner_id, dream_id),
+                    )
         conn.commit()
-        if inserted:
-            try:
-                with conn.cursor(cursor_factory=RealDictCursor) as cur2:
-                    cur2.execute("SELECT user_id FROM dreams WHERE id = %s", (dream_id,))
-                    row = cur2.fetchone()
-                    if row:
-                        owner_id = row["user_id"]
-                        if owner_id != actor_id:
-                            cur2.execute(
-                                "INSERT INTO dream_favorite_notifications (owner_id, dream_id, notice_unread) VALUES (%s, %s, TRUE)",
-                                (owner_id, dream_id),
-                            )
-                conn.commit()
-            except (psycopg2.ProgrammingError, psycopg2.OperationalError):
-                if conn:
-                    conn.rollback()
         return {"ok": True}
+    except HTTPException:
+        if conn:
+            conn.rollback()
+        raise
     except psycopg2.IntegrityError:
         if conn:
             conn.rollback()
@@ -3374,6 +3388,7 @@ def remove_dream_favorite(dream_id: int, user_id: int, request: Request):
     try:
         conn = get_db_connection()
         with conn.cursor() as cur:
+            cur.execute("SELECT id FROM dreams WHERE id = %s FOR NO KEY UPDATE", (dream_id,))
             cur.execute("DELETE FROM user_dream_favorites WHERE user_id = %s AND dream_id = %s", (actor_id, dream_id))
         conn.commit()
         return {"ok": True}
@@ -3480,6 +3495,7 @@ def get_dreams_notifications(user_id: int, request: Request):
             try:
                 cur.execute("""
                     SELECT n.id, n.dream_id, n.created_at, n.notice_unread, d.dream, d.deadline,
+                           n.favorite_milestone, n.milestone_phrase,
                            (SELECT count(DISTINCT f.user_id) FROM user_dream_favorites f
                             WHERE f.dream_id = n.dream_id) AS favorites_count
                     FROM dream_favorite_notifications n
@@ -3496,6 +3512,8 @@ def get_dreams_notifications(user_id: int, request: Request):
                     "favorite_id": r["id"],
                     "unread": r["notice_unread"],
                     "favorites_count": r["favorites_count"],
+                    "favorite_milestone": r["favorite_milestone"],
+                    "milestone_phrase": r["milestone_phrase"],
                     "dream_id": r["dream_id"],
                     "dream": r.get("dream") or "",
                     "deadline": str(r["deadline"]) if r.get("deadline") else None,
@@ -3521,6 +3539,8 @@ def get_dreams_notifications(user_id: int, request: Request):
                     "favorite_id": o["favorite_id"],
                     "unread": o["unread"],
                     "favorites_count": o["favorites_count"],
+                    "favorite_milestone": o["favorite_milestone"],
+                    "milestone_phrase": o["milestone_phrase"],
                     "created_at": at_str,
                     "dream_id": o["dream_id"],
                     "dream": o["dream"],
