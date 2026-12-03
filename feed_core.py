@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 from random import choice
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -25,6 +25,26 @@ def real_publish_enabled() -> bool:
 
 def moscow_today():
     return datetime.now(MOSCOW).date()
+
+
+JOURNEY_START = date(2026, 12, 1)
+JOURNEY_RESIDENTS = frozenset({1, 17, 29})
+
+
+def journey_day_number(cur, user_id, day, groups):
+    """Номер дня по сохранённым явным отметкам открытых шагов до даты публикации."""
+    if user_id not in JOURNEY_RESIDENTS or day < JOURNEY_START:
+        return None
+    if not any(step["completed"] for dream in groups for step in dream["steps"]):
+        return None
+    cur.execute("""
+        SELECT count(DISTINCT s.deadline) AS n
+        FROM dreams_steps s JOIN dreams d ON d.id = s.dream_id
+        WHERE d.user_id = %s AND d.is_public IS TRUE
+          AND s.completed IS TRUE AND NOT COALESCE(s.deleted, FALSE)
+          AND s.deadline BETWEEN %s AND %s
+    """, (user_id, JOURNEY_START, day))
+    return cur.fetchone()["n"] or None
 
 
 def ensure_feed_posts(cur) -> None:
@@ -144,6 +164,11 @@ def decide_day(cur, user_id: int, publish: bool, day=None) -> dict:
         return {"ok": False, "reason": "unmarked_steps"}
     status = "published" if publish else "declined"
     payload_groups = with_island_activity(cur, user_id, groups, day) if publish else groups
+    payload = {"dreams": payload_groups}
+    if publish:
+        journey_number = journey_day_number(cur, user_id, day, groups)
+        if journey_number is not None:
+            payload["journey_day_number"] = journey_number
     cur.execute(
         """
         INSERT INTO feed_posts (user_id, post_type, post_date, status, payload)
@@ -151,7 +176,7 @@ def decide_day(cur, user_id: int, publish: bool, day=None) -> dict:
         ON CONFLICT (user_id, post_type, post_date) DO NOTHING
         RETURNING id, status
         """,
-        (user_id, day, status, Json({"dreams": payload_groups})),
+        (user_id, day, status, Json(payload)),
     )
     row = cur.fetchone()
     if not row:
@@ -664,7 +689,11 @@ def public_post_payload(post_type, payload):
         if isinstance(activity, str):
             visible["island_activity"] = activity
         dreams.append(visible)
-    return {"dreams": dreams}
+    result = {"dreams": dreams}
+    number = payload.get("journey_day_number")
+    if type(number) is int and number > 0:
+        result["journey_day_number"] = number
+    return result
 
 
 def publish_welcome(cur) -> dict:

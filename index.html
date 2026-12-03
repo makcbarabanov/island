@@ -1450,6 +1450,7 @@
         .support-notice .feed-avatar, .support-notice .feed-avatar-fallback { width: 44px; height: 44px; }
         .support-notice-copy { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: 4px 8px; align-items: start; }
         .support-notice-copy strong { min-width: 0; overflow-wrap: anywhere; }
+        button.support-notice .support-notice-copy strong { min-height: 44px; display: flex; align-items: center; }
         .support-notice-copy time { color: #626b63; font-size: 10px; line-height: 1.25; text-align: right; white-space: nowrap; }
         .support-notice-copy time span, .support-notice-phrase span { display: block; }
         .support-notice-phrase { grid-column: 1 / -1; overflow-wrap: anywhere; line-height: 1.35; }
@@ -3579,7 +3580,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">473</span>
+                    <span class="app-version" aria-hidden="true">474</span>
                 </div>
             </footer>
         </div>
@@ -5877,10 +5878,12 @@
                 var star = document.createElement('span');
                 star.className = 'support-notice-star';
                 star.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.2-6.2 3.2L7 14.2l-5-4.9 6.9-1Z"/></svg>';
-                var count = document.createElement('span');
-                count.className = 'support-notice-star-count';
-                count.textContent = n.favorites_count;
-                star.append(count);
+                if (n.favorites_count > 0) {
+                    var count = document.createElement('span');
+                    count.className = 'support-notice-star-count';
+                    count.textContent = n.favorites_count;
+                    star.append(count);
+                }
                 card.append(star);
             } else if (n.avatar_path) {
                 var avatar = document.createElement('img');
@@ -5893,7 +5896,7 @@
             var copy = document.createElement('span');
             copy.className = 'support-notice-copy';
             var name = document.createElement('strong');
-            name.textContent = favorite ? 'Твоя мечта вдохновляет!' : (n.actor || 'Житель');
+            name.textContent = favorite ? n.dream : (n.actor || 'Житель');
             var time = document.createElement('time');
             time.dateTime = n.created_at || '';
             var stamp = formatSupportNoticeDate(n.created_at);
@@ -5905,11 +5908,7 @@
             var phrase = document.createElement('span');
             phrase.className = 'support-notice-phrase';
             if (favorite) {
-                [n.dream, 'Добавили в избранное.'].forEach(function(text) {
-                    var line = document.createElement('span');
-                    line.textContent = text;
-                    phrase.append(line);
-                });
+                phrase.textContent = 'Добавили в избранное.';
             } else {
                 phrase.textContent = n.support_phrase || ({proud: 'Горжусь', believe: 'Верю в тебя', with_you: 'Я с тобой'})[n.type];
             }
@@ -13841,7 +13840,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 return (dream.steps || []).map(dayFinaleStep).join('');
             }).join('') + '</div>';
             return '<div class="feed-slide feed-day-finale" style="--day-photo:url(\'' + escapeHtml(payload.image || '/assets/ui/feed-day-path.png') + '\')">'
-                + '<div class="feed-day-copy"><h3>Мой день в пути</h3></div>'
+                + '<div class="feed-day-copy"><h3>' + escapeHtml(Number.isSafeInteger(payload.journey_day_number) && payload.journey_day_number > 0
+                    ? 'Мой ' + payload.journey_day_number + '-й день в пути' : 'Мой день в пути') + '</h3></div>'
                 + '<div class="feed-glass-row">'
                 + '<div class="feed-glass"><b>' + dreamCount + '</b><span>' + dreamCountWord(dreamCount) + '</span></div>'
                 + '<div class="feed-glass"><b>' + done + ' из ' + total + '</b><span>выполнено</span></div>'
