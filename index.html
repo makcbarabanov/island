@@ -28,8 +28,9 @@
       })();
     </script>
     <meta name="theme-color" content="#08afc2">
-    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="manifest" href="/manifest.webmanifest" id="island-manifest-link">
     <script>
+      if (location.hostname === 'test.islanddream.ru') document.getElementById('island-manifest-link').href = '/test/manifest.webmanifest';
       if (location.hostname === 'test.islanddream.ru') document.write('<script src="/test/mock-api.js"><\\/script>');
     </script>
     <script>
@@ -14873,7 +14874,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         function pokeUpdate(reg) {
           if (reg && reg.update) reg.update().catch(function () {});
         }
-        navigator.serviceWorker.register("/sw.js").then(function (reg) {
+        var swUrl = location.hostname === 'test.islanddream.ru' ? '/test/sw.js' : '/sw.js';
+        navigator.serviceWorker.register(swUrl).then(function (reg) {
           pokeUpdate(reg);
           document.addEventListener("visibilitychange", function () {
             if (document.visibilityState === "visible") pokeUpdate(reg);
