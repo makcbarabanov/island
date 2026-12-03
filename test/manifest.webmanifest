@@ -1,7 +1,7 @@
 {
   "name": "Остров TEST",
   "short_name": "Остров TEST",
-  "start_url": "/island/feed?test=1",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#fff4e6",

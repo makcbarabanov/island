@@ -12,7 +12,7 @@
         try {
           var path = location.pathname || "/";
           if (location.hostname === 'test.islanddream.ru' && (path === '/' || path === '/index.html')) {
-            location.replace('/island/feed');
+            localStorage.setItem('savedUser', JSON.stringify({id: 1, name: 'Макс', surname: 'TEST', phone: '+70000000000'}));
             return;
           }
           if (path !== "/" && path !== "/index.html") return;
