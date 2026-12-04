@@ -651,6 +651,7 @@ class MeasureUpdate(BaseModel):
 class FeedDayBody(BaseModel):
     publish: bool
     day: Optional[date] = None
+    include_diary_comments: bool = False
 
 class FeedAchievementBody(BaseModel):
     dream_id: int
@@ -4305,7 +4306,8 @@ def feed_day_decide(body: FeedDayBody, request: Request):
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             ensure_feed_posts(cur)
-            result = decide_day(cur, actor_id, bool(body.publish), day)
+            result = decide_day(cur, actor_id, bool(body.publish), day,
+                                include_diary_comments=body.include_diary_comments)
             if result.get("reason") == "not_launched":
                 conn.rollback()
                 raise HTTPException(status_code=403, detail="Публикации ленты ещё не запущены")

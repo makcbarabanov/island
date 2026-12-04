@@ -1301,6 +1301,8 @@
         .feed-day-list .feed-step { gap: 10px; padding: 8px 0; border-top-color: rgba(255,255,255,.14); }
         .feed-day-list .feed-step > div { min-width: 0; }
         .feed-day-list .feed-step b { color: #fff; font-size: 15px; font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
+        .feed-day-list .feed-step-comment { margin: 3px 0 0; color: #d7dddd; font-size: 13px; font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .feed-day-finale, .feed-day-list, .feed-final-swipe > .feed-author, .feed-final-swipe > .feed-reactions { touch-action: pan-y pinch-zoom; }
         .feed-day-list .feed-tick, .feed-day-list .feed-tick svg { width: 22px; height: 22px; flex-basis: 22px; }
         .feed-day-list .feed-tick.is-done { color: #2fbe58; }
         .feed-day-list .feed-tick.is-skipped { color: #fff; }
@@ -2834,7 +2836,7 @@
                                 </label>
                                 <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:0;font-size:14px;color:#444;cursor:pointer;line-height:1.35;">
                                     <input type="checkbox" id="profile-edit-report-diary-comments" style="margin-top:3px;flex-shrink:0;">
-                                    <span>Добавлять комментарии из дневника в отчёт и пост (📋 и ✈️)</span>
+                                    <span>Добавлять комментарии из дневника в отчёт и пост</span>
                                 </label>
                             </div>
                         </div>
@@ -3597,7 +3599,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">479</span>
+                    <span class="app-version" aria-hidden="true">480</span>
                 </div>
             </footer>
         </div>
@@ -13728,11 +13730,48 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     dots.forEach(function(dot, number) { dot.classList.toggle('is-on', number === index); });
                 };
                 scroller.addEventListener('scroll', sync, { passive: true });
+                bindFinaleSwipe(scroller);
                 sync();
             });
             fitDemoPosts();
             fitFeedMetrics(host);
             placeFinaleList(host);
+        }
+        function bindFinaleSwipe(scroller) {
+            var finale = scroller.querySelector('.feed-day-finale');
+            var card = scroller.closest('.feed-post');
+            if (!finale || !card) return;
+            card.classList.add('feed-final-swipe');
+            var gesture = null;
+            card.addEventListener('pointerdown', function(e) {
+                if (!e.isPrimary || e.pointerType !== 'touch' || e.target.closest('button, a')) return;
+                if (!finale.contains(e.target) && scroller.contains(e.target)) return;
+                gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, axis: null };
+            });
+            card.addEventListener('pointermove', function(e) {
+                if (!gesture || e.pointerId !== gesture.id || gesture.axis) return;
+                var dx = Math.abs(e.clientX - gesture.x);
+                var dy = Math.abs(e.clientY - gesture.y);
+                if (dx >= 10 && dx > dy * 1.25) gesture.axis = 'x';
+                else if (dy >= 10 && dy > dx * 1.25) gesture.axis = 'y';
+            }, { passive: true });
+            card.addEventListener('pointercancel', function(e) {
+                if (gesture && e.pointerId === gesture.id) gesture = null;
+            });
+            card.addEventListener('pointerup', function(e) {
+                if (!gesture || e.pointerId !== gesture.id) return;
+                var start = gesture;
+                gesture = null;
+                var dx = e.clientX - start.x;
+                if (start.axis !== 'x' || Math.abs(dx) < 36) return;
+                var slides = Array.from(scroller.querySelectorAll('.feed-slide'));
+                var offsets = slides.map(function(slide) { return slide.offsetLeft - slides[0].offsetLeft; });
+                var at = offsets.reduce(function(nearest, offset, i) {
+                    return Math.abs(offset - scroller.scrollLeft) < Math.abs(offsets[nearest] - scroller.scrollLeft) ? i : nearest;
+                }, 0);
+                var next = at + (dx < 0 ? 1 : -1);
+                if (offsets[next] != null) scroller.scrollTo({ left: offsets[next], behavior: 'smooth' });
+            });
         }
         function placeFinaleList(host) {
             (host || document).querySelectorAll('.feed-day-finale').forEach(function(slide) {
@@ -13864,7 +13903,9 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         function dayFinaleStep(step) {
             var state = feedStepState(step);
             var kind = state === 'done' ? 'is-done' : (state === 'skipped' ? 'is-skipped' : 'is-open');
-            return '<div class="feed-step"><span class="feed-tick ' + kind + '">' + demoIcon(state === 'done' ? 'check' : 'circle') + '</span><div><b>' + escapeHtml((step && step.title) || 'Шаг') + '</b></div></div>';
+            var comment = state === 'skipped' && typeof step.waiver_comment === 'string' && step.waiver_comment.trim()
+                ? '<p class="feed-step-comment">' + escapeHtml(step.waiver_comment) + '</p>' : '';
+            return '<div class="feed-step"><span class="feed-tick ' + kind + '">' + demoIcon(state === 'done' ? 'check' : 'circle') + '</span><div><b>' + escapeHtml((step && step.title) || 'Шаг') + '</b>' + comment + '</div></div>';
         }
         function dayFinaleSlide(post, summary) {
             var payload = post.payload || {};
@@ -14057,7 +14098,9 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (!prompt) return;
             if (prompt.kind === 'achievement' && !publish) return;
             var url = prompt.kind === 'day' ? '/feed/day' : '/feed/achievement';
-            var body = prompt.kind === 'day' ? { publish: !!publish, day: prompt.day } : { dream_id: prompt.dreamId, old_value: prompt.old, new_value: prompt.new };
+            var body = prompt.kind === 'day'
+                ? { publish: !!publish, day: prompt.day, include_diary_comments: !!publish && isReportIncludeDiaryCommentsEnabled() }
+                : { dream_id: prompt.dreamId, old_value: prompt.old, new_value: prompt.new };
             try {
                 var res = await fetch(API_BASE_URL + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
                 if (publish && res.ok) {

@@ -91,13 +91,25 @@ def reaction_allowed(post_type: str, reaction: str) -> bool:
     return False
 
 
-def day_groups(cur, user_id: int, day) -> list:
+def day_groups(cur, user_id: int, day, *, include_diary_comments=False, comment_cutoff=None) -> list:
     cur.execute(
         """
         SELECT d.id AS dream_id, d.dream AS title, s.title AS step_title,
-               s.completed, s.waived
+               s.completed, s.waived, diary.event_type, diary.message
         FROM dreams d
         JOIN dreams_steps s ON s.dream_id = d.id
+        LEFT JOIN LATERAL (
+            SELECT e.event_type, e.message
+            FROM dreams_steps_events e
+            WHERE %s AND s.waived AND NOT s.completed
+              AND e.user_id = d.user_id AND e.dream_id = d.id AND e.step_id = s.id
+              AND e.event_type IN ('waived', 'waived_cleared')
+              AND e.created_at >= (%s::date::timestamp AT TIME ZONE 'Europe/Moscow')
+              AND e.created_at < ((%s::date + 2)::timestamp AT TIME ZONE 'Europe/Moscow')
+              AND e.created_at <= COALESCE(%s::timestamptz, NOW())
+            ORDER BY e.created_at DESC, e.id DESC
+            LIMIT 1
+        ) diary ON true
         WHERE d.user_id = %s
           AND d.is_public IS TRUE
           AND COALESCE(d.archived, false) = false
@@ -105,7 +117,7 @@ def day_groups(cur, user_id: int, day) -> list:
           AND s.deadline = %s
         ORDER BY d.id, s.id
         """,
-        (user_id, day),
+        (include_diary_comments, day, day, comment_cutoff, user_id, day),
     )
     groups = []
     index = {}
@@ -114,11 +126,14 @@ def day_groups(cur, user_id: int, day) -> list:
         if dream_id not in index:
             index[dream_id] = {"id": dream_id, "title": (row["title"] or "").strip() or "Мечта", "steps": []}
             groups.append(index[dream_id])
-        index[dream_id]["steps"].append({
+        step = {
             "title": (row["step_title"] or "").strip() or "Шаг",
             "completed": bool(row["completed"]),
             "waived": bool(row["waived"]),
-        })
+        }
+        if row["event_type"] == "waived" and (row["message"] or "").strip():
+            step["waiver_comment"] = row["message"].strip()
+        index[dream_id]["steps"].append(step)
     return groups
 
 
@@ -150,11 +165,11 @@ def day_offer(cur, user_id: int, day=None) -> dict:
     }
 
 
-def decide_day(cur, user_id: int, publish: bool, day=None) -> dict:
+def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comments=False) -> dict:
     if not real_publish_enabled():
         return {"ok": False, "reason": "not_launched"}
     day = day or moscow_today()
-    groups = day_groups(cur, user_id, day)
+    groups = day_groups(cur, user_id, day, include_diary_comments=publish and include_diary_comments)
     if not groups:
         return {"ok": False, "reason": "no_steps"}
     existing = _existing(cur, user_id, "day", day)
