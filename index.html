@@ -1209,6 +1209,8 @@
         .feed-dot.is-on { background: #3dce67; width: 8px; height: 8px; }
         .feed-hero-copy { position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 2; color: #fff; }
         .feed-hero-copy h3 { margin: 0; font-size: 26px; line-height: 1.12; font-weight: 800; }
+        .feed-beach-icon { position: absolute; right: 7px; bottom: 6px; z-index: 2; width: 24px; height: 24px; object-fit: contain; pointer-events: none; }
+        .feed-hero:has(.feed-beach-icon) .feed-hero-copy { right: 36px; }
         .feed-hero-copy p { margin: 6px 0 0; font-size: 14px; line-height: 1.35; color: rgba(255,255,255,.92); }
         .feed-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 12px 4px 0; }
         .feed-body-scroll { overflow-y: auto; }
@@ -3600,7 +3602,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">482</span>
+                    <span class="app-version" aria-hidden="true">483</span>
                 </div>
             </footer>
         </div>
@@ -13688,11 +13690,14 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 var dots = count > 1 ? '<div class="feed-dots">' + Array.from({ length: count }, function(_, index) {
                     return '<i class="feed-dot' + (index === 0 ? ' is-on' : '') + '"></i>';
                 }).join('') + '</div>' : '';
-                return '<article class="feed-post">' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
+                var beach = post.beach_own_reactions === true ? ' data-beach-own' : '';
+                if (post.beach_mark === true) beach += ' data-beach-mark';
+                return '<article class="feed-post"' + beach + '>' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
             }).join('');
         }
         function bindFeedCards(host, demo, publicFeed) {
             if (!host) return;
+            host.querySelectorAll('[data-beach-mark]').forEach(function(card) { paintBeachMark(card, true); });
             host.querySelectorAll('[data-island-share]').forEach(function(button) {
                 var card = button.closest('.feed-post');
                 if (card) card.append(button);
@@ -13819,6 +13824,22 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         function feedReactionKey(button) {
             return button.dataset.post + ':' + button.dataset.reaction;
         }
+        function paintBeachMark(card, visible) {
+            var hero = card.querySelector('.feed-hero:has(.feed-hero-img)')
+                || card.querySelector('.feed-hero');
+            if (!hero) return;
+            var icon = hero.querySelector('.feed-beach-icon');
+            if (!visible) {
+                if (icon) icon.remove();
+                return;
+            }
+            if (icon) return;
+            icon = document.createElement('img');
+            icon.className = 'feed-beach-icon';
+            icon.src = '/assets/ui/feed-beach.png';
+            icon.alt = 'Пляж';
+            hero.append(icon);
+        }
         function paintFeedReaction(button, state, pending) {
             button.classList.toggle('is-mine', state.on);
             button.setAttribute('aria-pressed', String(state.on));
@@ -13904,10 +13925,19 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             } finally {
                 pendingFeedReactions.delete(key);
                 paintFeedReaction(button, finalState, false);
+                var beachCards = new Set();
+                var card = button.closest('[data-beach-own]');
+                if (card) beachCards.add(card);
                 document.querySelectorAll('.feed-reaction[data-post][data-reaction]').forEach(function(other) {
                     if (other !== button && !other.dataset.demo && feedReactionKey(other) === key) {
                         paintFeedReaction(other, finalState, false);
+                        var otherCard = other.closest('[data-beach-own]');
+                        if (otherCard) beachCards.add(otherCard);
                     }
+                });
+                beachCards.forEach(function(card) {
+                    if (card.querySelector('.feed-reaction[aria-busy="true"]')) return;
+                    paintBeachMark(card, Boolean(card.querySelector('.feed-reaction.is-mine')));
                 });
             }
             if (rejection === 401 && onUnauthorized) onUnauthorized();

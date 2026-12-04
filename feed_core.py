@@ -81,6 +81,8 @@ def _percent(initial, new, target):
 
 
 PERSONAL_REACTIONS = {"proud", "believe", "with_you"}
+BEACH_AUTHOR_ID = 1
+BEACH_REACTOR_ID = 190
 
 
 def reaction_allowed(post_type: str, reaction: str) -> bool:
@@ -662,6 +664,8 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
     ids = [row["id"] for row in rows]
     counts = {}
     mine = {}
+    beach_eligible_ids = []
+    beach_ids = set()
     if ids:
         cur.execute(
             """
@@ -683,6 +687,25 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
         )
         for row in cur.fetchall():
             mine.setdefault(row["post_id"], []).append(row["reaction"])
+        if viewer_id in (BEACH_AUTHOR_ID, BEACH_REACTOR_ID):
+            beach_eligible_ids = [
+                row["id"] for row in rows
+                if row["user_id"] == BEACH_AUTHOR_ID and row["post_type"] in {"day", "achievement"}
+            ]
+            if beach_eligible_ids and viewer_id == BEACH_AUTHOR_ID:
+                cur.execute(
+                    """
+                    SELECT DISTINCT post_id FROM feed_reactions
+                    WHERE viewer_id = %s AND post_id = ANY(%s) AND reaction = ANY(%s)
+                    """,
+                    (BEACH_REACTOR_ID, beach_eligible_ids, sorted(PERSONAL_REACTIONS)),
+                )
+                beach_ids = {row["post_id"] for row in cur.fetchall()}
+            elif beach_eligible_ids:
+                beach_ids = {
+                    post_id for post_id in beach_eligible_ids
+                    if PERSONAL_REACTIONS.intersection(mine.get(post_id, ()))
+                }
     posts = []
     for row in rows:
         payload = redact_post(row["post_type"], row["payload"] or {}, public_ids)
@@ -711,6 +734,10 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
             "reactions": counts.get(row["id"], {}),
             "my_reactions": mine.get(row["id"], []),
         })
+        if row["id"] in beach_ids:
+            posts[-1]["beach_mark"] = True
+        if viewer_id == BEACH_REACTOR_ID and row["id"] in beach_eligible_ids:
+            posts[-1]["beach_own_reactions"] = True
         if public:
             posts[-1]["author_id"] = row["user_id"] if row["post_type"] != "news" else None
             posts[-1]["payload"] = public_post_payload(row["post_type"], payload)

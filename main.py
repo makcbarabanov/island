@@ -4136,9 +4136,10 @@ def update_dream_measure(dream_id: int, body: MeasureUpdate, user_id: int, viewe
 
 
 @app.get("/feed")
-def list_feed(request: Request):
+def list_feed(request: Request, response: Response):
     """Опубликованные посты для вошедшего. Закрытые мечты не отдаются. Гость не проходит."""
     actor_id = _require_session_user(request)
+    with_public_headers(response)
     conn = None
     try:
         conn = get_db_connection()
