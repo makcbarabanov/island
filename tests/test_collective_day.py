@@ -89,17 +89,21 @@ def test_redact_keeps_counts_and_drops_foreign_fields():
     assert "dream_titles" not in visible["collective"]
     assert visible["collective"]["participants_done"] == 2
     assert visible["collective"]["participants_total"] == 2
+    assert "residents_total" not in visible["collective"]
+    assert "residents_new_24h" not in visible["collective"]
 
 
 class ScriptedCursor:
     def __init__(self, replies):
         self.replies = list(replies)
         self.sql = []
+        self.params = []
         self.pending = None
 
     def execute(self, sql, params=None):
         compact = " ".join(sql.split())
         self.sql.append(compact)
+        self.params.append(params)
         if compact.startswith(("SAVEPOINT", "RELEASE", "ROLLBACK")):
             self.pending = None
             return
@@ -138,6 +142,7 @@ def test_night_publishes_only_collective_summary():
     cur = ScriptedCursor([
         [step(7, 10), step(8, 11, completed=True), step(8, 12)],
         None,
+        {"residents_total": 120, "residents_new_24h": 2},
         {"id": 5},
     ])
     result = publish_due_day_posts(cur, DAY)
@@ -147,6 +152,12 @@ def test_night_publishes_only_collective_summary():
     assert "is_public IS TRUE" in joined
     assert "archived" in joined
     assert any("island-day-" in sql or "payload->>'slug'" in sql for sql in cur.sql)
+    assert "INTERVAL '24 hours'" in joined
+    insert_index = next(i for i, sql in enumerate(cur.sql) if sql.startswith("INSERT"))
+    payload = cur.params[insert_index][1].adapted
+    assert payload["collective"]["residents_total"] == 120
+    assert payload["collective"]["residents_new_24h"] == 2
+    assert redact_post("news", payload, set())["collective"]["residents_new_24h"] == 2
 
 
 def test_repeat_does_not_create_a_second_summary():
