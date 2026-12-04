@@ -3602,7 +3602,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">484</span>
+                    <span class="app-version" aria-hidden="true">485</span>
                 </div>
             </footer>
         </div>
@@ -11919,6 +11919,21 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 return true;
             });
         }
+        function getRemainingSeriesMembersForEdit(stepObj) {
+            var today = stepsScheduleTodayIso();
+            return getSeriesMembersForEdit(stepObj).filter(function(step) {
+                return !step.waived && String(step.deadline).slice(0, 10) >= today;
+            });
+        }
+        function readSeriesEditSchedule(overlay, from, to) {
+            return {
+                from: uiDateToIso(from) || from,
+                to: uiDateToIso(to) || to,
+                weekdays: Array.from(overlay.querySelectorAll('.modal-add-step-day-btn.selected'), function(btn) {
+                    return btn.dataset.day;
+                }).sort().join(',')
+            };
+        }
         /** Текущий шаг и все последующие в серии (по дате дедлайна или series_index), без удалённых. */
         function getSeriesStepsFromCurrentOnwards(stepObj) {
             if (!stepObj || stepObj.dream_id == null) return [];
@@ -12074,7 +12089,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (!dreamId || !stepId) return;
             var ref = getSeriesModalRefStep(overlay);
             if (!ref) return;
-            var members = getSeriesMembersForEdit(ref);
+            var members = getRemainingSeriesMembersForEdit(ref);
             var n = members.filter(function(m) {
                 var iso = (m.deadline || '').toString().slice(0, 10);
                 if (!iso) return false;
@@ -12350,6 +12365,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (!actionLockIsHeld('modal:add-step')) actionLockBegin('modal:add-step');
             openAddStepModal(stepObj.dream_id, { prepareForEdit: true });
             delete overlay._seriesStepsForEdit;
+            delete overlay._seriesEditInitial;
             var pool = getStepSeriesSiblingPool(stepObj);
             if (pool.length > 1) overlay._seriesStepsForEdit = pool;
             overlay.dataset.mode = 'edit';
@@ -12408,7 +12424,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     else btn.classList.add('selected');
                 });
                 var modalRef = Object.assign({}, stepObj, overlay._seriesStepsForEdit && overlay._seriesStepsForEdit.length ? { _seriesSteps: overlay._seriesStepsForEdit } : {});
-                var editableTotal = getSeriesMembersForEdit(modalRef).length;
+                var editableTotal = getRemainingSeriesMembersForEdit(modalRef).length;
                 var totalLbl = Math.max(1, editableTotal || seriesTotalRaw || 0);
                 if (scopeOne) { scopeOne.textContent = stepsCountWordRu(1); scopeOne.classList.add('active'); }
                 if (scopeAll) { scopeAll.textContent = stepsCountWordRu(totalLbl); scopeAll.classList.remove('active'); }
@@ -12455,6 +12471,12 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             syncAddStepModalRepeatState();
             updateAddStepModalCount();
             if (overlay.dataset.isSeriesStep === '1') {
+                overlay._seriesEditInitial = {
+                    schedule: readSeriesEditSchedule(overlay, fromIn.value.trim(), toIn.value.trim()),
+                    title: titleIn.value.trim(),
+                    startTime: timeFromIn.value.trim(),
+                    endTime: timeToIn.value.trim()
+                };
                 var dsw = document.getElementById('modal-add-step-dates-scope-wrap');
                 var esb = document.getElementById('modal-add-step-edit-scope-btns');
                 if (dsw) dsw.classList.remove('hidden');
@@ -12504,6 +12526,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (overlay) {
                 overlay.classList.add('hidden');
                 delete overlay._seriesStepsForEdit;
+                delete overlay._seriesEditInitial;
             }
             var bulkOv = document.getElementById('modal-add-step-bulk-end-confirm');
             if (bulkOv) bulkOv.classList.add('hidden');
@@ -13220,9 +13243,17 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     }
                     createBtn.disabled = true;
                     var scopeVal = isSeriesStep ? getEditModalScope() : 'single';
+                    var initial = isSeriesStep ? overlay._seriesEditInitial : null;
+                    var schedule = isSeriesStep ? readSeriesEditSchedule(overlay, fromUiEd, toUiEd) : null;
+                    var datesChanged = !initial || schedule.from !== initial.schedule.from || schedule.to !== initial.schedule.to;
+                    var editFields = {};
+                    if (!initial || title !== initial.title) editFields.title = title;
+                    if (initial ? timeFromEdit !== initial.startTime : timeFromRawEdit) editFields.start_time = timeFromEdit;
+                    if (initial ? timeToEdit !== initial.endTime : timeToRawEdit) editFields.end_time = timeToEdit;
                     if (isSeriesStep && scopeVal === 'all_series') {
-                        var periodDates = buildModalPeriodIsoDateList(overlay);
-                        if (!periodDates || !periodDates.length) {
+                        var scheduleChanged = datesChanged || schedule.weekdays !== initial.schedule.weekdays;
+                        var periodDates = scheduleChanged ? buildModalPeriodIsoDateList(overlay) : null;
+                        if (scheduleChanged && !periodDates) {
                             createBtn.disabled = false;
                             alert('Укажи период: дату начала, дату окончания и хотя бы один день недели.');
                             return;
@@ -13233,13 +13264,18 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                             alert('Не удалось найти шаг в кэше. Обнови страницу и открой редактирование снова.');
                             return;
                         }
-                        var members = getSeriesMembersForEdit(refStep).slice().sort(function(a, b) {
+                        var members = getRemainingSeriesMembersForEdit(refStep).sort(function(a, b) {
                             var da = (a.deadline || '').toString().slice(0, 10);
                             var db = (b.deadline || '').toString().slice(0, 10);
                             if (da !== db) return da.localeCompare(db);
                             return (Number(a.id) || 0) - (Number(b.id) || 0);
                         });
-                        if (periodDates.length !== members.length) {
+                        if (!members.length) {
+                            createBtn.disabled = false;
+                            alert('Нет оставшихся шагов для редактирования.');
+                            return;
+                        }
+                        if (scheduleChanged && periodDates.length !== members.length) {
                             createBtn.disabled = false;
                             alert('В серии ' + members.length + ' шагов, а в выбранном периоде ' + periodDates.length + ' дат. Подбери дату начала, окончания и дни недели так, чтобы число совпало со счётчиком внизу модалки.');
                             return;
@@ -13248,15 +13284,13 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                         var doneM = 0;
                         createBtn.textContent = 'Сохраняем… 0 / ' + totalM;
                         Promise.all(members.map(function(m, i) {
-                            var oneBody = {
-                                title: title,
-                                deadline: periodDates[i],
-                                scope: 'single',
-                                series_index: i + 1,
-                                series_total: totalM
-                            };
-                            if (timeFromRawEdit) oneBody.start_time = timeFromEdit;
-                            if (timeToRawEdit) oneBody.end_time = timeToEdit;
+                            var oneBody = Object.assign({ scope: 'single' }, editFields);
+                            if (scheduleChanged) {
+                                oneBody.title = title;
+                                oneBody.deadline = periodDates[i];
+                                if (timeFromRawEdit) oneBody.start_time = timeFromEdit;
+                                if (timeToRawEdit) oneBody.end_time = timeToEdit;
+                            }
                             return patchStep(dreamId, m.id, oneBody).then(function() {
                                 doneM++;
                                 createBtn.textContent = 'Сохраняем… ' + doneM + ' / ' + totalM;
@@ -13275,10 +13309,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                         return;
                     }
                     createBtn.textContent = 'Сохраняем…';
-                    var patchBody = { title: title, scope: scopeVal };
-                    if (timeFromRawEdit) patchBody.start_time = timeFromEdit;
-                    if (timeToRawEdit) patchBody.end_time = timeToEdit;
-                    if (scopeVal === 'single') patchBody.deadline = dateStrEdit;
+                    var patchBody = Object.assign({ scope: scopeVal }, editFields);
+                    if (scopeVal === 'single' && datesChanged) patchBody.deadline = dateStrEdit;
                     patchStep(dreamId, stepId, patchBody).then(function() {
                         closeAddStepModal();
                         createBtn.disabled = false;
