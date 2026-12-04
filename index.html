@@ -3602,7 +3602,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">485</span>
+                    <span class="app-version" aria-hidden="true">486</span>
                 </div>
             </footer>
         </div>
@@ -4824,7 +4824,7 @@
             if (!target) target = (arr || []).length;
             return { done: done, target: target };
         }
-        /** Карта заголовков: календарный N/M или целевой X/N (см. Readme/business_logic.md). */
+        /** Суффиксы счётчиков серии. Название всегда берётся у самого шага. */
         function buildStepTitleCounterMap(steps, sourceSteps) {
             var shown = (steps || []).filter(function(s) { return !!s; });
             var source = (sourceSteps && sourceSteps.length ? sourceSteps : shown).filter(function(s) { return s && !s.deleted; });
@@ -4833,13 +4833,12 @@
                 var t = stripStepTitleCounterSuffix(((s && s.title) || '').trim());
                 if (!t) return;
                 var key = stepSeriesCounterKey(s);
-                if (!byKey[key]) byKey[key] = { title: t, arr: [] };
-                byKey[key].arr.push(s);
+                if (!byKey[key]) byKey[key] = [];
+                byKey[key].push(s);
             });
             var out = {};
             Object.keys(byKey).forEach(function(key) {
-                var pack = byKey[key];
-                var arr = (pack.arr || []).slice();
+                var arr = byKey[key];
                 var total = arr.length;
                 if (total <= 1) return;
                 arr.sort(function(a, b) {
@@ -4857,13 +4856,13 @@
                 });
                 if (isCumulativeStepSeries(arr)) {
                     var prog = cumulativeSeriesProgress(arr);
-                    var cumLabel = pack.title + ' (' + prog.done + '/' + prog.target + ')';
+                    var cumLabel = ' (' + prog.done + '/' + prog.target + ')';
                     arr.forEach(function(s) { out[String(s.id)] = cumLabel; });
                 } else {
                     arr.forEach(function(s, idx) {
                         var n = parseInt(s.series_index, 10);
                         if (!Number.isFinite(n) || n < 1) n = idx + 1;
-                        out[String(s.id)] = pack.title + ' (' + n + '/' + total + ')';
+                        out[String(s.id)] = ' (' + n + '/' + total + ')';
                     });
                 }
             });
@@ -4873,7 +4872,7 @@
             var base = stripStepTitleCounterSuffix(((stepObj && stepObj.title) || '').trim());
             if (!base) return '';
             var key = String(stepObj.id);
-            return (titleCounterMap && titleCounterMap[key]) ? titleCounterMap[key] : base;
+            return base + ((titleCounterMap && titleCounterMap[key]) || '');
         }
         function dreamIsArchived(d) {
             return !!(d && d.archived);
@@ -10048,7 +10047,15 @@
                     if (!g.maxDate || d > g.maxDate) g.maxDate = d;
                 }
             });
+            var today = stepsScheduleTodayIso();
             list.forEach(function(g) {
+                var remaining = g.steps.filter(function(s) {
+                    return !s.completed && !s.waived;
+                }).sort(compareStepsByDeadlineTimeTitle);
+                g.editStep = remaining.find(function(s) {
+                    return String(s.deadline || '').slice(0, 10) >= today;
+                }) || remaining[0] || g.firstStep;
+                g.title = String(g.editStep.title || '').trim();
                 var icon = '◻';
                 if (g.waivedCount === g.total) icon = '−';
                 else if (g.completedCount === g.total) icon = '✓';
@@ -10529,7 +10536,7 @@
                 if (ebtn) ebtn.addEventListener('click', function(e) {
                     e.preventDefault();
                     e.stopPropagation();
-                    var st = g.firstStep;
+                    var st = g.editStep;
                     var did = st.dream_id != null ? st.dream_id : (g.dream_id != null ? g.dream_id : dreamId);
                     openEditStepModal(Object.assign({}, st, { dream_id: did, _seriesSteps: g.steps }));
                 });
@@ -14329,18 +14336,21 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (body.deadline !== undefined) row.deadline = body.deadline || null;
             normalizeStepForUi(row);
         }
-        function syncDreamsNestedStepFromFlatRow(dreamId, stepId) {
+        function syncDreamsNestedStepFromFlatRow(dreamId, stepId, title) {
             var did = Number(dreamId), sid = Number(stepId);
             var row = stepsFlatCache.find(function(x) { return Number(x.dream_id) === did && Number(x.id) === sid; });
-            if (!row) return;
-            var d = (currentUserDreamsCache || []).find(function(x) { return Number(x.id) === did; });
-            if (!d || !d.steps) return;
-            var st = d.steps.find(function(s) { return s && Number(s.id) === sid; });
-            if (!st) return;
-            st.completed = !!row.completed;
-            st.waived = !!row.waived;
-            st.deadline = row.deadline;
-            if (row.deleted !== undefined) st.deleted = !!row.deleted;
+            [currentUserDreamsCache, buddyDreamsCache].forEach(function(cache) {
+                var d = (cache || []).find(function(x) { return Number(x.id) === did; });
+                if (!d || !d.steps) return;
+                var st = d.steps.find(function(s) { return s && Number(s.id) === sid; });
+                if (!st) return;
+                if (typeof title === 'string') st.title = title;
+                if (!row) return;
+                st.completed = !!row.completed;
+                st.waived = !!row.waived;
+                st.deadline = row.deadline;
+                if (row.deleted !== undefined) st.deleted = !!row.deleted;
+            });
         }
         async function patchStep(dreamId, stepId, body) {
             try {
@@ -14359,14 +14369,16 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 }
                 var did = Number(dreamId), sid = Number(stepId);
                 var row = stepsFlatCache.find(function(x) { return Number(x.dream_id) === did && Number(x.id) === sid; });
+                var title = data.step ? data.step.title : (body.scope !== 'all_series' && body.title);
                 if (row) {
+                    if (typeof title === 'string' && !row.isFinStep) row.title = title;
                     if (data.step) {
                         mergeStepRowAfterPatchFromApi(row, data.step);
                     } else {
                         mergeStepRowAfterPatchOptimistic(row, body);
                     }
-                    syncDreamsNestedStepFromFlatRow(dreamId, stepId);
                 }
+                if (row || typeof title === 'string') syncDreamsNestedStepFromFlatRow(dreamId, stepId, title);
                 return data;
             } catch (e) {
                 if (e instanceof Error) throw e;
