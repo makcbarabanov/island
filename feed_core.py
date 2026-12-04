@@ -85,9 +85,9 @@ BEACH_AUTHOR_ID = 1
 BEACH_REACTOR_ID = 190
 
 
-def reaction_allowed(post_type: str, reaction: str) -> bool:
+def reaction_allowed(post_type: str, reaction: str, *, single_personal: bool = False) -> bool:
     if post_type == "news":
-        return reaction == "together"
+        return reaction in PERSONAL_REACTIONS if single_personal else reaction == "together"
     if post_type in {"day", "achievement"}:
         return reaction in PERSONAL_REACTIONS
     return False
@@ -912,11 +912,11 @@ def reaction_notices(cur, user_id: int) -> list:
 
 
 def set_feed_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
-    """Включает или снимает реакцию. На новости только фирменная, на дне и событии три личные."""
+    """Включает или снимает реакцию, предусмотренную шаблоном публикации."""
     prepare_real_feed(cur)
     cur.execute(
         """
-        SELECT id, user_id, post_type FROM feed_posts
+        SELECT id, user_id, post_type, payload FROM feed_posts
         WHERE id = %s AND status = 'published'
         """,
         (post_id,),
@@ -924,7 +924,8 @@ def set_feed_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
     post = cur.fetchone()
     if not post:
         return {"ok": False, "reason": "missing"}
-    if not reaction_allowed(post["post_type"], reaction):
+    single_personal = bool((post["payload"] or {}).get("single_image"))
+    if not reaction_allowed(post["post_type"], reaction, single_personal=single_personal):
         return {"ok": False, "reason": "unknown"}
     cur.execute(
         """
