@@ -142,7 +142,7 @@ def test_night_publishes_only_collective_summary():
     cur = ScriptedCursor([
         [step(7, 10), step(8, 11, completed=True), step(8, 12)],
         None,
-        {"residents_total": 120, "residents_new_24h": 2},
+        {"residents_total": 120, "residents_new_24h": 2, "dreams_total": 406, "previous_dreams_total": 404},
         {"id": 5},
     ])
     result = publish_due_day_posts(cur, DAY)
@@ -157,6 +157,10 @@ def test_night_publishes_only_collective_summary():
     payload = cur.params[insert_index][1].adapted
     assert payload["collective"]["residents_total"] == 120
     assert payload["collective"]["residents_new_24h"] == 2
+    assert payload["collective"]["dreams_total"] == 406
+    assert payload["collective"]["dreams_delta"] == 2
+    assert "previous_dreams_total" not in payload["collective"]
+    assert redact_post("news", payload, set())["collective"]["dreams_delta"] == 2
     assert redact_post("news", payload, set())["collective"]["residents_new_24h"] == 2
 
 

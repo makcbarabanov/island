@@ -349,11 +349,25 @@ def publish_collective_day(cur, day=None) -> str:
                    COUNT(*) FILTER (
                        WHERE created_at > statement_timestamp() - INTERVAL '24 hours'
                          AND created_at <= statement_timestamp()
-                   ) AS residents_new_24h
+                   ) AS residents_new_24h,
+                   (SELECT COUNT(*) FROM dreams) AS dreams_total,
+                   (
+                       SELECT (payload->'collective'->>'dreams_total')::bigint
+                       FROM feed_posts
+                       WHERE post_type = 'news' AND status = 'published'
+                         AND post_date < %s
+                         AND payload->>'slug' = 'island-day-' || to_char(post_date, 'YYYY-MM-DD')
+                         AND jsonb_typeof(payload->'collective'->'dreams_total') = 'number'
+                       ORDER BY post_date DESC, id DESC LIMIT 1
+                   ) AS previous_dreams_total
             FROM users
-            """
+            """,
+            (day,),
         )
         summary.update(cur.fetchone())
+        previous_total = summary.pop("previous_dreams_total")
+        if previous_total is not None:
+            summary["dreams_delta"] = summary["dreams_total"] - previous_total
         payload = {
             "slug": slug,
             "author": COLLECTIVE_AUTHOR,
@@ -564,9 +578,11 @@ def redact_post(post_type: str, payload: dict, public_ids: set):
                 "steps_done": int(collective.get("steps_done") or 0),
                 "steps_total": int(collective.get("steps_total") or 0),
             }
-            for key in ("residents_total", "residents_new_24h"):
+            for key in ("residents_total", "residents_new_24h", "dreams_total"):
                 if type(collective.get(key)) is int and collective[key] >= 0:
                     visible["collective"][key] = collective[key]
+            if "dreams_total" in visible["collective"] and type(collective.get("dreams_delta")) is int:
+                visible["collective"]["dreams_delta"] = collective["dreams_delta"]
         if payload.get("carousel") and isinstance(payload.get("slides"), list):
             slides = []
             for slide in payload["slides"]:
