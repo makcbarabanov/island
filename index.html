@@ -1768,13 +1768,29 @@
         .dream-steps-empty--quiet { padding: 10px 0 0; border: 0; background: transparent; text-align: left; }
         .dream-steps-empty--quiet p { margin: 0; max-width: none; }
         .dream-result-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; color: #667085; font-size: 12px; }
-        .dream-measure-now { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-        .dream-measure-now > span { min-width: 0; overflow-wrap: anywhere; }
-        .dream-measure-update { width: auto; flex: 0 0 auto; margin: 0; min-height: 0; padding: 2px 8px; border: 1px solid #d7e6d8; border-radius: 999px; background: #fff; color: #2e7d32; font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap; cursor: pointer; }
-        .dream-measure-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
-        .dream-measure-form.hidden { display: none; }
-        .dream-measure-form input { width: 92px; margin: 0; padding: 6px 8px; }
-        .dream-measure-form button { width: auto; flex: 0 0 auto; margin: 0; min-height: 0; padding: 6px 10px; }
+        .dream-measure-now { min-width: 0; color: #17211c; overflow-wrap: anywhere; }
+        .dream-measure-update { width: auto; flex: 0 0 auto; margin: 0; min-height: 32px; padding: 2px 3px; border: 0; box-shadow: none; background: transparent; color: var(--island-accent-deep); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+        .dream-measure-update:hover { background: var(--island-accent-soft); color: var(--island-accent-deep); }
+        #dream-measure-dialog.modal { position: fixed; box-sizing: border-box; width: min(420px, calc(100vw - 32px)); min-width: 0; max-width: none; max-height: calc(var(--measure-vh, 100dvh) - 24px); inset: auto 0 auto; top: calc(var(--measure-vtop, 0px) + var(--measure-vh, 100dvh) / 2); transform: translateY(-50%); margin: 0 auto; overflow: auto; padding: 0; border: 0; border-radius: 22px; color: #17211c; background: #f6f7fa url('/assets/ui/dream-result-island.png') center top / 100% auto no-repeat; }
+        #dream-measure-dialog::backdrop { background: rgba(17, 24, 39, .55); backdrop-filter: blur(2px); }
+        .dream-measure-dialog-form { padding: 18px 14px 14px; }
+        .dream-measure-heading { position: relative; display: flex; align-items: flex-start; gap: 9px; padding: 0 30px 0 3px; margin: 0 0 20px; }
+        .dream-measure-heading svg { flex: 0 0 40px; width: 40px; height: 40px; color: #c66517; border-radius: 50%; background: #fff0d4; padding: 7px; box-sizing: border-box; }
+        #dream-measure-title { margin: 1px 0 3px; font-size: clamp(16px, 5vw, 22px); color: #17211c; font-weight: 750; line-height: 1.15; }
+        #dream-measure-target { margin: 0; color: #475467; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+        #dream-measure-close { position: absolute; top: -8px; right: -5px; width: 36px; min-height: 36px; padding: 0; margin: 0; background: transparent; color: #475467; box-shadow: none; font-size: 23px; }
+        .dream-measure-panel { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 12px; border-radius: 14px; background: rgba(255, 255, 255, .93); box-shadow: 0 2px 12px rgba(23,33,28,.08); }
+        .dream-measure-panel label, .dream-measure-caption { margin: 0; color: #475467; font-size: 14px; }
+        #dream-measure-before { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+        .dream-measure-entry { min-width: 0; display: flex; align-items: stretch; gap: 5px; }
+        #dream-measure-value { min-width: 0; margin: 0; padding: 7px 8px; border: 2px solid var(--island-accent-dark); border-radius: 9px; font: inherit; font-size: 16px; font-weight: 650; }
+        #dream-measure-unit { display: grid; place-items: center; padding-inline: 6px; max-width: 36%; overflow-wrap: anywhere; border-radius: 8px; background: var(--island-accent-soft); color: var(--island-accent-deep); font-size: 13px; text-align: center; }
+        #dream-measure-unit:empty { display: none; }
+        .dream-measure-panel .dream-progress-track { grid-column: 1 / -1; margin-top: 2px; }
+        #dream-measure-error { margin: 0; color: var(--island-danger); font-size: 13px; }
+        #dream-measure-error:not(:empty) { margin-top: 8px; }
+        #dream-measure-dialog .modal-actions { display: flex; flex-wrap: nowrap; gap: 8px; margin-top: 13px; }
+        #dream-measure-dialog .modal-actions button { flex: 1 1 0; min-width: 0; min-height: 44px; margin: 0; padding: 6px; }
         .dream-progress-track { height: 7px; margin-top: 8px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
         .dream-progress-fill { height: 100%; border-radius: inherit; background: #55a86b; }
         .dream-product-link { display: inline-block; max-width: 100%; margin-top: 9px; color: #2e7d32; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1785,15 +1801,19 @@
         .dream-step-dot { width: 5px; height: 5px; border-radius: 50%; background: #c5cec7; }
         .dream-step-dot.active { background: #4f9d62; }
         .dream-step-page.hidden { display: none; }
-        .dreams-mobile-list-card .dream-list-thumb,
-        .dreams-mobile-list-card .dream-list-photo-slot { width: 72px; height: 72px; border-radius: 10px; object-fit: contain; object-position: center; flex: 0 0 72px; background: #edf0ec; }
+        .dreams-mobile-list-card .dream-list-grid { display: grid; grid-template-columns: clamp(62px, 22vw, 110px) minmax(0, 1fr); gap: 5px 10px; align-items: start; }
+        .dreams-mobile-list-card .dream-list-photo-slot { grid-area: 1 / 1; width: 100%; height: auto; aspect-ratio: 1; border-radius: 10px; object-fit: contain; object-position: center; background: #edf0ec; overflow: hidden; }
         button.dream-list-photo-slot { margin: 0; padding: 0; border: 0; box-shadow: none; color: #7d8a84; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; overflow: hidden; }
         button.dream-list-photo-slot:hover { opacity: 1; background: #e4ebe6; }
-        .dream-list-photo-slot img { width: 72px; height: 72px; object-fit: contain; display: block; background: #edf0ec; }
+        .dream-list-photo-slot img { width: 100%; height: 100%; object-fit: contain; display: block; background: #edf0ec; }
         .dream-list-photo-glyph { width: 22px; height: 22px; display: block; }
         .dream-list-photo-caption { font-size: 9px; line-height: 1.15; font-weight: 600; text-align: center; max-width: 64px; }
-        .dreams-mobile-list-card .dream-list-main { flex: 1; min-width: 0; }
-        .dreams-mobile-list-card .dream-reaction-counts { float: right; margin: 1px 0 0 6px; pointer-events: none; }
+        .dreams-mobile-list-card .dream-list-main { grid-area: 1 / 2; min-width: 0; }
+        .dream-list-heading { display: flex; align-items: flex-start; gap: 6px; }
+        .dream-list-heading .card-text { overflow-wrap: anywhere; }
+        .dreams-mobile-list-card .dream-reaction-counts { flex: 0 0 auto; margin: 2px 0 0; white-space: nowrap; pointer-events: none; }
+        .dream-list-price { grid-area: 2 / 1; font-size: 12px; padding-top: 7px; color: var(--island-text-muted); overflow-wrap: anywhere; }
+        .dream-list-details { grid-area: 2 / 2; min-width: 0; }
         .dreams-mobile-list-card .dream-progress-track { height: 5px; margin-top: 5px; }
         .modal-dream-visibility-toggle { display: inline-flex; gap: 3px; margin-top: 14px; padding: 3px; border-radius: 10px; background: #f0f2f0; }
         .modal-dream-visibility-option { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 5px; padding: 7px 9px; border: 0; border-radius: 8px; text-align: left; font-size: 12px; }
@@ -2253,14 +2273,13 @@
             .dreams-mobile-list-card .card-num-bg { position: absolute; inset: 0; font-size: 33px; opacity: 0.35; display: flex; align-items: center; justify-content: center; line-height: 1; }
             .dreams-mobile-list-card .card-num { position: relative; font-weight: 700; color: #2e7d32; font-size: 15px; z-index: 1; text-shadow: 0 0 2px #fff, 0 0 4px #fff; }
             .dreams-mobile-list-card .card-text { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; }
-            .dreams-mobile-list-card .card-meta { font-size: 12px; color: #666; display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; min-width: 0; }
-            .dreams-mobile-list-card .card-meta-left { display: flex; align-items: center; flex: 1 1 52px; min-width: 52px; overflow: hidden; white-space: nowrap; }
+            .dreams-mobile-list-card .card-meta { font-size: 12px; color: #666; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; width: 100%; margin-top: 6px; min-width: 0; }
             .dreams-mobile-list-card .card-steps-count { flex: 0 0 auto; text-align: right; white-space: nowrap; }
             .dreams-mobile-list-card .card-steps-add-slot { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-start; }
-            .dreams-mobile-list-card .card-meta-right { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; margin-left: auto; }
+            .dreams-mobile-list-card .card-meta-right { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; margin-left: auto; }
             .dreams-mobile-list-card .card-steps-trigger { cursor: pointer; text-decoration: underline; text-decoration-style: dotted; }
             .dreams-mobile-list-card .card-steps-trigger:hover { color: #2e7d32; }
-            .dreams-mobile-list-card .dream-edit-btn, .dreams-mobile-list-card .dream-delete-btn { background: none; border: none; cursor: pointer; padding: 4px; font-size: 1.1em; opacity: 0.7; }
+            .dreams-mobile-list-card .dream-edit-btn, .dreams-mobile-list-card .dream-delete-btn { background: none; border: none; min-width: 28px; min-height: 28px; cursor: pointer; padding: 4px; font-size: 1.1em; opacity: 0.7; }
             .dreams-mobile-list-card .dream-edit-btn:hover, .dreams-mobile-list-card .dream-delete-btn:hover { opacity: 1; }
             .dreams-mobile-list-card .dream-delete-btn { color: #c62828; }
             .dreams-mobile-list-card .card-accordion { margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; }
@@ -2338,7 +2357,6 @@
             }
             .dreams-mobile-card > .dream-progress-track { margin-top: 0; flex: 0 0 auto; }
             .dreams-mobile-card > .dream-result-row,
-            .dreams-mobile-card > .dream-measure-form,
             .dreams-mobile-card > .dream-product-link,
             .dreams-mobile-card > .card-row2,
             .dreams-mobile-card > .dream-card-price { flex: 0 0 auto; }
@@ -2559,6 +2577,23 @@
     </style>
 </head>
 <body>
+    <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
+        <form class="dream-measure-dialog-form">
+            <header class="dream-measure-heading">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 1-7-7m3 8a4 4 0 1 1-4-4m0 4 8-8m-4 0h4v4"/></svg>
+                <div><h3 id="dream-measure-title">Обновить результат</h3><p id="dream-measure-target"></p></div>
+                <button type="button" id="dream-measure-close" aria-label="Закрыть">×</button>
+            </header>
+            <div class="dream-measure-panel">
+                <span class="dream-measure-caption">Было:</span><output id="dream-measure-before"></output>
+                <label for="dream-measure-value">Стало:</label>
+                <div class="dream-measure-entry"><input id="dream-measure-value" type="text" inputmode="decimal" autocomplete="off" aria-describedby="dream-measure-unit dream-measure-error" autofocus><span id="dream-measure-unit"></span></div>
+                <div class="dream-progress-track" id="dream-measure-progress" role="progressbar" aria-label="Количественный прогресс" aria-valuemin="0" aria-valuemax="100"><div class="dream-progress-fill"></div></div>
+            </div>
+            <p id="dream-measure-error" role="alert"></p>
+            <div class="modal-actions"><button type="button" id="dream-measure-cancel" class="secondary">Отмена</button><button type="submit" id="dream-measure-save">Сохранить</button></div>
+        </form>
+    </dialog>
     <div id="port-hint-banner" role="alert">Приложение работает на порту <strong>8000</strong>. Открой: <a href="http://23.172.217.180:8000/index.html" id="port-hint-link">http://23.172.217.180:8000/index.html</a></div>
     <div class="container">
         <h1 id="page-title" class="hidden">Остров исполнения желаний — Личный кабинет</h1>
@@ -3605,7 +3640,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">489</span>
+                    <span class="app-version" aria-hidden="true">490</span>
                 </div>
             </footer>
         </div>
@@ -8065,7 +8100,7 @@
                 var ownerIdBuddy = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id);
                 tr.innerHTML = '<td class="dream-num-td">' + (i + 1) + '</td><td class="dream-steps-td" style="' + buildDreamStepsCellStyle(d) + '" title="' + escapeAttr(buildDreamStepsCellTitle(d)) + '">' + buildDreamStepsLabel(d) + '</td><td class="dream-text">' + escapeHtml(text) + '</td><td class="dream-deadline">' + escapeHtml(deadline) + '</td><td class="dream-price">' + escapeHtml(price) + '</td><td class="dream-status-cell" data-dream-id="' + dreamId + '"><div class="dream-status-cell-inner"><button type="button" class="dream-eye" data-dream-id="' + dreamId + '" data-public="' + (isPublic ? '1' : '0') + '" data-owner-id="' + (ownerIdBuddy || '') + '" title="' + escapeAttr(eyeTitle) + '">' + eyeIcon + '</button>' + buildStatusPickerHtml(dreamId, statusId) + '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button></div></td>';
                 tr.querySelector('.dream-text').insertAdjacentHTML('beforeend', buildDreamCardProgressHtml(d, true));
-                wireDreamMeasureUpdate(tr);
+                wireDreamMeasureUpdate(tr, d);
                 tbodyEl.appendChild(tr);
                 tr.querySelector('.dream-edit-btn').addEventListener('click', function(ev) { ev.stopPropagation(); openEditDreamModal(d); });
                 var eyeBtn = tr.querySelector('.dream-eye');
@@ -8150,7 +8185,7 @@
                     if (steps.length) stepsEditableHtml = '<div class="card-steps">' + stepsEditableHtml + '</div>';
                     var cardOwnerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id) || '';
                     card.innerHTML = buildDreamPhotoHeroHtml(d, buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, cardOwnerId)) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + buildDreamCardProgressHtml(d, true) + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + stepsEditableHtml;
-                    wireDreamMeasureUpdate(card);
+                    wireDreamMeasureUpdate(card, d);
                     wireDreamPhotoControls(card, dreamId, d);
                     var isFinCatCard = !!(d.category_obj && d.category_obj.code === 'finance');
                     card.querySelectorAll('.add-step-btn').forEach(function(btn) {
@@ -10654,69 +10689,134 @@
             if (!t) return '';
             return '<div class="dream-step-inline" style="' + buildDreamStepsCellStyle(d) + '" title="' + escapeAttr(t) + '">' + buildDreamStepsLabel(d) + '</div>';
         }
+        function dreamMeasureUnit(d) {
+            var unit = (d.measure_unit || '').trim();
+            return /^(?:₽|руб\.?|рубль|рубля|рублей)$/i.test(unit) ? '₽' : unit;
+        }
+        function dreamMeasureFullNumber(value) {
+            return Number(value).toLocaleString('ru-RU', { maximumFractionDigits: 20 });
+        }
+        function dreamMeasureProgress(d) {
+            return Math.max(0, Math.min(100, Number(d.progress) || 0));
+        }
         function buildDreamCardProgressHtml(d, canUpdate) {
             if (!d || !d.measure_enabled || d.measure_current == null || d.measure_target == null) return '';
-            var unit = (d.measure_unit || '').trim();
-            var rubles = /^(?:₽|руб\.?|рубль|рубля|рублей)$/i.test(unit);
-            var toText = function(value) {
-                return rubles ? formatShowcasePrice(value) : Number(value).toLocaleString('ru-RU', { maximumFractionDigits: 20 });
-            };
-            var result = toText(d.measure_current) + ' / ' + toText(d.measure_target) + (!rubles && unit ? ' ' + unit : '');
-            var pct = Math.max(0, Math.min(100, Number(d.progress) || 0));
+            var unit = dreamMeasureUnit(d);
+            var toText = unit === '₽' ? formatShowcasePrice : dreamMeasureFullNumber;
+            var result = toText(d.measure_current) + ' / ' + toText(d.measure_target) + (unit && unit !== '₽' ? ' ' + unit : '');
             var updateBtn = canUpdate
-                ? '<button type="button" class="dream-measure-update" data-dream-id="' + d.id + '">↻ Обновить</button>'
+                ? '<button type="button" class="dream-measure-update">Обновить</button>'
                 : '';
-            var form = canUpdate
-                ? '<form class="dream-measure-form hidden" data-dream-id="' + d.id + '"><input type="number" step="any" inputmode="decimal" aria-label="Новое значение" value="' + escapeAttr(String(d.measure_current)) + '"><button type="submit">Сохранить</button><button type="button" class="dream-measure-cancel">Отмена</button></form>'
-                : '';
-            return '<div class="dream-result-row"><span class="dream-measure-now"><span>Результат: <strong>' + escapeHtml(result) + '</strong></span>' + updateBtn + '</span></div><div class="dream-progress-track" aria-label="Количественный прогресс"><div class="dream-progress-fill" style="width:' + pct + '%"></div></div>' + form;
+            var pct = dreamMeasureProgress(d);
+            return '<div class="dream-result-row"><span class="dream-measure-now"><strong>' + escapeHtml(result) + '</strong></span>' + updateBtn + '</div><div class="dream-progress-track" role="progressbar" aria-label="Количественный прогресс" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="dream-progress-fill" style="width:' + pct + '%"></div></div>';
         }
-        function wireDreamMeasureUpdate(card) {
+        function wireDreamMeasureUpdate(card, dream) {
             if (!card) return;
             var button = card.querySelector('.dream-measure-update');
-            var form = card.querySelector('.dream-measure-form');
-            if (!button || !form) return;
+            if (!button) return;
             button.addEventListener('click', function(ev) {
                 ev.preventDefault();
                 ev.stopPropagation();
-                form.classList.remove('hidden');
-                var input = form.querySelector('input');
-                if (input) { input.focus(); input.select(); }
-            });
-            var cancel = form.querySelector('.dream-measure-cancel');
-            if (cancel) cancel.addEventListener('click', function(ev) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                form.classList.add('hidden');
-            });
-            form.addEventListener('submit', function(ev) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                var input = form.querySelector('input');
-                saveDreamMeasure(button.getAttribute('data-dream-id'), input ? input.value : '');
+                openDreamMeasureDialog(dream, button);
             });
         }
-        async function saveDreamMeasure(dreamId, raw) {
-            var value = String(raw == null ? '' : raw).trim().replace(',', '.');
-            if (value === '' || !isFinite(Number(value))) { alert('Введите число'); return; }
-            dreamIdToRestoreAfterRefresh = dreamId;
+        var activeDreamMeasure = null;
+        function fitDreamMeasureDialog() {
+            var viewport = window.visualViewport;
+            var dialog = document.getElementById('dream-measure-dialog');
+            if (!viewport || !dialog.open) return;
+            dialog.style.setProperty('--measure-vh', viewport.height + 'px');
+            dialog.style.setProperty('--measure-vtop', viewport.offsetTop + 'px');
+        }
+        function openDreamMeasureDialog(dream, button) {
+            var dialog = document.getElementById('dream-measure-dialog');
+            if (!dream || dialog.open) return;
+            var unit = dreamMeasureUnit(dream);
+            activeDreamMeasure = { dream: dream, button: button, query: dreamApiUserParams() };
+            var target = unit === '₽' ? formatShowcasePrice(dream.measure_target) : dreamMeasureFullNumber(dream.measure_target);
+            var suffix = unit ? ' ' + unit : '';
+            document.getElementById('dream-measure-target').textContent = 'Цель: ' + target + (unit === '₽' && target.endsWith('₽') ? '' : suffix);
+            document.getElementById('dream-measure-before').textContent = dreamMeasureFullNumber(dream.measure_current) + suffix;
+            document.getElementById('dream-measure-unit').textContent = unit;
+            document.getElementById('dream-measure-error').textContent = '';
+            var bar = document.getElementById('dream-measure-progress');
+            var pct = dreamMeasureProgress(dream);
+            bar.setAttribute('aria-valuenow', String(pct));
+            bar.firstElementChild.style.width = pct + '%';
+            var input = document.getElementById('dream-measure-value');
+            input.value = String(dream.measure_current);
+            dialog.showModal();
+            fitDreamMeasureDialog();
+            input.select();
+        }
+        function initDreamMeasureDialog() {
+            var dialog = document.getElementById('dream-measure-dialog');
+            var form = dialog.querySelector('form');
+            var input = document.getElementById('dream-measure-value');
+            var error = document.getElementById('dream-measure-error');
+            var save = document.getElementById('dream-measure-save');
+            var close = document.getElementById('dream-measure-close');
+            var cancel = document.getElementById('dream-measure-cancel');
+            function dismiss() { if (!save.disabled) dialog.close(); }
+            close.addEventListener('click', dismiss);
+            cancel.addEventListener('click', dismiss);
+            dialog.addEventListener('cancel', function(ev) { ev.preventDefault(); dismiss(); });
+            dialog.addEventListener('close', function() {
+                if (activeDreamMeasure && activeDreamMeasure.button.isConnected) activeDreamMeasure.button.focus();
+                activeDreamMeasure = null;
+            });
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', fitDreamMeasureDialog);
+                window.visualViewport.addEventListener('scroll', fitDreamMeasureDialog);
+            }
+            input.addEventListener('input', function() { error.textContent = ''; });
+            form.addEventListener('submit', async function(ev) {
+                ev.preventDefault();
+                if (save.disabled || !activeDreamMeasure) return;
+                var value = input.value.trim().replace(/[\s\u00A0\u202F]+/g, '').replace(',', '.');
+                if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(Number(value))) {
+                    error.textContent = 'Введите число';
+                    input.focus();
+                    return;
+                }
+                var context = activeDreamMeasure;
+                save.disabled = close.disabled = cancel.disabled = true;
+                input.readOnly = true;
+                var saved;
+                try {
+                    saved = await saveDreamMeasure(context.dream.id, value, context.query);
+                } catch (err) {
+                    error.textContent = err.message || 'Не удалось сохранить результат';
+                    return;
+                } finally {
+                    save.disabled = close.disabled = cancel.disabled = false;
+                    input.readOnly = false;
+                }
+                context.dream.measure_current = saved.measure_current;
+                context.dream.progress = saved.progress;
+                dialog.close();
+                dreamIdToRestoreAfterRefresh = context.dream.id;
+                refreshAfterDreamChange();
+                if (saved.log) maybeOfferAchievement(context.dream.id, saved.log.old_value, saved.log.new_value);
+            });
+        }
+        initDreamMeasureDialog();
+        async function saveDreamMeasure(dreamId, value, query) {
+            var res;
             try {
-                var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '/measure?' + dreamApiUserParams(), {
+                res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '/measure?' + query, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ value: value })
                 });
-                if (!res.ok) {
-                    var e = await res.json().catch(function() { return {}; });
-                    alert(e.detail || 'Ошибка');
-                    return;
-                }
-                var savedMeasure = await res.json();
-                await refreshAfterDreamChange();
-                if (savedMeasure && savedMeasure.log) maybeOfferAchievement(dreamId, savedMeasure.log.old_value, savedMeasure.log.new_value);
             } catch (err) {
-                alert('Ошибка сети');
+                throw new Error('Ошибка сети. Попробуйте ещё раз.');
             }
+            var saved = await res.json().catch(function() { return {}; });
+            if (!res.ok || saved.ok !== true) {
+                throw new Error(typeof saved.detail === 'string' ? saved.detail : 'Не удалось сохранить результат');
+            }
+            return saved;
         }
         function buildDreamCardPriceHtml(raw) {
             if (raw == null || raw === '') return '';
@@ -10845,7 +10945,7 @@
                 var ownerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id);
                 tr.innerHTML = '<td class="dream-num-td">' + (i + 1) + '</td><td class="dream-steps-td" style="' + buildDreamStepsCellStyle(d) + '" title="' + escapeAttr(buildDreamStepsCellTitle(d)) + '">' + buildDreamStepsLabel(d) + '</td><td class="dream-text" data-dream-id="' + dreamId + '">' + escapeHtml(text) + dreamRestoreButtonHtml(dreamId) + '</td><td class="dream-deadline" data-dream-id="' + dreamId + '">' + escapeHtml(deadline) + '</td><td class="dream-price" data-dream-id="' + dreamId + '">' + escapeHtml(price) + '</td><td class="dream-status-cell" data-dream-id="' + dreamId + '"><div class="dream-status-cell-inner"><button type="button" class="dream-eye" data-dream-id="' + dreamId + '" data-public="' + (isPublic ? '1' : '0') + '" data-owner-id="' + (ownerId || '') + '" title="' + escapeAttr(eyeTitle) + '" aria-label="Приватность">' + eyeIcon + '</button>' + buildStatusPickerHtml(dreamId, statusId) + '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button></div></td>';
                 tr.querySelector('.dream-text').insertAdjacentHTML('beforeend', buildDreamCardProgressHtml(d, true));
-                wireDreamMeasureUpdate(tr);
+                wireDreamMeasureUpdate(tr, d);
                 tbodyEl.appendChild(tr);
                 wireDreamRestoreButtons(tr);
                 tr.querySelector('.dream-edit-btn').addEventListener('click', function(ev) { ev.stopPropagation(); openEditDreamModal(d); });
@@ -11064,7 +11164,7 @@
                 var progressHtml = (d && d.measure_enabled) ? buildDreamCardProgressHtml(d, true) : '';
                 card.innerHTML = buildDreamPhotoHeroHtml(d, '') + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + buildDreamSemanticStepsHtml(steps);
                 wireDreamRestoreButtons(card);
-                wireDreamMeasureUpdate(card);
+                wireDreamMeasureUpdate(card, d);
                 track.appendChild(card);
                 wireDreamPhotoControls(card, dreamId, d);
                 var isFinCatMobile = !!(d.category_obj && d.category_obj.code === 'finance');
@@ -11146,11 +11246,14 @@
                 var stepsTrigger = listProgress.total
                     ? '<span class="card-steps-count"><span class="card-steps-trigger" data-dream-id="' + dreamId + '" title="Выполненные шаги">Шаги: ' + listProgress.done + ' из ' + listProgress.total + '</span></span>' : '';
                 var meta = stepsTrigger || canEdit
-                    ? '<div class="card-meta"><span class="card-meta-left"></span>' + stepsTrigger + (canEdit ? '<span class="card-steps-add-slot">' + addStepLink + '</span><div class="card-meta-right"><button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button></div>' : '') + '</div>' : '';
-                card.innerHTML = '<div class="card-row">' + thumbHtml + '<div class="dream-list-main">' + buildDreamReactionCountsHtml(d) + '<span class="card-text">' + escapeHtml(text) + '</span>' + dreamRestoreButtonHtml(dreamId) + buildDreamCardProgressHtml(d, canEdit) + '</div></div>' + meta + '<div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
+                    ? '<div class="card-meta">' + stepsTrigger + (canEdit ? '<div class="card-meta-right">' + addStepLink + '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button></div>' : '') + '</div>' : '';
+                var price = formatShowcasePrice(d.price);
+                var priceHtml = price ? '<div class="dream-list-price" title="Стоимость исполнения">' + escapeHtml(price) + '</div>' : '';
+                var details = buildDreamCardProgressHtml(d, canEdit) + meta;
+                card.innerHTML = '<div class="dream-list-grid">' + thumbHtml + '<div class="dream-list-main"><div class="dream-list-heading"><span class="card-text">' + escapeHtml(text) + '</span>' + buildDreamReactionCountsHtml(d) + '</div>' + dreamRestoreButtonHtml(dreamId) + '</div>' + priceHtml + (details ? '<div class="dream-list-details">' + details + '</div>' : '') + '</div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
                 listEl.appendChild(card);
                 wireDreamRestoreButtons(card);
-                wireDreamMeasureUpdate(card);
+                wireDreamMeasureUpdate(card, d);
                 if (canEdit) {
                     var photoSlot = card.querySelector('button.dream-list-photo-slot');
                     if (photoSlot) {

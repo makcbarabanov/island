@@ -142,7 +142,9 @@ class DreamMobileFormMarkupTests(unittest.TestCase):
         self.assertNotIn("if (!pages.length) pages.push([]);", self.html)
 
     def test_card_has_measure_update_and_completion_warning(self):
-        self.assertIn("↻ Обновить", self.html)
+        self.assertIn('class="dream-measure-update">Обновить</button>', self.html)
+        self.assertIn('id="dream-measure-dialog"', self.html)
+        self.assertIn('inputmode="decimal"', self.html)
         self.assertIn("function saveDreamMeasure", self.html)
         self.assertIn("confirm_incomplete_measure", self.html)
         self.assertIn("Всё равно отметить мечту исполненной?", self.html)
