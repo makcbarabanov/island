@@ -3640,7 +3640,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">491</span>
+                    <span class="app-version" aria-hidden="true">492</span>
                 </div>
             </footer>
         </div>
@@ -11123,12 +11123,11 @@
         }
         function buildDreamSemanticStepsHtml(steps) {
             var groups = dreamSemanticStepGroups(steps);
-            var progress = dreamStepProgressMeta({ steps: steps });
             var rows = groups.map(function(g) {
                 var dates = dreamSemanticDateLabel(g.min, g.max);
                 return '<div class="dream-semantic-step"><span class="dream-semantic-title">' + escapeHtml(g.title) + '</span>' + (dates ? ('<span class="dream-semantic-dates">' + escapeHtml(dates) + '</span>') : '') + '</div>';
             }).join('');
-            var toggle = progress.total ? '<button type="button" class="dream-semantic-toggle" aria-expanded="false" title="Выполненные шаги">Шаги: ' + progress.done + ' из ' + progress.total + '</button>' : '';
+            var toggle = groups.length ? '<button type="button" class="dream-semantic-toggle" aria-expanded="false">' + stepsCountWordRu(groups.length) + '</button>' : '';
             return '<div class="dream-semantic-row">' + toggle + '<button type="button" class="dream-semantic-add">+ Шаг</button></div>' + (rows ? '<div class="dream-semantic-list hidden">' + rows + '</div>' : '');
         }
         function renderDreamsMobileCards(dreams) {
@@ -11240,11 +11239,11 @@
                 var card = document.createElement('div');
                 card.className = 'dreams-mobile-list-card';
                 card.dataset.dreamId = dreamId;
-                var listProgress = dreamStepProgressMeta(d);
+                var stepsCount = dreamSemanticStepGroups(steps).length;
                 var photoInner = (d.has_photo && d.image_url) ? '<img src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="" loading="lazy">' : '<svg class="dream-list-photo-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="10" r="1.4" fill="currentColor"/><path d="M7 16l3.2-3.2 2.2 2.2L16 11l4 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' + (canEdit ? '<span class="dream-list-photo-caption">Добавить фото</span>' : '');
                 var thumbHtml = canEdit ? '<button type="button" class="dream-list-photo-slot' + (d.has_photo && d.image_url ? '' : ' dream-list-photo-empty') + '" aria-label="' + (d.has_photo ? 'Заменить фото' : 'Добавить фото') + '">' + photoInner + '</button>' : '<div class="dream-list-photo-slot' + (d.has_photo && d.image_url ? '' : ' dream-list-photo-empty') + '">' + photoInner + '</div>';
-                var stepsTrigger = listProgress.total
-                    ? '<span class="card-steps-count"><span class="card-steps-trigger" data-dream-id="' + dreamId + '" title="Выполненные шаги">Шаги: ' + listProgress.done + ' из ' + listProgress.total + '</span></span>' : '';
+                var stepsTrigger = stepsCount
+                    ? '<span class="card-steps-count"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + stepsCountWordRu(stepsCount) + '</span></span>' : '';
                 var meta = stepsTrigger || canEdit
                     ? '<div class="card-meta">' + stepsTrigger + (canEdit ? '<div class="card-meta-right">' + addStepLink + '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button></div>' : '') + '</div>' : '';
                 var price = formatShowcasePrice(d.price);
