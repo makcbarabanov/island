@@ -3726,7 +3726,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">497</span>
+                    <span class="app-version" aria-hidden="true">498</span>
                 </div>
             </footer>
         </div>
@@ -8295,7 +8295,7 @@
                 var steps = sortStepsByDeadline((d.steps || []).filter(function(s) { return !s.deleted; }));
                 var titleCounterMap = buildStepTitleCounterMap(steps);
                 var stepsHtml = buildDreamStepsCompactHtml(dreamId, steps, titleCounterMap, { canManage: true, isReadOnly: false, compactSeries: true });
-                var addRowBuddy = '<div class="add-step-row" data-dream-id="' + dreamId + '"><button type="button" class="link add-step-btn">+ Добавить шаг</button></div>';
+                var addRowBuddy = d.step_creation_blocked ? '' : '<div class="add-step-row" data-dream-id="' + dreamId + '"><button type="button" class="link add-step-btn">+ Добавить шаг</button></div>';
                 accTr.innerHTML = '<td colspan="6">' + addRowBuddy + '<div class="steps-list" data-dream-id="' + dreamId + '">' + stepsHtml + '</div>' + addRowBuddy + '</td>';
                 tbodyEl.appendChild(accTr);
                 var isFinCatBuddy = !!(d.category_obj && d.category_obj.code === 'finance');
@@ -8346,7 +8346,9 @@
                 if (editable) {
                     var statusId = d.status_id != null ? d.status_id : 1;
                     var isPublic = d.is_public !== false;
-                    var stepsEditableHtml = steps.length ? buildDreamStepPagerHtml(dreamId, steps, titleCounterMap, { canManage: true, isReadOnly: false, compactSeries: true }) : '<div class="dream-semantic-row"><button type="button" class="dream-semantic-add add-step-btn">+ Шаг</button></div>';
+                    var stepsEditableHtml = steps.length
+                        ? buildDreamStepPagerHtml(dreamId, steps, titleCounterMap, { canManage: true, isReadOnly: false, compactSeries: true, canAdd: !d.step_creation_blocked })
+                        : (d.step_creation_blocked ? '' : '<div class="dream-semantic-row"><button type="button" class="dream-semantic-add add-step-btn">+ Шаг</button></div>');
                     if (steps.length) stepsEditableHtml = '<div class="card-steps">' + stepsEditableHtml + '</div>';
                     var cardOwnerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id) || '';
                     card.innerHTML = buildDreamPhotoHeroHtml(d, buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, cardOwnerId)) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + buildDreamCardProgressHtml(d, true) + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + stepsEditableHtml;
@@ -11188,7 +11190,7 @@
         function buildDreamStepPagerHtml(dreamId, steps, titleCounterMap, opts) {
             opts = opts || {};
             var visible = (steps || []).filter(function(s) { return s && !s.deleted; });
-            var canAdd = opts.canManage !== false && !opts.isReadOnly;
+            var canAdd = opts.canManage !== false && !opts.isReadOnly && opts.canAdd !== false;
             if (!visible.length) {
                 if (!canAdd) return '<div class="dream-steps-empty dream-steps-empty--quiet"><p>Шагов пока нет</p></div>';
                 return '<div class="dream-steps-empty"><div class="dream-steps-empty-mark" aria-hidden="true">👣</div><div class="dream-steps-empty-title">Первые шаги к мечте</div><p>Каждая большая мечта начинается с маленького шага</p><button type="button" class="dream-steps-empty-btn add-step-btn">Сделать шаг к мечте</button></div>';
@@ -11287,7 +11289,7 @@
                     (steps.length > 0 && steps[0].plan_amount != null) ||
                     (isFinanceCategory && steps.length >= 12)
                 );
-                var showAddStepBtn = !isFinGoal || (isFinanceCategory && steps.length < 12);
+                var showAddStepBtn = !d.step_creation_blocked && (!isFinGoal || (isFinanceCategory && steps.length < 12));
                 var defaultPlan = 17000;
                 var titleCounterMap = buildStepTitleCounterMap(steps);
                 var stepsContent = '';
@@ -11424,14 +11426,16 @@
                 return a.title.localeCompare(b.title, 'ru');
             });
         }
-        function buildDreamSemanticStepsHtml(steps) {
+        function buildDreamSemanticStepsHtml(steps, canAdd) {
             var groups = dreamSemanticStepGroups(steps);
             var rows = groups.map(function(g) {
                 var dates = dreamSemanticDateLabel(g.min, g.max);
                 return '<div class="dream-semantic-step"><span class="dream-semantic-title">' + escapeHtml(g.title) + '</span>' + (dates ? ('<span class="dream-semantic-dates">' + escapeHtml(dates) + '</span>') : '') + '</div>';
             }).join('');
             var toggle = groups.length ? '<button type="button" class="dream-semantic-toggle" aria-expanded="false">' + stepsCountWordRu(groups.length) + '</button>' : '';
-            return '<div class="dream-semantic-row">' + toggle + '<button type="button" class="dream-semantic-add">+ Шаг</button></div>' + (rows ? '<div class="dream-semantic-list hidden">' + rows + '</div>' : '');
+            var add = canAdd ? '<button type="button" class="dream-semantic-add">+ Шаг</button>' : '';
+            return (toggle || add ? '<div class="dream-semantic-row">' + toggle + add + '</div>' : '')
+                + (rows ? '<div class="dream-semantic-list hidden">' + rows + '</div>' : '');
         }
         function renderDreamsMobileCards(dreams) {
             var block = document.getElementById('dreams-mobile-swipe');
@@ -11465,7 +11469,7 @@
                 var mobileOwnerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id) || '';
                 var progressHtml = buildDreamCardProgressHtml(d, true);
                 if (d.library_reading) wireLibraryDreamCard(card);
-                card.innerHTML = (d.library_reading ? buildLibraryDreamCardHtml(d, false) + dreamRestoreButtonHtml(dreamId) : buildDreamPhotoHeroHtml(d, '') + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price)) + buildDreamSemanticStepsHtml(steps);
+                card.innerHTML = (d.library_reading ? buildLibraryDreamCardHtml(d, false) + dreamRestoreButtonHtml(dreamId) : buildDreamPhotoHeroHtml(d, '') + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price)) + buildDreamSemanticStepsHtml(steps, !d.step_creation_blocked);
                 wireDreamRestoreButtons(card);
                 wireDreamMeasureUpdate(card, d);
                 track.appendChild(card);
@@ -11537,7 +11541,7 @@
                 var listOptsCompact = { canManage: !!canEdit, isReadOnly: !canEdit, compactSeries: true };
                 var stepsBody = '<div class="steps-list" data-dream-id="' + dreamId + '">' + buildDreamStepsCompactHtml(dreamId, steps, titleCounterMap, listOptsCompact) + '</div>';
                 var accordionContent = stepsBody;
-                var addStepLink = canEdit ? '<button type="button" class="card-steps-add island-compact-action">+ Шаг</button>' : '';
+                var addStepLink = canEdit && !d.step_creation_blocked ? '<button type="button" class="card-steps-add island-compact-action">+ Шаг</button>' : '';
                 var card = document.createElement('div');
                 card.className = 'dreams-mobile-list-card';
                 card.dataset.dreamId = dreamId;
@@ -12533,7 +12537,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             opts = opts || {};
             var sel = document.getElementById('modal-add-step-dream-select');
             if (!sel) return;
-            var dreams = getDreamsForUserPickList().slice().sort(function(a, b) {
+            var dreams = getDreamsForUserPickList().filter(function(d) { return !d.step_creation_blocked; }).sort(function(a, b) {
                 return dreamPickListTitle(a).localeCompare(dreamPickListTitle(b), 'ru');
             });
             var html = '';

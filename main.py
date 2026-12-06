@@ -701,6 +701,7 @@ class FinanceStepsCreate(BaseModel):
     formula: Optional[dict] = None  # при custom: { "first_month_zero": true, "second_month_amount": float, "multiplier": float }
 
 class StepUpdate(BaseModel):
+    dream_id: Optional[int] = None  # Изменение связи с мечтой не поддерживается.
     title: Optional[str] = None
     completed: Optional[bool] = None
     deadline: Optional[str] = None  # YYYY-MM-DD
@@ -2514,6 +2515,24 @@ def _is_library_reading_pilot(dream_id, owner_id):
     return _is_protected_library_dream(dream_id, owner_id) and os.getenv("ISLAND_LIBRARY_PILOT", "1") == "1"
 
 
+def _library_blocks_new_steps(dream_id, owner_id, dream):
+    settings = dream.get("settings")
+    return (
+        dream.get("rule_code") == "books_reading"
+        and isinstance(settings, dict) and settings.get("library_mode") is True
+        and not _is_protected_library_dream(dream_id, owner_id)
+    )
+
+
+def _require_step_creation_allowed(cur, dream_id, owner_id):
+    cur.execute("SELECT rule_code, settings FROM dreams WHERE id = %s FOR SHARE", (dream_id,))
+    dream = cur.fetchone()
+    if not dream:
+        raise HTTPException(status_code=404, detail="Мечта не найдена")
+    if _library_blocks_new_steps(dream_id, owner_id, dream):
+        raise HTTPException(status_code=409, detail="В эту служебную библиотеку нельзя добавлять шаги")
+
+
 def _build_dream_item(row, steps_by_dream, books_by_dream=None, *, owner_id=None, is_owner=False):
     """Собирает один элемент для ответа GET /dreams из строки БД."""
     dream_id = row["id"]
@@ -2591,6 +2610,8 @@ def _build_dream_item(row, steps_by_dream, books_by_dream=None, *, owner_id=None
     }
     if _is_protected_library_dream(dream_id, owner_id):
         item["library_protected"] = True
+    if _library_blocks_new_steps(dream_id, owner_id, row):
+        item["step_creation_blocked"] = True
     settings = row.get("settings")
     if (
         is_owner and _is_library_reading_pilot(dream_id, owner_id)
@@ -4629,7 +4650,8 @@ def create_step(dream_id: int, body: StepCreate, user_id: int, viewer_id: Option
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            _require_step_creation_allowed(cur, dream_id, owner_id)
             cur.execute("SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order FROM dreams_steps WHERE dream_id = %s", (dream_id,))
             next_order = cur.fetchone()["next_order"]
             deadline = body.deadline if body.deadline else None
@@ -4725,7 +4747,8 @@ def create_steps_batch(dream_id: int, body: StepBatchCreate, user_id: int, viewe
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            _require_step_creation_allowed(cur, dream_id, owner_id)
             cur.execute(
                 """SELECT COUNT(*) AS n FROM dreams_steps
                    WHERE dream_id = %s AND series_id = %s AND COALESCE(deleted, false) = false""",
@@ -4860,7 +4883,8 @@ def create_finance_steps(dream_id: int, body: FinanceStepsCreate, user_id: int, 
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            _require_step_creation_allowed(cur, dream_id, owner_id)
             cur.execute("SELECT COUNT(*) AS n FROM dreams_steps WHERE dream_id = %s AND deleted = false", (dream_id,))
             if cur.fetchone()["n"] > 0:
                 raise HTTPException(status_code=400, detail="У мечты уже есть шаги. Удалите их перед созданием шагов по анкете.")
@@ -4901,6 +4925,8 @@ def create_finance_steps(dream_id: int, body: FinanceStepsCreate, user_id: int, 
 @app.patch("/dreams/{dream_id}/steps/{step_id}")
 def update_step(dream_id: int, step_id: int, body: StepUpdate, user_id: int, viewer_id: Optional[int] = None):
     """Обновить шаг. Разрешено владельцу мечты или бадди с buddy_trust=true."""
+    if body.dream_id is not None and body.dream_id != dream_id:
+        raise HTTPException(status_code=400, detail="Перенос шага в другую мечту не поддерживается")
     conn = None
     try:
         conn = get_db_connection()
