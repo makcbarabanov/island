@@ -587,7 +587,22 @@
         .add-buddy-search { flex: 1; min-width: 0; padding: 8px 12px; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
         .add-buddy-search:focus { outline: none; border-color: #4CAF50; }
         .modal-add-step .modal-add-step-title-input { width: 100%; max-width: 100%; padding: 8px; box-sizing: border-box; resize: vertical; min-height: 2.5em; }
-        .library-step-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+        .library-step-fields { display: grid; grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+        .modal-add-step-content { display: contents; }
+        #modal-add-step[data-library-reading="1"] > .modal-add-step {
+            display: flex; flex-direction: column; min-width: 0; min-height: 0;
+            max-height: calc(100dvh - 24px); padding: 0; overflow: hidden;
+        }
+        #modal-add-step[data-library-reading="1"] .modal-add-step-content {
+            display: block; overflow-y: auto; min-height: 0; padding: 16px;
+        }
+        #modal-add-step[data-library-reading="1"] #modal-add-step-title { white-space: nowrap; }
+        #modal-add-step[data-library-reading="1"] #modal-add-step-dream-row { display: none; }
+        #modal-add-step[data-library-reading="1"] .modal-actions {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 0 auto;
+            margin: 0; padding: 8px 16px; border-top: 1px solid #e1e7e2;
+        }
+        #modal-add-step[data-library-reading="1"] .modal-actions button { width: 100%; min-width: 0; margin: 0; }
         .library-step-fields.hidden { display: none; }
         .library-step-fields label { min-width: 0; }
         .library-step-fields input, .library-step-fields select { width: 100%; min-width: 0; min-height: 38px; margin: 4px 0 0; padding: 6px; box-sizing: border-box; font: inherit; }
@@ -3514,6 +3529,7 @@
             <!-- Модальное окно: добавить шаг(и) -->
             <div id="modal-add-step" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-add-step-dream-label" data-step-modal-ui="create">
                 <div class="modal modal-add-step">
+                    <div class="modal-add-step-content">
                     <h3 id="modal-add-step-title" class="modal-add-step-title-edit hidden">Добавление шага</h3>
                     <div id="modal-add-step-dream-row" class="modal-add-step-dream-row">
                         <span id="modal-add-step-dream-label" class="modal-add-step-dream-label">Добавление шага к мечте</span>
@@ -3521,16 +3537,13 @@
                     </div>
                     <textarea id="modal-add-step-title-input" placeholder="напр. урок английского" class="modal-add-step-title-input" rows="2"></textarea>
                     <div id="library-step-fields" class="library-step-fields hidden">
-                        <label class="modal-add-step-field-label">Действие
-                            <select id="library-step-action"><option value="read">Читать</option><option value="listen">Слушать</option></select>
-                        </label>
-                        <label class="modal-add-step-field-label">Количество
+                        <label>Количество
                             <input id="library-step-amount" type="number" inputmode="decimal" min="0.001" max="9999999.999" step="0.001">
                         </label>
-                        <label class="modal-add-step-field-label">Единица
-                            <select id="library-step-unit"><option value="minute">Минуты</option><option value="hour">Часы</option><option value="page">Страницы</option></select>
+                        <label>Единица
+                            <select id="library-step-unit"><option value="minute">Минуты</option><option value="hour">Часы</option><option value="page">Страницы</option><option value="chapter">Главы</option></select>
                         </label>
-                        <label class="modal-add-step-field-label">Периодичность
+                        <label>Период
                             <select id="library-step-period"><option value="day">День</option><option value="week">Неделя</option><option value="month">Месяц</option></select>
                         </label>
                     </div>
@@ -3637,6 +3650,7 @@
                     </div>
                     <div class="modal-add-step-footer-meta">
                         <p class="modal-add-step-count" id="modal-add-step-count"></p>
+                    </div>
                     </div>
                     <div class="modal-actions">
                         <button type="button" class="secondary" id="modal-add-step-cancel">Отмена</button>
@@ -3745,7 +3759,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">499</span>
+                    <span class="app-version" aria-hidden="true">500</span>
                 </div>
             </footer>
         </div>
@@ -5796,6 +5810,13 @@
             var action = document.getElementById('library-add-step-btn');
             action.classList.toggle('hidden', !currentUserDreamsCache.some(function(d) { return d.library_step_available; }));
             libraryFilters.classList.toggle('hidden', !pilot || document.getElementById('library-block').classList.contains('hidden'));
+            var helpButton = document.getElementById('library-plan-help');
+            var serviceLibrary = currentUserDreamsCache.find(function(d) { return d.library_step_available; });
+            var emptyLibrary = serviceLibrary && !libraryHasActiveBooks(serviceLibrary);
+            (pilot ? libraryFilters : action.parentElement).appendChild(helpButton);
+            helpButton.classList.toggle('hidden', !pilot && !emptyLibrary);
+            helpButton.toggleAttribute('data-library-card-help', !!emptyLibrary);
+            helpButton.setAttribute('aria-controls', emptyLibrary ? 'library-card-help-note' : 'library-plan-dialog');
             document.getElementById('library-subtitle').classList.toggle('hidden', !!pilot);
             if (pilot) {
                 var gender = currentUser && currentUser.gender;
@@ -10954,12 +10975,21 @@
             libraryCardHelpNote.classList.add('hidden');
         }
 
+        function libraryHasActiveBooks(library) {
+            return (library.books || []).some(function(book) {
+                return book.status === 'reading' || book.status === 'listening';
+            });
+        }
+
         function showLibraryCardHelp(trigger) {
             var edge = 8;
             var gap = 4;
             var anchor = trigger.getBoundingClientRect();
             var header = document.querySelector('.app-sticky-top');
             var topLimit = Math.max(edge, header ? header.getBoundingClientRect().bottom : 0);
+            var library = currentUserDreamsCache.find(function(d) { return d.library_step_available; });
+            libraryCardHelpNote.textContent = library && libraryHasActiveBooks(library)
+                ? 'Всё идёт по плану! 🌱' : 'Выбери книгу для прочтения';
             libraryCardHelpNote.classList.remove('hidden');
             var bounds = libraryCardHelpNote.getBoundingClientRect();
             var top = anchor.top - gap - bounds.height;
@@ -12749,29 +12779,21 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 }
             });
         }
-        function syncLibraryStepUnits() {
-            var unit = document.getElementById('library-step-unit');
-            var listening = document.getElementById('library-step-action').value === 'listen';
-            unit.querySelector('option[value="page"]').disabled = listening;
-            if (listening && unit.value === 'page') unit.value = 'minute';
-        }
-        document.getElementById('library-step-action').addEventListener('change', syncLibraryStepUnits);
-
         function setLibraryStepFields(visible, data) {
             var fields = document.getElementById('library-step-fields');
             fields.classList.toggle('hidden', !visible);
+            var overlay = document.getElementById('modal-add-step');
+            overlay.dataset.libraryReading = visible ? '1' : '0';
+            overlay.setAttribute('aria-labelledby', visible ? 'modal-add-step-title' : 'modal-add-step-dream-label');
             document.getElementById('modal-add-step-title-input').classList.toggle('hidden', visible);
             if (!visible) return;
-            data = data || { action: 'read', amount: '', unit: 'minute', period: 'day' };
-            document.getElementById('library-step-action').value = data.action;
+            data = data || { amount: '', unit: 'minute', period: 'day' };
             document.getElementById('library-step-amount').value = data.amount;
             document.getElementById('library-step-unit').value = data.unit;
             document.getElementById('library-step-period').value = data.period;
-            syncLibraryStepUnits();
         }
         function readLibraryStepFields() {
             return {
-                action: document.getElementById('library-step-action').value,
                 amount: document.getElementById('library-step-amount').value,
                 unit: document.getElementById('library-step-unit').value,
                 period: document.getElementById('library-step-period').value
@@ -12826,7 +12848,10 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (titleIn) titleIn.value = '';
             if (repeatBtn) repeatBtn.classList.remove('active');
             if (repeatBtn) repeatBtn.disabled = false;
-            if (modalTitle) { modalTitle.textContent = 'Добавление шага'; modalTitle.classList.add('hidden'); }
+            if (modalTitle) {
+                modalTitle.textContent = libraryReading ? 'Норма чтения' : 'Добавление шага';
+                modalTitle.classList.toggle('hidden', !libraryReading);
+            }
             if (dreamRow) dreamRow.classList.remove('hidden');
             populateAddStepDreamSelect(pickedDreamId, { requirePick: !!opts.requireDreamPick, libraryReading: libraryReading });
             syncAddStepModalDreamDataset();
@@ -13404,6 +13429,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var timeToIn = document.getElementById('modal-add-step-time-to');
             var countEl = document.getElementById('modal-add-step-count');
             if (!overlay || !countEl) return;
+            var isLibraryReading = overlay.dataset.libraryReading === '1';
             var mode = overlay.dataset.mode || 'create';
             if (mode === 'edit' && overlay.dataset.isSeriesStep === '1') {
                 syncAddStepModalDaysState();
@@ -13427,14 +13453,14 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 var fromForOne = document.getElementById('modal-add-step-date-from');
                 var toForOne = document.getElementById('modal-add-step-date-to');
                 var ds = (fromForOne && fromForOne.value ? fromForOne.value.trim() : '') || (toForOne && toForOne.value ? toForOne.value.trim() : '');
-                countEl.textContent = ds ? 'Будет создан 1 шаг' : '';
+                countEl.textContent = ds ? (isLibraryReading ? 'Дат в норме: 1' : 'Будет создан 1 шаг') : '';
                 return;
             }
             var fromUi = fromIn && fromIn.value ? fromIn.value.trim() : '';
             var toUi = toIn && toIn.value ? toIn.value.trim() : '';
             var checked = [].map.call(overlay.querySelectorAll('.modal-add-step-day-btn.selected'), function(b) { return parseInt(b.dataset.day, 10); });
             if (!fromUi || !toUi) {
-                countEl.textContent = 'Будет создан 1 шаг';
+                countEl.textContent = isLibraryReading ? 'Дат в норме: 1' : 'Будет создан 1 шаг';
                 return;
             }
             var fromStr = uiDateToIso(fromUi);
@@ -13450,7 +13476,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 if (checked.indexOf(d.getDay()) !== -1) n++;
                 d.setDate(d.getDate() + 1);
             }
-            countEl.textContent = 'Будет создано шагов: ' + n;
+            countEl.textContent = (isLibraryReading ? 'Дат в норме: ' : 'Будет создано шагов: ') + n;
         }
         function initAddStepModal() {
             var overlay = document.getElementById('modal-add-step');

@@ -93,9 +93,21 @@ def reaction_allowed(post_type: str, reaction: str, *, single_personal: bool = F
     return False
 
 
+# Новая публикация учитывает библиотечное действие, только пока для него есть активная книга.
+# Снимки прежних публикаций и исторический номер дня читаются по прежним правилам.
+PUBLISHABLE_STEP = """(
+    to_jsonb(s)->>'reading_step' IS NULL OR EXISTS (
+        SELECT 1 FROM dream_books b
+        WHERE b.dream_id = d.id
+          AND b.status = CASE to_jsonb(s)->'reading_step'->>'action'
+                         WHEN 'read' THEN 'reading' WHEN 'listen' THEN 'listening' END
+    )
+)"""
+
+
 def day_groups(cur, user_id: int, day, *, include_diary_comments=False, comment_cutoff=None) -> list:
     cur.execute(
-        """
+        f"""
         SELECT d.id AS dream_id, d.dream AS title, s.title AS step_title,
                s.completed, s.waived, diary.event_type, diary.message
         FROM dreams d
@@ -117,6 +129,7 @@ def day_groups(cur, user_id: int, day, *, include_diary_comments=False, comment_
           AND COALESCE(d.archived, false) = false
           AND COALESCE(s.deleted, false) = false
           AND s.deadline = %s
+          AND {PUBLISHABLE_STEP}
         ORDER BY d.id, s.id
         """,
         (include_diary_comments, day, day, comment_cutoff, user_id, day),
@@ -303,7 +316,7 @@ def summarize_open_day(rows) -> dict | None:
 
 def _collective_rows(cur, day):
     cur.execute(
-        """
+        f"""
         SELECT d.user_id, d.id AS dream_id, s.completed, s.waived
         FROM dreams d
         JOIN dreams_steps s ON s.dream_id = d.id
@@ -311,6 +324,7 @@ def _collective_rows(cur, day):
           AND COALESCE(d.archived, false) = false
           AND COALESCE(s.deleted, false) = false
           AND s.deadline = %s
+          AND {PUBLISHABLE_STEP}
         """,
         (day,),
     )
