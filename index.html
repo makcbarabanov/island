@@ -494,6 +494,43 @@
         }
         .library-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
         .library-title { margin: 0; font-weight: 600; color: var(--island-accent-deep); }
+        .library-filters { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; }
+        .library-filters.hidden { display: none; }
+        .library-filters .dreams-filter-btn, .library-plan-help {
+            width: auto; min-height: 32px; margin: 0; padding: 4px 8px; border-radius: 999px;
+            border: 1px solid var(--island-accent-border); background: var(--island-surface);
+            color: var(--island-accent-deep); font-size: 12px; font-weight: 600;
+        }
+        .library-filters .dreams-filter-btn { border: 0; background: transparent; color: #555; border-radius: 4px; }
+        .library-filters .dreams-filter-btn[aria-pressed="true"] { background: var(--island-accent); color: #fff; opacity: 1; }
+        .library-plan-help, .library-filters .library-plan-help { min-width: 32px; background: #ffd766; color: #4e3600; border-color: transparent; }
+        .library-dream-body { display: grid; grid-template-columns: clamp(58px, 21vw, 96px) minmax(0, 1fr); gap: 8px 10px; }
+        .library-dream-photo { aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: #edf0ec; }
+        .library-dream-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+        .library-dream-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
+        .library-dream-result { display: block; font-size: clamp(11px, 3.2vw, 13px); white-space: nowrap; overflow-x: auto; }
+        .library-dream-books { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-height: 34px; }
+        .library-dream-books > button {
+            min-width: 0; margin: 0; padding: 0; border: 0; box-shadow: none;
+            color: inherit; background: transparent; text-align: left; opacity: 1;
+        }
+        .library-dream-books > button:hover { background: var(--island-accent-soft); }
+        .library-dream-books b { display: block; color: var(--island-text-muted); font-size: 12px; }
+        .library-dream-books span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+        #library-active-books {
+            position: fixed; z-index: 1500; width: min(260px, calc(100vw - 16px)); box-sizing: border-box;
+            overflow-y: auto; overscroll-behavior: contain; background: var(--island-surface);
+            border: 1px solid var(--island-accent-border); border-radius: 10px; box-shadow: 0 4px 16px rgba(31,54,38,.15);
+        }
+        #library-active-books ul { margin: 0; padding: 4px 10px; list-style: none; }
+        #library-active-books li { padding: 5px 0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+        #library-active-books li + li { border-top: 1px solid var(--island-accent-border); }
+        #library-plan-dialog { box-sizing: border-box; width: min(380px, calc(100vw - 32px)); min-width: 0; max-width: none; margin: auto; }
+        #library-plan-dialog::backdrop { background: rgba(17, 24, 39, .55); }
+        #library-plan-dialog h3 { margin-top: 0; }
+        #library-plan-dialog p { line-height: 1.4; }
+        #library-plan-dialog .modal-actions { display: flex; gap: 8px; }
+        #library-plan-dialog .modal-actions button { flex: 1; margin: 0; }
         .library-subtitle { margin: 0 0 12px; font-size: 13px; color: var(--island-text-muted); }
         .library-add-btn {
             width: auto; margin: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600;
@@ -2594,6 +2631,18 @@
             <div class="modal-actions"><button type="button" id="dream-measure-cancel" class="secondary">Отмена</button><button type="submit" id="dream-measure-save">Сохранить</button></div>
         </form>
     </dialog>
+    <dialog class="modal" id="library-plan-dialog" aria-labelledby="library-plan-title">
+        <form>
+            <h3 id="library-plan-title">План чтения</h3>
+            <p id="library-plan-progress" class="hidden"></p>
+            <p id="library-plan-tip"></p>
+            <label for="library-plan-target">Сколько книг хочешь прочитать?</label>
+            <input id="library-plan-target" type="number" min="1" max="9007199254740991" step="1" inputmode="numeric" placeholder="Без плана" aria-describedby="library-plan-tip">
+            <p id="library-plan-error" class="error hidden" role="alert"></p>
+            <div class="modal-actions"><button type="button" id="library-plan-cancel" class="secondary">Отмена</button><button type="submit">Сохранить</button></div>
+        </form>
+    </dialog>
+    <div id="library-active-books" class="hidden" role="region"><ul></ul></div>
     <div id="port-hint-banner" role="alert">Приложение работает на порту <strong>8000</strong>. Открой: <a href="http://23.172.217.180:8000/index.html" id="port-hint-link">http://23.172.217.180:8000/index.html</a></div>
     <div class="container">
         <h1 id="page-title" class="hidden">Остров исполнения желаний — Личный кабинет</h1>
@@ -2728,6 +2777,13 @@
             <div id="app-menu-area" class="app-menu-area">
             <div id="dreams-title-row" class="dreams-title-row">
                 <div id="app-section-title" style="font-size:13px;font-weight:600;color:#333;">Мои мечты</div>
+                <div id="library-filters" class="library-filters hidden" role="group" aria-label="Фильтры книг">
+                    <button type="button" class="dreams-filter-btn" data-library-filter="all" aria-pressed="true">Все</button>
+                    <button type="button" class="dreams-filter-btn" data-library-filter="planned" aria-pressed="false">План</button>
+                    <button type="button" class="dreams-filter-btn" data-library-filter="reading" aria-pressed="false">Читаю</button>
+                    <button type="button" class="dreams-filter-btn" data-library-filter="finished" aria-pressed="false">Прочитано</button>
+                    <button type="button" id="library-plan-help" class="library-plan-help" aria-label="План чтения">?</button>
+                </div>
                 <div id="dreams-filter" class="dreams-filter hidden" aria-label="Фильтр мечт">
                     <button type="button" class="dreams-filter-btn" data-filter="all" title="Все"><span class="dreams-filter-bg">📋</span><span class="dreams-filter-text">Все</span></button>
                     <button type="button" class="dreams-filter-btn active" data-filter="in_progress" title="В работе"><span class="dreams-filter-bg">☭</span><span class="dreams-filter-text">Сейчас</span></button>
@@ -2956,7 +3012,7 @@
                     <div class="library-head">
                         <button type="button" id="library-add-btn" class="library-add-btn">+ Книга</button>
                     </div>
-                    <p class="library-subtitle">Личный список книг с возможностью привязки к шагам чтения.</p>
+                    <p id="library-subtitle" class="library-subtitle">Личный список книг с возможностью привязки к шагам чтения.</p>
                     <p id="library-error" class="error hidden"></p>
                     <div id="library-sections"></div>
                 </div>
@@ -3640,7 +3696,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">492</span>
+                    <span class="app-version" aria-hidden="true">493</span>
                 </div>
             </footer>
         </div>
@@ -5012,6 +5068,7 @@
             }
         }
         function refreshDreamsDisplay() {
+            closeLibraryActiveBooks();
             var filtered = filterDreamsByFilter(currentUserDreamsCache);
             renderDreamsTable(filtered);
             renderDreamsMobileCards(filtered);
@@ -5096,6 +5153,7 @@
             else if (section === 'showcase') v.classList.add('active');
         }
         function switchMenu(section) {
+            closeLibraryActiveBooks();
             var islandBlock = document.getElementById('island-block');
             if (islandBlock) islandBlock.classList.add('hidden');
             document.getElementById('dreams-block').classList.add('hidden');
@@ -5107,6 +5165,7 @@
             if (db) db.classList.add('hidden');
             var lb = document.getElementById('library-block');
             if (lb) lb.classList.add('hidden');
+            document.getElementById('library-filters').classList.add('hidden');
             var sb = document.getElementById('showcase-block');
             if (sb) sb.classList.add('hidden');
             var nb = document.getElementById('notifications-block');
@@ -5626,11 +5685,96 @@
             }
         }
 
+        var libraryFilter = 'all';
+        var libraryPlanDialog = document.getElementById('library-plan-dialog');
+        var libraryPlanInput = document.getElementById('library-plan-target');
+        var libraryPlanError = document.getElementById('library-plan-error');
+        var libraryFilters = document.getElementById('library-filters');
+
+        function getLibraryPilotDream() {
+            return currentUserDreamsCache.find(function(d) { return d && d.library_reading; });
+        }
+
+        function libraryPlanTip(reading) {
+            if (reading.target == null) return 'Хочешь прочитать больше книг? Поставь свой план чтения';
+            if (reading.read >= reading.target) return 'План выполнен! Поставишь новый план?';
+            var missing = reading.target - reading.total;
+            if (missing <= 0) return 'План не выполнен';
+            var word = { one: 'книгу', few: 'книги', many: 'книг' }[new Intl.PluralRules('ru').select(missing)] || 'книг';
+            return 'Добавь в библиотеку ещё ' + dreamMeasureFullNumber(missing) + ' ' + word;
+        }
+
+        function openLibraryPlanDialog(dream) {
+            if (!dream || !dream.library_reading || libraryPlanDialog.open) return;
+            var reading = dream.library_reading;
+            var progress = document.getElementById('library-plan-progress');
+            progress.textContent = reading.target == null ? '' : reading.read + '/' + reading.target + ' (' + dreamMeasureFullNumber(reading.percent) + '%)';
+            progress.classList.toggle('hidden', reading.target == null);
+            document.getElementById('library-plan-tip').textContent = libraryPlanTip(reading);
+            libraryPlanInput.value = reading.target == null ? '' : reading.target;
+            libraryPlanError.classList.add('hidden');
+            libraryPlanDialog.showModal();
+        }
+
+        libraryFilters.querySelectorAll('[data-library-filter]').forEach(function(button) {
+            button.addEventListener('click', function() {
+                libraryFilter = button.dataset.libraryFilter;
+                renderLibrarySection();
+            });
+        });
+        document.getElementById('library-plan-help').addEventListener('click', function() {
+            openLibraryPlanDialog(getLibraryPilotDream());
+        });
+        document.getElementById('library-plan-cancel').addEventListener('click', function() { libraryPlanDialog.close(); });
+        libraryPlanDialog.querySelector('form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            var dream = getLibraryPilotDream();
+            var target = libraryPlanInput.value === '' ? null : Number(libraryPlanInput.value);
+            if (!currentUser || !dream || (target !== null && (!Number.isSafeInteger(target) || target < 1))) return;
+            var buttons = Array.from(libraryPlanDialog.querySelectorAll('button'));
+            if (buttons.some(function(button) { return button.disabled; })) return;
+            buttons.forEach(function(button) { button.disabled = true; });
+            libraryPlanInput.readOnly = true;
+            libraryPlanError.classList.add('hidden');
+            try {
+                var response = await fetch(API_BASE_URL + '/dreams/' + dream.id + '?user_id=' + currentUser.id, {
+                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ library_reading_target: target })
+                });
+                if (!response.ok) throw new Error('Не удалось сохранить план чтения.');
+                await libraryReloadDreamsCache();
+                libraryPlanDialog.close();
+                refreshDreamsDisplay();
+            } catch (error) {
+                libraryPlanError.textContent = 'Не удалось обновить план чтения. Попробуй ещё раз.';
+                libraryPlanError.classList.remove('hidden');
+            } finally {
+                buttons.forEach(function(button) { button.disabled = false; });
+                libraryPlanInput.readOnly = false;
+            }
+        });
+        libraryPlanDialog.addEventListener('cancel', function(event) {
+            if (libraryPlanInput.readOnly) event.preventDefault();
+        });
+
         function renderLibrarySection() {
             var sectionsEl = document.getElementById('library-sections');
             var errEl = document.getElementById('library-error');
             if (!sectionsEl) return;
             if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+            var pilot = getLibraryPilotDream();
+            libraryFilters.classList.toggle('hidden', !pilot || document.getElementById('library-block').classList.contains('hidden'));
+            document.getElementById('library-subtitle').classList.toggle('hidden', !!pilot);
+            if (pilot) {
+                var gender = currentUser && currentUser.gender;
+                var finishedLabel = gender === 'm' ? 'Прочитал' : (gender === 'f' ? 'Прочитала' : 'Прочитано');
+                libraryFilters.querySelector('[data-library-filter="finished"]').textContent = finishedLabel;
+                libraryFilters.querySelectorAll('[data-library-filter]').forEach(function(button) {
+                    button.setAttribute('aria-pressed', String(libraryFilter === button.dataset.libraryFilter));
+                });
+            } else {
+                libraryFilter = 'all';
+            }
             var books = extractLibraryBooks();
             var groups = [
                 { key: 'planned', title: 'Планирую', statuses: ['planned'] },
@@ -5638,7 +5782,10 @@
                 { key: 'listening', title: 'Слушаю', statuses: ['listening'] },
                 { key: 'finished', title: 'Прочитано', statuses: ['finished'] }
             ];
-            sectionsEl.innerHTML = groups.map(function(g) {
+            sectionsEl.innerHTML = groups.filter(function(group) {
+                return libraryFilter === 'all' || libraryFilter === group.key
+                    || (libraryFilter === 'reading' && group.key === 'listening');
+            }).map(function(g) {
                 var rows = books.filter(function(b) { return g.statuses.indexOf(b.status) >= 0; });
                 var items = rows.length ? rows.map(function(b) {
                     var author = b.author ? (' — ' + escapeHtml(b.author)) : '';
@@ -5672,8 +5819,17 @@
             });
         }
 
+        function getCachedLibraryDream() {
+            return currentUserDreamsCache.find(function(d) { return d && d.library_protected; })
+                || currentUserDreamsCache.find(function(d) { return d && d.rule_code === 'books_reading'; });
+        }
+
         async function ensureLibraryDreamId() {
-            var existing = currentUserDreamsCache.find(function(d) { return d && d.rule_code === 'books_reading'; });
+            var existing = getCachedLibraryDream();
+            if (!existing) {
+                await libraryReloadDreamsCache();
+                existing = getCachedLibraryDream();
+            }
             if (existing && existing.id) return Number(existing.id);
             var createRes = await fetch(API_BASE_URL + '/dreams', {
                 method: 'POST',
@@ -8580,33 +8736,40 @@
             var dlIso = uiDateToIso((deadlineEl && deadlineEl.value || '').trim());
             if ((deadlineEl && deadlineEl.value || '').trim() && !dlIso) { alert('Проверьте формат даты: дд.мм.гг'); return; }
             var body = { title: title, author: (authorEl && authorEl.value || '').trim(), status: statusValue, deadline: dlIso || null };
-            try {
-                var dreamId = libraryDraft.dreamId || await ensureLibraryDreamId();
-                var url = API_BASE_URL + '/dreams/' + dreamId + '/books' + (libraryDraft.bookId ? ('/' + libraryDraft.bookId) : '') + '?user_id=' + currentUser.id;
-                var method = libraryDraft.bookId ? 'PATCH' : 'POST';
-                var bookIdBeforeSave = libraryDraft.bookId;
-                var res = await fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-                if (!res.ok) throw new Error('book_save_failed');
-                var rawSave = await res.json().catch(function() { return {}; });
-                if (libraryModal) closeLibraryBookModal();
-                var snapSave = snapshotBooksReadingLinkedIds();
-                await libraryReloadDreamsCache({ mergeBooksReadingLinksSnapshot: snapSave });
-                if (bookIdBeforeSave && rawSave.book) {
-                    var lidFromPatch = normalizeBookLinkedStepId(rawSave.book.linked_step_id);
-                    var bAfter = getLibraryBookByIds(dreamId, bookIdBeforeSave);
-                    if (lidFromPatch && (!bAfter || !normalizeBookLinkedStepId(bAfter.linked_step_id))) {
-                        patchLibraryBookLinkedStepInCache(dreamId, bookIdBeforeSave, lidFromPatch);
-                        renderLibrarySection();
+            var draft = libraryDraft;
+            await runBusy(librarySaveBtn, 'save:library-book', async function() {
+                try {
+                    var dreamId = draft.dreamId || await ensureLibraryDreamId();
+                    var bookId = draft.bookId;
+                    var url = API_BASE_URL + '/dreams/' + dreamId + '/books' + (bookId ? ('/' + bookId) : '') + '?user_id=' + currentUser.id;
+                    var method = bookId ? 'PATCH' : 'POST';
+                    var res = await fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                    if (!res.ok) throw new Error('book_save_failed');
+                    var rawSave = await res.json().catch(function() { return {}; });
+                    if (libraryModal && libraryDraft === draft) closeLibraryBookModal();
+                    var snapSave = snapshotBooksReadingLinkedIds();
+                    await libraryReloadDreamsCache({ mergeBooksReadingLinksSnapshot: snapSave });
+                    if (bookId && rawSave.book) {
+                        var lidFromPatch = normalizeBookLinkedStepId(rawSave.book.linked_step_id);
+                        var bAfter = getLibraryBookByIds(dreamId, bookId);
+                        if (lidFromPatch && (!bAfter || !normalizeBookLinkedStepId(bAfter.linked_step_id))) {
+                            patchLibraryBookLinkedStepInCache(dreamId, bookId, lidFromPatch);
+                            renderLibrarySection();
+                        }
                     }
+                    /* Поддерживаем связанный шаг, если GET /dreams временно отдал книгу без связи. */
+                } catch (e) {
+                    if (errEl) { errEl.textContent = 'Не удалось сохранить книгу'; errEl.classList.remove('hidden'); }
                 }
-                /* Связь со шагом — в этой же модалке; после «Сохранить» снимок связей + ответ PATCH подмешивают linked_step_id, если GET /dreams отдал книгу без связи. */
-            } catch (e) {
-                if (errEl) { errEl.textContent = 'Не удалось сохранить книгу'; errEl.classList.remove('hidden'); }
-            }
+            });
         });
         if (libraryDeleteBtn) libraryDeleteBtn.addEventListener('click', async function() {
             if (!currentUser || !libraryDraft.dreamId || !libraryDraft.bookId) return;
-            if (!confirm('Удалить книгу?')) return;
+            var pilot = getLibraryPilotDream();
+            var warning = pilot && pilot.id === Number(libraryDraft.dreamId)
+                ? 'Удалить книгу из библиотеки? Если книга прочитана, результат мечты уменьшится на одну книгу.'
+                : 'Удалить книгу?';
+            if (!confirm(warning)) return;
             var errEl = document.getElementById('library-error');
             try {
                 var res = await fetch(API_BASE_URL + '/dreams/' + libraryDraft.dreamId + '/books/' + libraryDraft.bookId + '?user_id=' + currentUser.id, { method: 'DELETE' });
@@ -10699,7 +10862,99 @@
         function dreamMeasureProgress(d) {
             return Math.max(0, Math.min(100, Number(d.progress) || 0));
         }
+        function libraryBookWordRu(count, singular) {
+            return { one: singular, few: 'книги', many: 'книг' }[new Intl.PluralRules('ru').select(count)] || 'книг';
+        }
+        function libraryReadingResultHtml(reading) {
+            return '<strong class="library-dream-result">Прочитано ' + formatNum(reading.read) + ' ' + libraryBookWordRu(reading.read, 'книга')
+                + ' за ' + formatNum(reading.days) + ' ' + ruDaysWord(reading.days) + '</strong>';
+        }
+        function libraryPlanButtonHtml() {
+            return '<button type="button" class="library-plan-help" aria-label="План чтения">?</button>';
+        }
+        function buildLibraryDreamCardHtml(d) {
+            var photo = d.has_photo ? '<img src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="">' : '';
+            var slots = [['reading', 'Читаю'], ['listening', 'Слушаю']].map(function(slot) {
+                var active = (d.books || []).filter(function(book) { return book.status === slot[0]; });
+                if (!active.length) return '<div></div>';
+                var summary = active.length === 1
+                    ? '<b>' + slot[1] + '</b><span>' + escapeHtml(active[0].title) + '</span>'
+                    : '<span>' + slot[1] + ' ' + formatNum(active.length) + ' ' + libraryBookWordRu(active.length, 'книгу') + '</span>';
+                return '<button type="button" data-library-status="' + slot[0] + '" aria-controls="library-active-books" aria-expanded="false">' + summary + '</button>';
+            }).join('');
+            return '<div class="library-dream-body"><div class="library-dream-photo">' + photo + '</div>'
+                + '<div><div class="library-dream-heading"><span>Библиотека</span>' + libraryPlanButtonHtml() + '</div>'
+                + libraryReadingResultHtml(d.library_reading) + '</div><div class="library-dream-books">' + slots + '</div></div>';
+        }
+        var libraryActiveBooks = document.getElementById('library-active-books');
+        var libraryActiveSlot = null;
+
+        function closeLibraryActiveBooks() {
+            if (!libraryActiveSlot) return;
+            libraryActiveSlot.setAttribute('aria-expanded', 'false');
+            libraryActiveSlot = null;
+            libraryActiveBooks.classList.add('hidden');
+            libraryActiveBooks.firstElementChild.replaceChildren();
+        }
+
+        function showLibraryActiveBooks(slot, books) {
+            var section = slot.closest('.library-dream-body');
+            var card = section.closest('.dreams-mobile-card, .dreams-mobile-list-card');
+            var actions = card.querySelector('.card-meta, .dream-semantic-row');
+            var footer = document.querySelector('.app-footer');
+            var header = document.querySelector('.app-sticky-top');
+            var gap = 8;
+            var topLimit = (header ? header.getBoundingClientRect().bottom : 0) + gap;
+            var bottomLimit = Math.min(window.innerHeight, footer ? footer.getBoundingClientRect().top : window.innerHeight) - gap;
+            var slotRect = slot.getBoundingClientRect();
+            var lower = Math.max(slotRect.bottom, actions ? actions.getBoundingClientRect().bottom : slotRect.bottom) + gap;
+            var upper = section.getBoundingClientRect().top - gap;
+            var below = bottomLimit - lower;
+            var above = upper - topLimit;
+            if (Math.max(below, above) < 36) return;
+
+            var list = libraryActiveBooks.firstElementChild;
+            books.forEach(function(book) {
+                var item = document.createElement('li');
+                item.textContent = book.title;
+                list.appendChild(item);
+            });
+            libraryActiveBooks.setAttribute('aria-label', slot.dataset.libraryStatus === 'reading' ? 'Читаю' : 'Слушаю');
+            libraryActiveBooks.classList.remove('hidden');
+            libraryActiveBooks.style.maxHeight = '220px';
+            var belowSlot = below >= Math.min(220, libraryActiveBooks.scrollHeight + 2) || below >= above;
+            libraryActiveBooks.style.maxHeight = Math.min(220, belowSlot ? below : above) + 'px';
+            var bounds = libraryActiveBooks.getBoundingClientRect();
+            libraryActiveBooks.style.left = Math.max(gap, Math.min(slotRect.left, window.innerWidth - gap - bounds.width)) + 'px';
+            libraryActiveBooks.style.top = (belowSlot ? lower : upper - bounds.height) + 'px';
+            libraryActiveBooks.scrollTop = 0;
+            libraryActiveSlot = slot;
+            slot.setAttribute('aria-expanded', 'true');
+        }
+
+        document.addEventListener('click', function(event) {
+            if (libraryActiveBooks.contains(event.target)) return;
+            var slot = event.target.closest('[data-library-status]');
+            var wasOpen = slot && slot === libraryActiveSlot;
+            closeLibraryActiveBooks();
+            if (!slot || wasOpen) return;
+            var dream = getLibraryPilotDream();
+            if (!dream) return;
+            var books = (dream.books || []).filter(function(book) { return book.status === slot.dataset.libraryStatus; });
+            if (books.length) showLibraryActiveBooks(slot, books);
+        });
+        window.addEventListener('resize', closeLibraryActiveBooks);
+        window.addEventListener('scroll', function(event) {
+            if (event.target !== libraryActiveBooks) closeLibraryActiveBooks();
+        }, { capture: true, passive: true });
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape' && libraryActiveSlot) closeLibraryActiveBooks();
+        });
         function buildDreamCardProgressHtml(d, canUpdate) {
+            if (d && d.library_reading) {
+                return '<div class="dream-result-row">' + libraryReadingResultHtml(d.library_reading)
+                    + (canUpdate ? libraryPlanButtonHtml() : '') + '</div>';
+            }
             if (!d || !d.measure_enabled || d.measure_current == null || d.measure_target == null) return '';
             var unit = dreamMeasureUnit(d);
             var toText = unit === '₽' ? formatShowcasePrice : dreamMeasureFullNumber;
@@ -10712,6 +10967,12 @@
         }
         function wireDreamMeasureUpdate(card, dream) {
             if (!card) return;
+            var planHelp = card.querySelector('.library-plan-help');
+            if (planHelp) planHelp.addEventListener('click', function(ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                openLibraryPlanDialog(getLibraryPilotDream());
+            });
             var button = card.querySelector('.dream-measure-update');
             if (!button) return;
             button.addEventListener('click', function(ev) {
@@ -10948,7 +11209,9 @@
                 wireDreamMeasureUpdate(tr, d);
                 tbodyEl.appendChild(tr);
                 wireDreamRestoreButtons(tr);
-                tr.querySelector('.dream-edit-btn').addEventListener('click', function(ev) { ev.stopPropagation(); openEditDreamModal(d); });
+                var editBtn = tr.querySelector('.dream-edit-btn');
+                if (d.library_reading) editBtn.remove();
+                else editBtn.addEventListener('click', function(ev) { ev.stopPropagation(); openEditDreamModal(d); });
                 var eyeBtn = tr.querySelector('.dream-eye');
                 eyeBtn.addEventListener('click', function(ev) {
                     ev.preventDefault();
@@ -11160,8 +11423,8 @@
                 card.className = 'dreams-mobile-card';
                 card.dataset.dreamId = dreamId;
                 var mobileOwnerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id) || '';
-                var progressHtml = (d && d.measure_enabled) ? buildDreamCardProgressHtml(d, true) : '';
-                card.innerHTML = buildDreamPhotoHeroHtml(d, '') + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price) + buildDreamSemanticStepsHtml(steps);
+                var progressHtml = buildDreamCardProgressHtml(d, true);
+                card.innerHTML = (d.library_reading ? buildLibraryDreamCardHtml(d) + dreamRestoreButtonHtml(dreamId) : buildDreamPhotoHeroHtml(d, '') + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price)) + buildDreamSemanticStepsHtml(steps);
                 wireDreamRestoreButtons(card);
                 wireDreamMeasureUpdate(card, d);
                 track.appendChild(card);
@@ -11244,12 +11507,16 @@
                 var thumbHtml = canEdit ? '<button type="button" class="dream-list-photo-slot' + (d.has_photo && d.image_url ? '' : ' dream-list-photo-empty') + '" aria-label="' + (d.has_photo ? 'Заменить фото' : 'Добавить фото') + '">' + photoInner + '</button>' : '<div class="dream-list-photo-slot' + (d.has_photo && d.image_url ? '' : ' dream-list-photo-empty') + '">' + photoInner + '</div>';
                 var stepsTrigger = stepsCount
                     ? '<span class="card-steps-count"><span class="card-steps-trigger" data-dream-id="' + dreamId + '">' + stepsCountWordRu(stepsCount) + '</span></span>' : '';
+                var deleteButton = d.library_protected ? '' : '<button type="button" class="dream-delete-btn" title="Удалить">✕</button>';
                 var meta = stepsTrigger || canEdit
-                    ? '<div class="card-meta">' + stepsTrigger + (canEdit ? '<div class="card-meta-right">' + addStepLink + '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button><button type="button" class="dream-delete-btn" title="Удалить">✕</button></div>' : '') + '</div>' : '';
+                    ? '<div class="card-meta">' + stepsTrigger + (canEdit ? '<div class="card-meta-right">' + addStepLink + '<button type="button" class="dream-edit-btn" title="Редактирование">✏️</button>' + deleteButton + '</div>' : '') + '</div>' : '';
                 var price = formatShowcasePrice(d.price);
                 var priceHtml = price ? '<div class="dream-list-price" title="Стоимость исполнения">' + escapeHtml(price) + '</div>' : '';
                 var details = buildDreamCardProgressHtml(d, canEdit) + meta;
-                card.innerHTML = '<div class="dream-list-grid">' + thumbHtml + '<div class="dream-list-main"><div class="dream-list-heading"><span class="card-text">' + escapeHtml(text) + '</span>' + buildDreamReactionCountsHtml(d) + '</div>' + dreamRestoreButtonHtml(dreamId) + '</div>' + priceHtml + (details ? '<div class="dream-list-details">' + details + '</div>' : '') + '</div><div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
+                var cardBody = d.library_reading
+                    ? buildLibraryDreamCardHtml(d) + dreamRestoreButtonHtml(dreamId) + '<div class="card-meta">' + stepsTrigger + '<div class="card-meta-right">' + addStepLink + '</div></div>'
+                    : '<div class="dream-list-grid">' + thumbHtml + '<div class="dream-list-main"><div class="dream-list-heading"><span class="card-text">' + escapeHtml(text) + '</span>' + buildDreamReactionCountsHtml(d) + '</div>' + dreamRestoreButtonHtml(dreamId) + '</div>' + priceHtml + (details ? '<div class="dream-list-details">' + details + '</div>' : '') + '</div>';
+                card.innerHTML = cardBody + '<div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
                 listEl.appendChild(card);
                 wireDreamRestoreButtons(card);
                 wireDreamMeasureUpdate(card, d);
@@ -11291,8 +11558,10 @@
                             }
                         });
                     }
-                    card.querySelector('.dream-edit-btn').addEventListener('click', function(ev) { ev.stopPropagation(); openEditDreamModal(d); });
-                    card.querySelector('.dream-delete-btn').addEventListener('click', function(ev) { ev.stopPropagation(); deleteDreamDirect(dreamId); });
+                    var editBtn = card.querySelector('.dream-edit-btn');
+                    if (editBtn) editBtn.addEventListener('click', function(ev) { ev.stopPropagation(); openEditDreamModal(d); });
+                    var deleteBtn = card.querySelector('.dream-delete-btn');
+                    if (deleteBtn) deleteBtn.addEventListener('click', function(ev) { ev.stopPropagation(); deleteDreamDirect(dreamId); });
                     var isFinCat = !!(d.category_obj && d.category_obj.code === 'finance');
                     var addStepBtn = card.querySelector('.card-steps-add');
                     if (addStepBtn) addStepBtn.addEventListener('click', function(ev) {
@@ -11320,8 +11589,10 @@
             });
         }
         async function deleteDreamDirect(dreamId) {
+            var dreams = dreamEditContext.viewerId != null ? buddyDreamsCache : currentUserDreamsCache;
+            if (dreams.some(function(d) { return d && d.id == dreamId && d.library_protected; })) return;
             if (!confirm('Удалить эту мечту? Шаги мечты тоже будут удалены.')) return;
-            var filtered = dreamEditContext.viewerId != null ? filterDreamsByFilter(buddyDreamsCache) : filterDreamsByFilter(currentUserDreamsCache);
+            var filtered = filterDreamsByFilter(dreams);
             var idx = filtered.findIndex(function(d) { return d.id == dreamId; });
             if (idx >= 0) currentIndexToRestoreAfterRefresh = idx;
             try {
@@ -11530,11 +11801,13 @@
             var priceEl = document.getElementById('edit-dream-price');
             if (priceEl) priceEl.value = d.price == null ? '' : d.price;
             document.getElementById('edit-dream-product-url').value = d.product_url || '';
-            document.getElementById('edit-dream-measure-enabled').checked = !!d.measure_enabled;
+            var measureToggle = document.getElementById('edit-dream-measure-enabled');
+            measureToggle.closest('label').style.display = d.library_reading ? 'none' : '';
+            measureToggle.checked = !d.library_reading && !!d.measure_enabled;
             document.getElementById('edit-dream-measure-unit').value = d.measure_unit || '';
             document.getElementById('edit-dream-measure-current').value = d.measure_current == null ? '' : d.measure_current;
             document.getElementById('edit-dream-measure-target').value = d.measure_target == null ? '' : d.measure_target;
-            setDreamMeasureFields('edit', !!d.measure_enabled);
+            setDreamMeasureFields('edit', measureToggle.checked);
             dreamEditPendingInitial = d.measure_initial == null ? null : Number(d.measure_initial);
             document.getElementById('edit-dream-fix-initial').classList.toggle('hidden', !d.measure_enabled || d.measure_initial == null);
             dreamEditOriginalPublic = d.is_public !== false;
@@ -11548,6 +11821,7 @@
             setVisibilityToggleState('edit-dream-visibility-toggle', isPrivate);
             initVisibilityToggle('edit-dream-visibility-toggle');
             document.getElementById('edit-dream-error').classList.add('hidden');
+            document.getElementById('btn-delete-dream').classList.toggle('hidden', !!d.library_protected);
             var archiveBtn = document.getElementById('btn-archive-dream');
             if (archiveBtn) {
                 var alreadyArchived = dreamIsArchived(d);
@@ -11627,9 +11901,10 @@
             });
         })();
         async function deleteDreamFromModal() {
+            var delBtn = document.getElementById('btn-delete-dream');
+            if (delBtn && delBtn.classList.contains('hidden')) return;
             if (!confirm('Удалить эту мечту? Шаги мечты тоже будут удалены.')) return;
             var dreamId = parseInt(document.getElementById('edit-dream-id').value, 10);
-            var delBtn = document.getElementById('btn-delete-dream');
             var saveBtn = document.getElementById('btn-submit-edit-dream');
             if (delBtn) delBtn.disabled = true;
             if (saveBtn) saveBtn.disabled = true;

@@ -626,6 +626,12 @@ class DreamCreate(BaseModel):
     measure_current: Optional[Decimal] = None
     measure_target: Optional[Decimal] = None
 
+LIBRARY_PILOT_OWNER_ID = 1
+LIBRARY_PILOT_DREAM_ID = 269
+LIBRARY_PILOT_READING_START = date(2026, 1, 1)
+LIBRARY_MAX_READING_TARGET = 9_007_199_254_740_991  # Exact integer in the browser.
+
+
 class DreamUpdate(BaseModel):
     dream: Optional[str] = None
     status_id: Optional[int] = None
@@ -643,6 +649,7 @@ class DreamUpdate(BaseModel):
     measure_target: Optional[Decimal] = None
     confirm_incomplete_measure: Optional[bool] = None
     archived: Optional[bool] = None
+    library_reading_target: Optional[int] = Field(default=None, strict=True, gt=0, le=LIBRARY_MAX_READING_TARGET)
 
 
 class MeasureUpdate(BaseModel):
@@ -2499,7 +2506,15 @@ def _resolve_editor_and_check_dream(cur, dream_id: int, user_id: int, viewer_id:
         raise HTTPException(status_code=403, detail="Нет права редактировать эту мечту")
     return owner_id
 
-def _build_dream_item(row, steps_by_dream, books_by_dream=None):
+def _is_protected_library_dream(dream_id, owner_id):
+    return dream_id == LIBRARY_PILOT_DREAM_ID and owner_id == LIBRARY_PILOT_OWNER_ID
+
+
+def _is_library_reading_pilot(dream_id, owner_id):
+    return _is_protected_library_dream(dream_id, owner_id) and os.getenv("ISLAND_LIBRARY_PILOT", "1") == "1"
+
+
+def _build_dream_item(row, steps_by_dream, books_by_dream=None, *, owner_id=None, is_owner=False):
     """Собирает один элемент для ответа GET /dreams из строки БД."""
     dream_id = row["id"]
     title = (row.get("dream") or "").strip()
@@ -2542,7 +2557,7 @@ def _build_dream_item(row, steps_by_dream, books_by_dream=None):
 
     has_photo = bool((row.get("image_url") or "").strip())
     photo_url = f"/dreams/{dream_id}/photo" if has_photo else None
-    return {
+    item = {
         "id": dream_id,
         "title": title,
         "dream": dream_text,
@@ -2574,6 +2589,24 @@ def _build_dream_item(row, steps_by_dream, books_by_dream=None):
         "books": books,
         "archived": bool(row.get("archived")),
     }
+    if _is_protected_library_dream(dream_id, owner_id):
+        item["library_protected"] = True
+    settings = row.get("settings")
+    if (
+        is_owner and _is_library_reading_pilot(dream_id, owner_id)
+        and row.get("rule_code") == "books_reading"
+        and isinstance(settings, dict) and settings.get("library_mode") is True
+    ):
+        target = settings.get("reading_target")
+        if type(target) is not int or not 0 < target <= LIBRARY_MAX_READING_TARGET:
+            target = None
+        read = sum(book["status"] == "finished" for book in books)
+        item["library_reading"] = {
+            "total": len(books), "read": read, "target": target,
+            "percent": min(100, round(100 * read / target, 2)) if target else None,
+            "days": max(0, (moscow_today() - LIBRARY_PILOT_READING_START).days + 1),
+        }
+    return item
 
 
 DREAM_PHOTO_EXTENSIONS = frozenset((".jpg", ".jpeg", ".png", ".webp"))
@@ -2666,6 +2699,8 @@ def upload_dream_photo(
                 raise HTTPException(status_code=404, detail="Мечта не найдена")
             if not _can_edit_lk(cur, actor_id, int(dream["user_id"])):
                 raise HTTPException(status_code=403, detail="Нет права менять фото этой мечты")
+            if _is_library_reading_pilot(dream_id, dream["user_id"]):
+                raise HTTPException(status_code=409, detail="Изображение библиотеки защищено")
             old_path = _dream_photo_file(dream.get("image_url"))
             temp_path.write_bytes(content)
             temp_path.replace(new_path)
@@ -2716,6 +2751,8 @@ def delete_dream_photo(dream_id: int, request: Request):
                 raise HTTPException(status_code=404, detail="Мечта не найдена")
             if not _can_edit_lk(cur, actor_id, int(dream["user_id"])):
                 raise HTTPException(status_code=403, detail="Нет права удалять фото этой мечты")
+            if _is_library_reading_pilot(dream_id, dream["user_id"]):
+                raise HTTPException(status_code=409, detail="Изображение библиотеки защищено")
             photo_path = _dream_photo_file(dream.get("image_url"))
             cur.execute("UPDATE dreams SET image_url = NULL WHERE id = %s", (dream_id,))
             conn.commit()
@@ -3873,7 +3910,11 @@ def get_dreams(
             steps_by_dream = _load_steps(cur, dream_ids, include_deleted=bool(include_deleted))
             dream_ids_books = [r["id"] for r in dreams_rows if r.get("rule_code") == "books_reading"]
             books_by_dream = _load_books(cur, dream_ids_books) if dream_ids_books else {}
-            result = [_build_dream_item(row, steps_by_dream, books_by_dream) for row in dreams_rows]
+            result = [
+                _build_dream_item(row, steps_by_dream, books_by_dream,
+                                  owner_id=user_id, is_owner=viewer_id == user_id)
+                for row in dreams_rows
+            ]
             dreams_fulfilled_count = 0
             dreams_fulfilled_times = 0
             dreams_fulfilled_by_me = 0
@@ -4083,7 +4124,9 @@ def update_dream_measure(dream_id: int, body: MeasureUpdate, user_id: int, viewe
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            if _is_library_reading_pilot(dream_id, owner_id):
+                raise HTTPException(status_code=409, detail="Результат этой мечты определяется по книгам библиотеки")
             editor_id = viewer_id if viewer_id is not None else user_id
             cur.execute(
                 """SELECT measure_enabled, measure_unit, measure_initial, measure_current, measure_target
@@ -4361,6 +4404,35 @@ def update_dream(
             owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
             editor_id = viewer_id if viewer_id is not None else user_id
             payload = body.model_dump(exclude_unset=True)
+            if "library_reading_target" in payload:
+                if not _is_library_reading_pilot(dream_id, owner_id) or _require_session_user(request, editor_id) != owner_id:
+                    raise HTTPException(status_code=403, detail="План чтения доступен только владельцу библиотеки")
+                if len(payload) != 1:
+                    raise HTTPException(status_code=400, detail="План чтения сохраняется отдельно")
+                target = payload["library_reading_target"]
+                cur.execute(
+                    """UPDATE dreams SET settings = CASE
+                           WHEN %s::bigint IS NULL THEN settings - 'reading_target'
+                           ELSE jsonb_set(settings, '{reading_target}', to_jsonb(%s::bigint))
+                       END
+                       WHERE id = %s AND user_id = %s AND rule_code = 'books_reading'
+                         AND settings @> '{"library_mode": true}'::jsonb""",
+                    (target, target, dream_id, owner_id),
+                )
+                if not cur.rowcount:
+                    raise HTTPException(status_code=409, detail="Мечта не связана с библиотекой")
+                conn.commit()
+                return {"ok": True, "library_reading_target": target}
+            if _is_protected_library_dream(dream_id, owner_id) and ("rule_code" in payload or "settings" in payload):
+                raise HTTPException(status_code=409, detail="Связь этой мечты с библиотекой защищена")
+            if _is_library_reading_pilot(dream_id, owner_id) and {"dream", "price", "deadline", "category_id", "product_url"}.intersection(payload):
+                raise HTTPException(status_code=409, detail="Параметры служебной мечты защищены")
+            if _is_library_reading_pilot(dream_id, owner_id) and (
+                payload.get("measure_enabled") is True or any(payload.get(key) is not None for key in (
+                    "measure_unit", "measure_initial", "measure_current", "measure_target",
+                ))
+            ):
+                raise HTTPException(status_code=409, detail="Результат этой мечты определяется по книгам библиотеки")
             confirm_incomplete = bool(payload.pop("confirm_incomplete_measure", False))
             if "archived" in payload:
                 payload["archived"] = bool(payload["archived"])
@@ -4526,7 +4598,9 @@ def delete_dream(dream_id: int, user_id: int, viewer_id: Optional[int] = None):
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            if _is_protected_library_dream(dream_id, owner_id):
+                raise HTTPException(status_code=409, detail="Библиотеку нельзя удалить: в ней хранятся книги")
             cur.execute("SELECT image_url FROM dreams WHERE id = %s", (dream_id,))
             dream = cur.fetchone()
             photo_path = _dream_photo_file(dream.get("image_url")) if dream else None
@@ -5343,8 +5417,11 @@ def create_dream_book(dream_id: int, body: DreamBookCreate, user_id: int, viewer
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
             status = _normalize_book_status(body.status)
+            finished_at = body.finished_at or None
+            if _is_library_reading_pilot(dream_id, owner_id):
+                finished_at = moscow_today() if status == "finished" else None
             linked_step_id = body.linked_step_id if (body.linked_step_id and body.linked_step_id > 0) else None
             if status == "finished":
                 linked_step_id = None
@@ -5360,7 +5437,7 @@ def create_dream_book(dream_id: int, body: DreamBookCreate, user_id: int, viewer
                         status,
                         body.started_at if body.started_at else None,
                         body.deadline if body.deadline else None,
-                        body.finished_at if body.finished_at else None,
+                        finished_at,
                         linked_step_id,
                     ),
                 )
@@ -5377,7 +5454,7 @@ def create_dream_book(dream_id: int, body: DreamBookCreate, user_id: int, viewer
                         status,
                         body.started_at if body.started_at else None,
                         body.deadline if body.deadline else None,
-                        body.finished_at if body.finished_at else None,
+                        finished_at,
                     ),
                 )
             row = cur.fetchone()
@@ -5409,7 +5486,8 @@ def update_dream_book(dream_id: int, book_id: int, body: DreamBookUpdate, user_i
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
+            library_pilot = _is_library_reading_pilot(dream_id, owner_id)
             updates, vals = [], []
             status_to_set = None
             if body.title is not None:
@@ -5428,7 +5506,10 @@ def update_dream_book(dream_id: int, book_id: int, body: DreamBookUpdate, user_i
             if body.deadline is not None:
                 updates.append("deadline = %s")
                 vals.append(body.deadline if body.deadline else None)
-            if body.finished_at is not None:
+            if library_pilot and status_to_set == "finished":
+                updates.append("finished_at = CASE WHEN status IS DISTINCT FROM 'finished' THEN %s ELSE finished_at END")
+                vals.append(moscow_today())
+            elif not library_pilot and body.finished_at is not None:
                 updates.append("finished_at = %s")
                 vals.append(body.finished_at if body.finished_at else None)
             body_dump = body.model_dump(exclude_unset=True) if hasattr(body, "model_dump") else body.dict(exclude_unset=True)
@@ -6365,6 +6446,13 @@ def admin_delete_user(user_id: int):
     try:
         conn = get_db_connection()
         with conn.cursor() as cur:
+            if user_id == LIBRARY_PILOT_OWNER_ID:
+                cur.execute(
+                    "SELECT 1 FROM dreams WHERE id = %s AND user_id = %s",
+                    (LIBRARY_PILOT_DREAM_ID, user_id),
+                )
+                if cur.fetchone():
+                    raise HTTPException(status_code=409, detail="Удаление аккаунта затронет защищённую библиотеку")
             cur.execute("DELETE FROM users WHERE id = %s RETURNING id", (user_id,))
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404, detail="Пользователь не найден")
