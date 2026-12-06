@@ -505,8 +505,8 @@
         .library-filters .dreams-filter-btn[aria-pressed="true"] { background: var(--island-accent); color: #fff; opacity: 1; }
         .library-plan-help, .library-filters .library-plan-help { min-width: 32px; background: #ffd766; color: #4e3600; border-color: transparent; }
         .library-dream-card { cursor: pointer; }
-        .library-dream-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; }
-        .library-dream-body > .app-header-bell-icon { font-size: 24px; line-height: 32px; }
+        .library-dream-cover { display: grid; place-items: center; container-type: inline-size; }
+        .library-dream-cover > .app-header-bell-icon { font-size: 48px; font-size: 72cqw; line-height: 1; }
         .library-dream-open { width: auto; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
         .library-dream-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
         .library-dream-result { display: block; font-size: clamp(11px, 3.2vw, 13px); white-space: nowrap; overflow-x: auto; }
@@ -3726,7 +3726,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">496</span>
+                    <span class="app-version" aria-hidden="true">497</span>
                 </div>
             </footer>
         </div>
@@ -10891,7 +10891,9 @@
                 if (currentUser) switchMenu('library');
             });
         }
-        function buildLibraryDreamCardHtml(d) {
+        function buildLibraryDreamCardHtml(d, listView) {
+            var coverClass = listView ? 'dream-list-photo-slot' : 'dream-photo-hero';
+            var cover = '<div class="' + coverClass + ' library-dream-cover"><span class="app-header-bell-icon" aria-hidden="true">📚</span></div>';
             var slots = [['reading', 'Читаю'], ['listening', 'Слушаю']].map(function(slot) {
                 var active = (d.books || []).filter(function(book) { return book.status === slot[0]; });
                 if (!active.length) return '<div></div>';
@@ -10902,8 +10904,8 @@
                 var summary = slot[1] + ' ' + formatNum(active.length) + ' ' + libraryBookWordRu(active.length, 'книгу');
                 return '<button type="button" data-library-status="' + slot[0] + '" aria-controls="library-active-books" aria-expanded="false">' + summary + '</button>';
             }).join('');
-            return '<div class="library-dream-body"><span class="app-header-bell-icon" aria-hidden="true">📚</span>'
-                + '<div><div class="library-dream-heading"><button type="button" class="library-dream-open">Библиотека</button>' + libraryCardHelpButtonHtml() + '</div>'
+            var body = listView ? '<div class="library-dream-body dream-list-grid">' + cover : cover + '<div class="library-dream-body">';
+            return body + '<div class="dream-list-main"><div class="library-dream-heading"><button type="button" class="library-dream-open">Библиотека</button>' + libraryCardHelpButtonHtml() + '</div>'
                 + libraryReadingResultHtml(d.library_reading) + '</div><div class="library-dream-books">' + slots + '</div></div>';
         }
         var libraryActiveBooks = document.getElementById('library-active-books');
@@ -11463,7 +11465,7 @@
                 var mobileOwnerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id) || '';
                 var progressHtml = buildDreamCardProgressHtml(d, true);
                 if (d.library_reading) wireLibraryDreamCard(card);
-                card.innerHTML = (d.library_reading ? buildLibraryDreamCardHtml(d) + dreamRestoreButtonHtml(dreamId) : buildDreamPhotoHeroHtml(d, '') + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price)) + buildDreamSemanticStepsHtml(steps);
+                card.innerHTML = (d.library_reading ? buildLibraryDreamCardHtml(d, false) + dreamRestoreButtonHtml(dreamId) : buildDreamPhotoHeroHtml(d, '') + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price)) + buildDreamSemanticStepsHtml(steps);
                 wireDreamRestoreButtons(card);
                 wireDreamMeasureUpdate(card, d);
                 track.appendChild(card);
@@ -11552,7 +11554,7 @@
                 var details = buildDreamCardProgressHtml(d, canEdit) + meta;
                 if (d.library_reading) wireLibraryDreamCard(card);
                 var cardBody = d.library_reading
-                    ? buildLibraryDreamCardHtml(d) + dreamRestoreButtonHtml(dreamId) + '<div class="card-meta">' + stepsTrigger + '<div class="card-meta-right">' + addStepLink + '</div></div>'
+                    ? buildLibraryDreamCardHtml(d, true) + dreamRestoreButtonHtml(dreamId) + '<div class="card-meta">' + stepsTrigger + '<div class="card-meta-right">' + addStepLink + '</div></div>'
                     : '<div class="dream-list-grid">' + thumbHtml + '<div class="dream-list-main"><div class="dream-list-heading"><span class="card-text">' + escapeHtml(text) + '</span>' + buildDreamReactionCountsHtml(d) + '</div>' + dreamRestoreButtonHtml(dreamId) + '</div>' + priceHtml + (details ? '<div class="dream-list-details">' + details + '</div>' : '') + '</div>';
                 card.innerHTML = cardBody + '<div class="card-accordion hidden" id="list-accordion-' + dreamId + '" data-dream-id="' + dreamId + '">' + accordionContent + '</div>';
                 listEl.appendChild(card);
