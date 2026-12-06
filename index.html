@@ -509,22 +509,23 @@
         .library-dream-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
         .library-dream-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
         .library-dream-result { display: block; font-size: clamp(11px, 3.2vw, 13px); white-space: nowrap; overflow-x: auto; }
-        .library-dream-books { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; grid-auto-rows: 46px; }
+        .library-dream-books { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; grid-auto-rows: 32px; }
         .library-dream-books > button {
             min-width: 0; margin: 0; padding: 0; border: 0; box-shadow: none;
             color: inherit; background: transparent; text-align: left; opacity: 1; font-size: 13px;
         }
         .library-dream-books > button:hover { background: var(--island-accent-soft); }
-        .library-dream-books b { display: block; color: var(--island-text-muted); font-size: 12px; line-height: 14px; }
+        .library-dream-books b { color: var(--island-text-muted); font-size: 12px; }
         .library-dream-book-title {
             height: 32px; overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain;
             font-size: 13px; line-height: 16px; scrollbar-width: thin;
         }
-        #library-active-books {
-            position: fixed; z-index: 1500; width: min(260px, calc(100vw - 16px)); box-sizing: border-box;
-            overflow-y: auto; overscroll-behavior: contain; background: var(--island-surface);
+        #library-active-books, #library-card-help-note {
+            position: fixed; z-index: 1500; box-sizing: border-box; background: var(--island-surface);
             border: 1px solid var(--island-accent-border); border-radius: 10px; box-shadow: 0 4px 16px rgba(31,54,38,.15);
         }
+        #library-active-books { width: min(260px, calc(100vw - 16px)); overflow-y: auto; overscroll-behavior: contain; }
+        #library-card-help-note { width: max-content; max-width: calc(100vw - 16px); padding: 5px 10px; font-size: 13px; line-height: 18px; }
         #library-active-books ul { margin: 0; padding: 4px 10px; list-style: none; }
         #library-active-books li { padding: 5px 0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
         #library-active-books li + li { border-top: 1px solid var(--island-accent-border); }
@@ -2646,6 +2647,7 @@
         </form>
     </dialog>
     <div id="library-active-books" class="hidden" role="region"><ul></ul></div>
+    <div id="library-card-help-note" class="hidden" role="status">Всё идёт по плану! 🌱</div>
     <div id="port-hint-banner" role="alert">Приложение работает на порту <strong>8000</strong>. Открой: <a href="http://23.172.217.180:8000/index.html" id="port-hint-link">http://23.172.217.180:8000/index.html</a></div>
     <div class="container">
         <h1 id="page-title" class="hidden">Остров исполнения желаний — Личный кабинет</h1>
@@ -3699,7 +3701,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">494</span>
+                    <span class="app-version" aria-hidden="true">495</span>
                 </div>
             </footer>
         </div>
@@ -5071,7 +5073,7 @@
             }
         }
         function refreshDreamsDisplay() {
-            closeLibraryActiveBooks();
+            closeLibraryPopup();
             var filtered = filterDreamsByFilter(currentUserDreamsCache);
             renderDreamsTable(filtered);
             renderDreamsMobileCards(filtered);
@@ -5156,7 +5158,7 @@
             else if (section === 'showcase') v.classList.add('active');
         }
         function switchMenu(section) {
-            closeLibraryActiveBooks();
+            closeLibraryPopup();
             var islandBlock = document.getElementById('island-block');
             if (islandBlock) islandBlock.classList.add('hidden');
             document.getElementById('dreams-block').classList.add('hidden');
@@ -10873,7 +10875,7 @@
                 + ' за ' + formatNum(reading.days) + ' ' + ruDaysWord(reading.days) + '</strong>';
         }
         function libraryCardHelpButtonHtml() {
-            return '<button type="button" class="library-plan-help" aria-label="Подсказка о библиотеке">?</button>';
+            return '<button type="button" class="library-plan-help" data-library-card-help aria-label="Подсказка о библиотеке" aria-controls="library-card-help-note" aria-expanded="false">?</button>';
         }
         function buildLibraryDreamCardHtml(d) {
             var photo = d.has_photo ? '<img src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="">' : '';
@@ -10881,8 +10883,8 @@
                 var active = (d.books || []).filter(function(book) { return book.status === slot[0]; });
                 if (!active.length) return '<div></div>';
                 if (active.length === 1) {
-                    return '<div><b>' + slot[1] + '</b><div class="library-dream-book-title" tabindex="0">'
-                        + escapeHtml(active[0].title) + '</div></div>';
+                    return '<div class="library-dream-book-title" tabindex="0"><b>' + slot[1] + ':</b> '
+                        + escapeHtml(active[0].title) + '</div>';
                 }
                 var summary = slot[1] + ' ' + formatNum(active.length) + ' ' + libraryBookWordRu(active.length, 'книгу');
                 return '<button type="button" data-library-status="' + slot[0] + '" aria-controls="library-active-books" aria-expanded="false">' + summary + '</button>';
@@ -10892,14 +10894,32 @@
                 + libraryReadingResultHtml(d.library_reading) + '</div><div class="library-dream-books">' + slots + '</div></div>';
         }
         var libraryActiveBooks = document.getElementById('library-active-books');
-        var libraryActiveSlot = null;
+        var libraryCardHelpNote = document.getElementById('library-card-help-note');
+        var libraryPopupTrigger = null;
 
-        function closeLibraryActiveBooks() {
-            if (!libraryActiveSlot) return;
-            libraryActiveSlot.setAttribute('aria-expanded', 'false');
-            libraryActiveSlot = null;
+        function closeLibraryPopup() {
+            if (!libraryPopupTrigger) return;
+            libraryPopupTrigger.setAttribute('aria-expanded', 'false');
+            libraryPopupTrigger = null;
             libraryActiveBooks.classList.add('hidden');
             libraryActiveBooks.firstElementChild.replaceChildren();
+            libraryCardHelpNote.classList.add('hidden');
+        }
+
+        function showLibraryCardHelp(trigger) {
+            var edge = 8;
+            var gap = 4;
+            var anchor = trigger.getBoundingClientRect();
+            var header = document.querySelector('.app-sticky-top');
+            var topLimit = Math.max(edge, header ? header.getBoundingClientRect().bottom : 0);
+            libraryCardHelpNote.classList.remove('hidden');
+            var bounds = libraryCardHelpNote.getBoundingClientRect();
+            var top = anchor.top - gap - bounds.height;
+            if (top < topLimit) top = anchor.bottom + gap;
+            libraryCardHelpNote.style.top = Math.max(edge, Math.min(top, window.innerHeight - edge - bounds.height)) + 'px';
+            libraryCardHelpNote.style.left = Math.max(edge, Math.min(anchor.right - bounds.width, window.innerWidth - edge - bounds.width)) + 'px';
+            libraryPopupTrigger = trigger;
+            trigger.setAttribute('aria-expanded', 'true');
         }
 
         function showLibraryActiveBooks(slot, books) {
@@ -10933,27 +10953,33 @@
             libraryActiveBooks.style.left = Math.max(gap, Math.min(slotRect.left, window.innerWidth - gap - bounds.width)) + 'px';
             libraryActiveBooks.style.top = (belowSlot ? lower : upper - bounds.height) + 'px';
             libraryActiveBooks.scrollTop = 0;
-            libraryActiveSlot = slot;
+            libraryPopupTrigger = slot;
             slot.setAttribute('aria-expanded', 'true');
         }
 
         document.addEventListener('click', function(event) {
-            if (libraryActiveBooks.contains(event.target)) return;
-            var slot = event.target.closest('[data-library-status]');
-            var wasOpen = slot && slot === libraryActiveSlot;
-            closeLibraryActiveBooks();
-            if (!slot || wasOpen) return;
+            if (libraryActiveBooks.contains(event.target) || libraryCardHelpNote.contains(event.target)) return;
+            var trigger = event.target instanceof Element ? event.target.closest('[data-library-status], [data-library-card-help]') : null;
+            var wasOpen = trigger && trigger === libraryPopupTrigger;
+            closeLibraryPopup();
+            if (!trigger) return;
+            if (trigger.hasAttribute('data-library-card-help')) {
+                event.stopPropagation();
+                if (!wasOpen) showLibraryCardHelp(trigger);
+                return;
+            }
+            if (wasOpen) return;
             var dream = getLibraryPilotDream();
             if (!dream) return;
-            var books = (dream.books || []).filter(function(book) { return book.status === slot.dataset.libraryStatus; });
-            if (books.length > 1) showLibraryActiveBooks(slot, books);
+            var books = (dream.books || []).filter(function(book) { return book.status === trigger.dataset.libraryStatus; });
+            if (books.length > 1) showLibraryActiveBooks(trigger, books);
         }, { capture: true });
-        window.addEventListener('resize', closeLibraryActiveBooks);
+        window.addEventListener('resize', closeLibraryPopup);
         window.addEventListener('scroll', function(event) {
-            if (event.target !== libraryActiveBooks) closeLibraryActiveBooks();
+            if (event.target !== libraryActiveBooks) closeLibraryPopup();
         }, { capture: true, passive: true });
         document.addEventListener('keydown', function(event) {
-            if (event.key === 'Escape' && libraryActiveSlot) closeLibraryActiveBooks();
+            if (event.key === 'Escape' && libraryPopupTrigger) closeLibraryPopup();
         });
         function buildDreamCardProgressHtml(d, canUpdate) {
             if (d && d.library_reading) {
@@ -10972,12 +10998,6 @@
         }
         function wireDreamMeasureUpdate(card, dream) {
             if (!card) return;
-            var libraryHelp = card.querySelector('.library-plan-help');
-            if (libraryHelp) libraryHelp.addEventListener('click', function(ev) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                showDreamNotice('Всё идёт по плану! 🌱');
-            });
             var button = card.querySelector('.dream-measure-update');
             if (!button) return;
             button.addEventListener('click', function(ev) {
