@@ -307,7 +307,7 @@
         #modal-archive-dream { z-index: 140; }
         #modal-archive-dream > .modal { width: min(420px, calc(100vw - 32px)); min-width: 0; box-sizing: border-box; }
         #modal-archive-dream .modal-actions button { width: auto; max-width: 100%; }
-        /* Библиотека — книга: один каркас по «самому широкому» состоянию, без скачка при Связать / смене статуса (см. UI-standards §2). */
+        /* Библиотека — книга: один каркас при смене статуса (см. UI-standards §2). */
         #modal-library-book > .modal {
             width: min(440px, 94vw);
             max-width: 94vw;
@@ -315,11 +315,6 @@
             min-height: min(480px, 85vh);
             max-height: 92vh;
             overflow-y: auto;
-        }
-        .library-book-step-slot {
-            min-height: 52px;
-            margin-top: 8px;
-            box-sizing: border-box;
         }
         /* Перенос шага — компактное окно: не растягивать на пол-экрана. */
         #modal-step-move .modal { width: 430px; max-width: 92vw; min-width: min(320px, 92vw); box-sizing: border-box; }
@@ -536,7 +531,6 @@
         #library-plan-dialog p { line-height: 1.4; }
         #library-plan-dialog .modal-actions { display: flex; gap: 8px; }
         #library-plan-dialog .modal-actions button { flex: 1; margin: 0; }
-        .library-subtitle { margin: 0 0 12px; font-size: 13px; color: var(--island-text-muted); }
         .library-add-btn {
             width: auto; margin: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600;
             background: var(--island-surface); color: var(--island-accent-dark); border: 1px solid var(--island-accent-border);
@@ -553,8 +547,6 @@
         .library-item:last-child { border-bottom: none; }
         .library-item-main { flex: 1; min-width: 0; }
         .library-item-title { min-width: 0; font-size: 14px; color: #23314d; }
-        .library-item-linked-hint { margin-top: 4px; font-size: 12px; color: #5d6e7b; line-height: 1.35; display: flex; flex-direction: column; gap: 2px; }
-        .library-item-linked-hint .library-item-linked-dream { display: block; }
         .library-item-meta { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: 12px; color: #5d6e7b; }
         .library-item-meta.overdue { color: #c62828; font-weight: 700; }
         .library-item-meta .library-item-deadline { font-variant-numeric: tabular-nums; }
@@ -564,14 +556,6 @@
             background: var(--island-accent-soft); color: var(--island-accent-deep); border: 1px solid var(--island-accent-border);
         }
         .library-edit-btn:hover { background: #dff0e3; border-color: var(--island-accent-dark); opacity: 1; }
-        .library-step-inline-wrap { margin: 0; font-size: 13px; color: #607d8b; }
-        .library-step-inline-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 40px; }
-        #modal-library-book .library-step-linked-label {
-            flex: 1 1 auto; min-width: 0; color: #37474f; font-size: 14px;
-            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-        }
-        .library-step-inline-select { flex: 1 1 140px; min-width: 120px; max-width: 100%; }
-        #library-step-inline-action { width: auto; max-width: 100%; flex-shrink: 0; }
         .modal-add-buddy .modal-add-buddy-hint { font-size: 13px; color: #666; margin-bottom: 16px; }
         .add-buddy-filters { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
         .add-buddy-filter-btns { display: flex; gap: 4px; }
@@ -3051,7 +3035,6 @@
                         <button type="button" id="library-add-btn" class="library-add-btn">+ Книга</button>
                         <button type="button" id="library-add-step-btn" class="island-compact-action hidden">+ Шаг</button>
                     </div>
-                    <p id="library-subtitle" class="library-subtitle">Личный список книг с возможностью привязки к шагам чтения.</p>
                     <p id="library-error" class="error hidden"></p>
                     <div id="library-sections"></div>
                 </div>
@@ -3175,15 +3158,6 @@
                         <option value="listening">Слушаю</option>
                         <option value="finished">Прочитано</option>
                     </select>
-                    <div class="library-book-step-slot">
-                        <div id="library-step-inline-wrap" class="library-step-inline-wrap hidden">
-                            <div class="library-step-inline-row">
-                                <span id="library-step-linked-label" class="library-step-linked-label hidden" aria-live="polite"></span>
-                                <select id="library-step-inline-select" class="library-step-inline-select hidden" aria-label="Шаг чтения для связи"></select>
-                                <button type="button" class="secondary" id="library-step-inline-action">Связать</button>
-                            </div>
-                        </div>
-                    </div>
                     <div class="modal-actions">
                         <button type="button" class="secondary" id="library-book-cancel">Отмена</button>
                         <button type="button" class="secondary hidden" id="library-book-delete">Удалить</button>
@@ -3759,7 +3733,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">500</span>
+                    <span class="app-version" aria-hidden="true">501</span>
                 </div>
             </footer>
         </div>
@@ -5380,95 +5354,6 @@
             }
         }
 
-        function normalizeBookLinkedStepId(raw) {
-            if (raw == null || raw === '') return null;
-            var n = Number(raw);
-            return Number.isFinite(n) && n > 0 ? n : null;
-        }
-        /** Если GET /dreams отдаёт книгу без linked_step_id, подставляем из успешного PATCH (иначе суффикс в шагах пустой). */
-        function patchLibraryBookLinkedStepInCache(dreamId, bookId, linkedStepIdOrNull) {
-            var did = Number(dreamId);
-            var bid = Number(bookId);
-            if (!Number.isFinite(did) || !Number.isFinite(bid)) return;
-            (currentUserDreamsCache || []).forEach(function(d) {
-                if (!d || Number(d.id) !== did || !Array.isArray(d.books)) return;
-                d.books.forEach(function(b) {
-                    if (b && Number(b.id) === bid) {
-                        b.linked_step_id = linkedStepIdOrNull == null ? null : normalizeBookLinkedStepId(linkedStepIdOrNull);
-                    }
-                });
-            });
-        }
-        /** Снимок связей books_reading до GET — чтобы не терять другие книги, если ответ временно без linked_step_id. */
-        function snapshotBooksReadingLinkedIds() {
-            var m = Object.create(null);
-            (currentUserDreamsCache || []).forEach(function(d) {
-                if (!d || d.rule_code !== 'books_reading' || !Array.isArray(d.books)) return;
-                d.books.forEach(function(b) {
-                    var lid = normalizeBookLinkedStepId(b.linked_step_id);
-                    if (!lid || !b.id) return;
-                    m[String(d.id) + ':' + String(b.id)] = lid;
-                });
-            });
-            return m;
-        }
-        function mergeBooksReadingLinksFromSnapshot(map) {
-            if (!map || typeof map !== 'object') return;
-            (currentUserDreamsCache || []).forEach(function(d) {
-                if (!d || d.rule_code !== 'books_reading' || !Array.isArray(d.books)) return;
-                d.books.forEach(function(b) {
-                    if (!b) return;
-                    var k = String(d.id) + ':' + String(b.id);
-                    var prevL = map[k];
-                    if (!prevL) return;
-                    if (!normalizeBookLinkedStepId(b.linked_step_id)) b.linked_step_id = prevL;
-                });
-            });
-        }
-        /** PATCH linked_step_id книги в модалке библиотеки; merge-снимок при отвязке без ключа книги — чтобы не вернулась старая связь из снимка. */
-        async function persistLibraryBookLinkedStep(linkedStepIdOrNull) {
-            if (!currentUser || !libraryDraft.dreamId || !libraryDraft.bookId) return false;
-            var did = libraryDraft.dreamId;
-            var bid = libraryDraft.bookId;
-            var snap = snapshotBooksReadingLinkedIds();
-            if (linkedStepIdOrNull == null) {
-                delete snap[String(did) + ':' + String(bid)];
-            }
-            try {
-                var bodyId = linkedStepIdOrNull == null ? null : normalizeBookLinkedStepId(linkedStepIdOrNull);
-                if (linkedStepIdOrNull != null && !bodyId) {
-                    alert('Некорректный шаг.');
-                    return false;
-                }
-                var res = await fetch(API_BASE_URL + '/dreams/' + did + '/books/' + bid + '?user_id=' + currentUser.id, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ linked_step_id: bodyId })
-                });
-                var data = await res.json().catch(function() { return {}; });
-                if (!res.ok) {
-                    var det = data.detail;
-                    alert(typeof det === 'string' ? det : (det ? JSON.stringify(det) : ('Ошибка ' + res.status)));
-                    return false;
-                }
-                await libraryReloadDreamsCache({ mergeBooksReadingLinksSnapshot: snap });
-                if (linkedStepIdOrNull != null) {
-                    var mergedLink = normalizeBookLinkedStepId(data.book && data.book.linked_step_id != null ? data.book.linked_step_id : bodyId);
-                    var bchk = getLibraryBookByIds(did, bid);
-                    if (!bchk || !normalizeBookLinkedStepId(bchk.linked_step_id)) {
-                        patchLibraryBookLinkedStepInCache(did, bid, mergedLink);
-                    }
-                } else {
-                    patchLibraryBookLinkedStepInCache(did, bid, null);
-                }
-                renderLibrarySection();
-                syncStepsScheduleAfterLibraryLink();
-                return true;
-            } catch (e) {
-                alert(linkedStepIdOrNull == null ? 'Не удалось снять связь.' : 'Не удалось сохранить связь.');
-                return false;
-            }
-        }
         function extractLibraryBooks() {
             var out = [];
             currentUserDreamsCache.forEach(function(d) {
@@ -5480,8 +5365,7 @@
                         title: b.title || '',
                         author: b.author || '',
                         status: (b.status || 'planned').toLowerCase(),
-                        deadline: b.deadline || null,
-                        linked_step_id: normalizeBookLinkedStepId(b.linked_step_id)
+                        deadline: b.deadline || null
                     });
                 });
             });
@@ -5494,138 +5378,6 @@
             }) || null;
         }
 
-        function findStepInFlatCacheById(stepId) {
-            var sid = Number(stepId);
-            if (!Number.isFinite(sid) || sid <= 0) return null;
-            var row = stepsFlatCache.find(function(x) { return x && Number(x.id) === sid; });
-            return row || null;
-        }
-        /** Шаг для связки книги: сначала расписание, иначе шаги из кэша мечт (если вкладку «Шаги» ещё не открывали). */
-        function resolveStepObjForBookLink(stepId) {
-            var flat = findStepInFlatCacheById(stepId);
-            if (flat) return flat;
-            var sid = Number(stepId);
-            if (!Number.isFinite(sid) || sid <= 0) return null;
-            var hit = null;
-            (currentUserDreamsCache || []).some(function(d) {
-                if (!d || !Array.isArray(d.steps)) return false;
-                return d.steps.some(function(s) {
-                    if (!s || Number(s.id) !== sid) return false;
-                    var dreamTitle = (d.dream || d.title || '').trim().slice(0, 60) || 'Мечта';
-                    hit = {
-                        dream_id: d.id,
-                        dream_title: dreamTitle,
-                        id: s.id,
-                        title: s.title || '',
-                        deadline: s.deadline || null,
-                        start_time: s.start_time || null,
-                        end_time: s.end_time || null,
-                        series_id: s.series_id || null
-                    };
-                    return true;
-                });
-            });
-            return hit;
-        }
-        /** Одна мечта, одно базовое имя шага (без счётчика серии) — запасной матч, если время в ключе расходится. */
-        function readingStepSameLogicalTitle(L, stepObj) {
-            var lt = stripStepTitleCounterSuffix((L && L.title || '').trim()).toLowerCase();
-            var rt = stripStepTitleCounterSuffix((stepObj && stepObj.title || '').trim()).toLowerCase();
-            return lt.length > 0 && lt === rt;
-        }
-        /** Книга привязана к этому шагу: по id или по той же серии/логическому шагу (итерация на другой день). */
-        function bookMatchesLinkedReadingStep(book, stepObj) {
-            if (!book || !stepObj || !book.linked_step_id) return false;
-            var st = (book.status || '').toLowerCase();
-            if (st !== 'reading' && st !== 'listening') return false;
-            if (Number(book.linked_step_id) === Number(stepObj.id)) return true;
-            var L = resolveStepObjForBookLink(book.linked_step_id);
-            if (!L) return false;
-            var did = Number(stepObj.dream_id) || 0;
-            if (Number(L.dream_id) !== did) return false;
-            var ls = L.series_id && String(L.series_id).trim();
-            var rs = stepObj.series_id && String(stepObj.series_id).trim();
-            if (ls && rs && ls === rs) return true;
-            if (stepSeriesCounterKey(L) === stepSeriesCounterKey(stepObj)) return true;
-            if (!ls && !rs && readingStepSameLogicalTitle(L, stepObj)) return true;
-            return false;
-        }
-        /**
-         * Активные книги, показываемые у строки шага.
-         * forCalendarDayIso: день строки в отчёте; если null — якорь «сегодня» (для серии книга только у итерации этого дня).
-         */
-        function getLinkedActiveBooksForStep(stepRef, forCalendarDayIso) {
-            var stepObj = typeof stepRef === 'object' && stepRef && stepRef.id != null
-                ? stepRef
-                : findStepInFlatCacheById(stepRef);
-            if (!stepObj || !stepObj.id) return [];
-            var anchor = (forCalendarDayIso && /^\d{4}-\d{2}-\d{2}$/.test(forCalendarDayIso))
-                ? forCalendarDayIso
-                : localCalendarDateIso(new Date());
-            var stepDay = (stepObj.deadline || '').toString().slice(0, 10);
-            return extractLibraryBooks().filter(function(b) {
-                if (!bookMatchesLinkedReadingStep(b, stepObj)) return false;
-                if (Number(b.linked_step_id) === Number(stepObj.id)) return true;
-                if (!/^\d{4}-\d{2}-\d{2}$/.test(stepDay)) return false;
-                return stepDay === anchor;
-            });
-        }
-
-        function formatBookAuthorTitle(bookObj) {
-            if (!bookObj) return '';
-            var t = (bookObj.title || '').trim();
-            var a = (bookObj.author || '').trim();
-            if (a && t) return a + ' «' + t + '»';
-            return t || a || 'книга';
-        }
-
-        function buildLinkedBooksTextSuffix(stepObj, dayIso) {
-            if (!stepObj || !stepObj.id || stepObj.reading_step) return '';
-            var stepDayIso = (stepObj.deadline || '').toString().slice(0, 10);
-            var ctxDay = (dayIso && /^\d{4}-\d{2}-\d{2}$/.test(dayIso)) ? dayIso : null;
-            if (ctxDay) {
-                if (!stepDayIso || stepDayIso !== ctxDay) return '';
-            }
-            var books = getLinkedActiveBooksForStep(stepObj, ctxDay);
-            if (!books.length) return '';
-            if (books.length === 1) return ' — ' + formatBookAuthorTitle(books[0]);
-            var labels = books.map(function(b) { return formatBookAuthorTitle(b); }).filter(Boolean);
-            return ' — читаю одну из ' + books.length + ' книг (' + labels.join('; ') + ')';
-        }
-
-        /** Строки подсказки в списке библиотеки: шаг и (отдельной строкой) мечта. */
-        function formatLibraryLinkedStepHintParts(book) {
-            if (!book || !book.linked_step_id) return null;
-            var st = (book.status || '').toLowerCase();
-            if (st !== 'reading' && st !== 'listening') return null;
-            var sid = Number(book.linked_step_id);
-            var L = resolveStepObjForBookLink(sid);
-            var t = '';
-            var dname = '';
-            if (L) {
-                t = stripStepTitleCounterSuffix((L.title || '').trim()) || (L.title || '').trim();
-                dname = (L.dream_title || '').trim();
-            }
-            return {
-                stepLine: 'Шаг: ' + (t || ('#' + String(sid))),
-                dreamLine: dname ? ('Мечта: ' + dname) : null
-            };
-        }
-
-        /** В модалке — только название шага (без мечты), чтобы не раздувать строку. */
-        function formatLibraryLinkedStepShortLabel(book) {
-            if (!book || !book.linked_step_id) return '';
-            var st = (book.status || '').toLowerCase();
-            if (st !== 'reading' && st !== 'listening') return '';
-            var sid = Number(book.linked_step_id);
-            var L = resolveStepObjForBookLink(sid);
-            if (L) {
-                var t = stripStepTitleCounterSuffix((L.title || '').trim()) || (L.title || '').trim();
-                if (t) return t;
-            }
-            return 'Шаг #' + String(sid);
-        }
-
         function isLibraryBookOverdue(bookObj) {
             if (!bookObj || !bookObj.deadline) return false;
             var st = (bookObj.status || '').toLowerCase();
@@ -5633,102 +5385,6 @@
             var dl = String(bookObj.deadline).slice(0, 10);
             return /^\d{4}-\d{2}-\d{2}$/.test(dl) && dl < localCalendarDateIso(new Date());
         }
-
-        /** Схлопывание кандидатов по серии; в списке только итерация с дедлайном todayIso. */
-        function dedupeLibraryStepCandidates(rawRows, todayIso) {
-            var dayIso = todayIso;
-            if (!dayIso || !/^\d{4}-\d{2}-\d{2}$/.test(dayIso)) dayIso = localCalendarDateIso(new Date());
-            var groups = {};
-            (rawRows || []).forEach(function(c) {
-                if (!c || !c.step_id) return;
-                var stepLike = {
-                    id: c.step_id,
-                    dream_id: c.dream_id,
-                    title: c.title || '',
-                    series_id: c.series_id,
-                    start_time: c.start_time,
-                    end_time: c.end_time
-                };
-                var k = stepSeriesCounterKey(stepLike);
-                if (!groups[k]) groups[k] = [];
-                groups[k].push(c);
-            });
-            var out = [];
-            Object.keys(groups).forEach(function(k) {
-                var arr = groups[k];
-                var pick = arr.find(function(c) {
-                    var d = c.deadline ? String(c.deadline).slice(0, 10) : '';
-                    return d === dayIso;
-                });
-                if (!pick) return;
-                var baseTitle = stripStepTitleCounterSuffix((pick.title || '').trim());
-                if (!baseTitle) baseTitle = (pick.title || '').trim();
-                out.push({
-                    step_id: Number(pick.step_id) || 0,
-                    dream_id: Number(pick.dream_id) || 0,
-                    dream_title: (pick.dream_title || '').toString(),
-                    title: baseTitle,
-                    deadline: pick.deadline ? String(pick.deadline).slice(0, 10) : null
-                });
-            });
-            out.sort(function(a, b) {
-                var da = a.deadline || '';
-                var db = b.deadline || '';
-                if (da !== db) return db.localeCompare(da);
-                return (Number(b.step_id) || 0) - (Number(a.step_id) || 0);
-            });
-            return out;
-        }
-
-        function getLibraryStepCandidatesFromCache(limit) {
-            var lim = Math.max(1, Number(limit) || 30);
-            var todayIso = localCalendarDateIso(new Date());
-            var keywords = ['чита', 'чтен', 'книг', 'аудиокниг', 'слуш'];
-            var rows = [];
-            (currentUserDreamsCache || []).forEach(function(d) {
-                if (!d || !Array.isArray(d.steps)) return;
-                (d.steps || []).forEach(function(s) {
-                    if (!s || s.deleted) return;
-                    var t = (s.title || '').toString().toLowerCase();
-                    if (!t) return;
-                    if (!keywords.some(function(k) { return t.indexOf(k) >= 0; })) return;
-                    rows.push({
-                        step_id: Number(s.id) || 0,
-                        dream_id: Number(d.id) || 0,
-                        dream_title: (d.dream || d.title || '').toString(),
-                        title: (s.title || '').toString(),
-                        deadline: s.deadline ? String(s.deadline).slice(0, 10) : null,
-                        series_id: s.series_id,
-                        start_time: s.start_time,
-                        end_time: s.end_time
-                    });
-                });
-            });
-            rows.sort(function(a, b) {
-                var da = a.deadline || '';
-                var db = b.deadline || '';
-                if (da !== db) return db.localeCompare(da);
-                return (Number(b.step_id) || 0) - (Number(a.step_id) || 0);
-            });
-            return dedupeLibraryStepCandidates(rows, todayIso).slice(0, lim);
-        }
-
-        async function fetchLibraryStepCandidates(dreamId, bookId) {
-            if (!currentUser || !currentUser.id || !dreamId || !bookId) return [];
-            var todayIso = localCalendarDateIso(new Date());
-            try {
-                var url = API_BASE_URL + '/dreams/' + dreamId + '/books/' + bookId + '/step-candidates?user_id=' + currentUser.id + '&limit=30&local_date=' + encodeURIComponent(todayIso);
-                var res = await fetch(url, { cache: 'no-store' });
-                if (!res.ok) return getLibraryStepCandidatesFromCache(30);
-                var data = await res.json().catch(function() { return {}; });
-                var fromApi = Array.isArray(data.candidates) ? data.candidates : [];
-                if (!fromApi.length) return getLibraryStepCandidatesFromCache(30);
-                return dedupeLibraryStepCandidates(fromApi, todayIso).slice(0, 30);
-            } catch (e) {
-                return getLibraryStepCandidatesFromCache(30);
-            }
-        }
-
         var libraryFilter = 'all';
         var libraryPlanDialog = document.getElementById('library-plan-dialog');
         var libraryPlanInput = document.getElementById('library-plan-target');
@@ -5817,7 +5473,6 @@
             helpButton.classList.toggle('hidden', !pilot && !emptyLibrary);
             helpButton.toggleAttribute('data-library-card-help', !!emptyLibrary);
             helpButton.setAttribute('aria-controls', emptyLibrary ? 'library-card-help-note' : 'library-plan-dialog');
-            document.getElementById('library-subtitle').classList.toggle('hidden', !!pilot);
             if (pilot) {
                 var gender = currentUser && currentUser.gender;
                 var finishedLabel = gender === 'm' ? 'Прочитал' : (gender === 'f' ? 'Прочитала' : 'Прочитано');
@@ -5847,16 +5502,9 @@
                     var deadlineMeta = dUi
                         ? '<span class="library-item-meta' + (isLibraryBookOverdue(b) ? ' overdue' : '') + '"><span class="library-item-deadline">📅 ' + escapeHtml(dUi) + '</span></span>'
                         : '';
-                    var linkParts = formatLibraryLinkedStepHintParts(b);
-                    var hintHtml = linkParts
-                        ? '<div class="library-item-linked-hint"><span class="library-item-linked-step">' + escapeHtml(linkParts.stepLine) + '</span>'
-                            + (linkParts.dreamLine ? '<span class="library-item-linked-dream">' + escapeHtml(linkParts.dreamLine) + '</span>' : '')
-                            + '</div>'
-                        : '';
                     return '<li class="library-item">'
                         + '<div class="library-item-main">'
                         + '<div class="library-item-title">' + escapeHtml(b.title) + author + deadlineMeta + '</div>'
-                        + hintHtml
                         + '</div>'
                         + '<button type="button" class="library-edit-btn" data-dream-id="' + b.dream_id + '" data-book-id="' + b.id + '">Изм.</button>'
                         + '</li>';
@@ -5903,25 +5551,13 @@
             return did;
         }
 
-        async function libraryReloadDreamsCache(opts) {
-            opts = opts || {};
+        async function libraryReloadDreamsCache() {
             var res = await fetch(API_BASE_URL + '/dreams?user_id=' + currentUser.id, { cache: 'no-store' });
             if (!res.ok) throw new Error('reload_failed');
             var data = await res.json();
             currentUserDreamsCache = (data && data.dreams) ? data.dreams.slice() : [];
-            if (opts.mergeBooksReadingLinksSnapshot) {
-                mergeBooksReadingLinksFromSnapshot(opts.mergeBooksReadingLinksSnapshot);
-            }
             renderLibrarySection();
         }
-        /** После смены связи книги обновить расписание шагов, если вкладка открыта. */
-        function syncStepsScheduleAfterLibraryLink() {
-            var sb = document.getElementById('steps-block');
-            if (!sb || sb.classList.contains('hidden') || !currentUser) return;
-            var uid = Number(stepsViewUserId) || Number(currentUser.id);
-            if (uid) loadSteps(uid, !!stepsViewIsBuddy);
-        }
-
         function openLibraryBookModal(dreamId, bookId) {
             var modal = document.getElementById('modal-library-book');
             if (!modal) return;
@@ -5935,11 +5571,9 @@
             var statusEl = document.getElementById('library-book-status');
             var hEl = document.getElementById('library-book-modal-title');
             var delBtn = document.getElementById('library-book-delete');
-            var stepInlineWrap = document.getElementById('library-step-inline-wrap');
             libraryDraft = { dreamId: Number(dreamId) || 0, bookId: Number(bookId) || 0 };
             if (hEl) hEl.textContent = libraryDraft.bookId ? 'Редактировать книгу' : 'Добавить книгу';
             if (delBtn) delBtn.classList.toggle('hidden', !libraryDraft.bookId);
-            if (stepInlineWrap) stepInlineWrap.classList.add('hidden');
             if (libraryDraft.bookId) {
                 var book = getLibraryBookByIds(libraryDraft.dreamId, libraryDraft.bookId);
                 if (titleEl) titleEl.value = book ? (book.title || '') : '';
@@ -5953,7 +5587,6 @@
                 if (statusEl) statusEl.value = 'planned';
             }
             modal.classList.remove('hidden');
-            refreshLibraryBookStepInline().catch(function() {});
         }
         function closeLibraryBookModal() {
             var libraryModal = document.getElementById('modal-library-book');
@@ -8723,69 +8356,6 @@
         var librarySaveBtn = document.getElementById('library-book-save');
         var libraryCancelBtn = document.getElementById('library-book-cancel');
         var libraryDeleteBtn = document.getElementById('library-book-delete');
-        var libraryStatusEl = document.getElementById('library-book-status');
-        async function refreshLibraryBookStepInline() {
-            var wrap = document.getElementById('library-step-inline-wrap');
-            var sel = document.getElementById('library-step-inline-select');
-            var linkedLab = document.getElementById('library-step-linked-label');
-            var btn = document.getElementById('library-step-inline-action');
-            if (!wrap || !sel || !linkedLab || !btn) return;
-            wrap.classList.add('hidden');
-            sel.classList.add('hidden');
-            linkedLab.classList.add('hidden');
-            btn.classList.add('hidden');
-            btn.disabled = false;
-            sel.innerHTML = '';
-            linkedLab.textContent = '';
-            if (!libraryDraft.bookId || !libraryDraft.dreamId) return;
-            var statusVal = ((libraryStatusEl && libraryStatusEl.value) || '').toLowerCase();
-            if (statusVal !== 'reading' && statusVal !== 'listening') return;
-            var bookNow = getLibraryBookByIds(libraryDraft.dreamId, libraryDraft.bookId);
-            var linkedId = bookNow && normalizeBookLinkedStepId(bookNow.linked_step_id);
-            var candidates = await fetchLibraryStepCandidates(libraryDraft.dreamId, libraryDraft.bookId);
-            if (linkedId) {
-                wrap.classList.remove('hidden');
-                linkedLab.textContent = formatLibraryLinkedStepShortLabel(bookNow) || ('Шаг #' + String(linkedId));
-                linkedLab.classList.remove('hidden');
-                btn.textContent = 'Отвязать';
-                btn.classList.remove('hidden');
-                btn.dataset.libraryStepAction = 'unlink';
-                return;
-            }
-            if (!candidates.length) return;
-            wrap.classList.remove('hidden');
-            sel.innerHTML = candidates.map(function(c) {
-                var text = (c.title || 'Без названия').trim() || 'Без названия';
-                return '<option value="' + escapeAttr(String(c.step_id)) + '">' + escapeHtml(text) + '</option>';
-            }).join('');
-            sel.classList.remove('hidden');
-            btn.textContent = 'Связать';
-            btn.classList.remove('hidden');
-            btn.dataset.libraryStepAction = 'link';
-        }
-        if (libraryStatusEl) libraryStatusEl.addEventListener('change', function() {
-            refreshLibraryBookStepInline().catch(function() {});
-        });
-        var libraryStepInlineAction = document.getElementById('library-step-inline-action');
-        if (libraryStepInlineAction) libraryStepInlineAction.addEventListener('click', async function() {
-            var mode = this.dataset.libraryStepAction || '';
-            if (mode === 'unlink') {
-                this.disabled = true;
-                var ok = await persistLibraryBookLinkedStep(null);
-                this.disabled = false;
-                if (ok) await refreshLibraryBookStepInline();
-                return;
-            }
-            if (mode === 'link') {
-                var selEl = document.getElementById('library-step-inline-select');
-                var sid = Number(selEl && selEl.value ? selEl.value : 0);
-                if (!sid) return;
-                this.disabled = true;
-                var ok2 = await persistLibraryBookLinkedStep(sid);
-                this.disabled = false;
-                if (ok2) await refreshLibraryBookStepInline();
-            }
-        });
         if (libraryCancelBtn) libraryCancelBtn.addEventListener('click', closeLibraryBookModal);
         if (libraryModal) libraryModal.addEventListener('click', function(e) { if (e.target === libraryModal) closeLibraryBookModal(); });
         if (librarySaveBtn) librarySaveBtn.addEventListener('click', async function() {
@@ -8810,19 +8380,8 @@
                     var method = bookId ? 'PATCH' : 'POST';
                     var res = await fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
                     if (!res.ok) throw new Error('book_save_failed');
-                    var rawSave = await res.json().catch(function() { return {}; });
                     if (libraryModal && libraryDraft === draft) closeLibraryBookModal();
-                    var snapSave = snapshotBooksReadingLinkedIds();
-                    await libraryReloadDreamsCache({ mergeBooksReadingLinksSnapshot: snapSave });
-                    if (bookId && rawSave.book) {
-                        var lidFromPatch = normalizeBookLinkedStepId(rawSave.book.linked_step_id);
-                        var bAfter = getLibraryBookByIds(dreamId, bookId);
-                        if (lidFromPatch && (!bAfter || !normalizeBookLinkedStepId(bAfter.linked_step_id))) {
-                            patchLibraryBookLinkedStepInCache(dreamId, bookId, lidFromPatch);
-                            renderLibrarySection();
-                        }
-                    }
-                    /* Поддерживаем связанный шаг, если GET /dreams временно отдал книгу без связи. */
+                    await libraryReloadDreamsCache();
                 } catch (e) {
                     if (errEl) { errEl.textContent = 'Не удалось сохранить книгу'; errEl.classList.remove('hidden'); }
                 }
@@ -10018,7 +9577,7 @@
             lines.push('');
             sortStepsForDayReport(steps).forEach(function(s) {
                 normalizeStepForUi(s);
-                var title = stepTitleWithCounter(s, titleCounterMap || {}) + buildLinkedBooksTextSuffix(s, dayIso);
+                var title = stepTitleWithCounter(s, titleCounterMap || {});
                 if (s.waived) {
                     lines.push('❌ — ' + title + ' (не выполнено)');
                 } else if (s.completed) {
@@ -10558,8 +10117,7 @@
                 }
             }
             var inlineTime = buildStepTimeInlineHtml(s);
-            var titleWithBooks = displayTitle + buildLinkedBooksTextSuffix(s);
-            var main = '<span class="step-title-wrap">' + inlineTime + seriesPrefix + '<span class="step-title-text" title="' + escapeAttr(titleWithBooks) + '">' + escapeHtml(titleWithBooks) + '</span>' + seriesCount + badges + seriesRange + '</span>';
+            var main = '<span class="step-title-wrap">' + inlineTime + seriesPrefix + '<span class="step-title-text" title="' + escapeAttr(displayTitle) + '">' + escapeHtml(displayTitle) + '</span>' + seriesCount + badges + seriesRange + '</span>';
             var mobileMenu = '';
             if (!isReadOnly && canManage && mobileItems.length) {
                 mobileMenu = '<div class="step-mobile-menu-wrap">' +

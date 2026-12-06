@@ -181,9 +181,9 @@
 | `started_at`| DATE NULL      | Дата перехода в «читаю»/«слушаю». |
 | `deadline`  | DATE NULL      | Планирую закончить до. |
 | `finished_at` | DATE NULL    | Фактическая дата завершения. |
-| `linked_step_id` | INT NULL REFERENCES `dreams_steps(id)` ON DELETE SET NULL | Явная связь с шагом чтения в расписании (опционально). Несколько книг могут указывать на один и тот же шаг; **UNIQUE** на это поле не предусмотрен (если вручную добавлен — несколько книг на один шаг ломаются). При статусе `finished` связь очищается. |
+| `linked_step_id` | INT NULL REFERENCES `dreams_steps(id)` ON DELETE SET NULL | Устаревшая ручная связь. Колонка существует только в БД, где применялась прежняя опциональная миграция. С v501 приложение её не читает и не изменяет. Действия библиотеки определяются статусами книг. |
 
-Индексы: `idx_dream_books_dream_id`, `idx_dream_books_status`, `idx_dream_books_linked_step_id` (не уникальный).
+Индексы: `idx_dream_books_dream_id`, `idx_dream_books_status`. В старой схеме возможен `idx_dream_books_linked_step_id` (не уникальный).
 
 ---
 
