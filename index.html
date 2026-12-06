@@ -587,6 +587,10 @@
         .add-buddy-search { flex: 1; min-width: 0; padding: 8px 12px; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
         .add-buddy-search:focus { outline: none; border-color: #4CAF50; }
         .modal-add-step .modal-add-step-title-input { width: 100%; max-width: 100%; padding: 8px; box-sizing: border-box; resize: vertical; min-height: 2.5em; }
+        .library-step-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+        .library-step-fields.hidden { display: none; }
+        .library-step-fields label { min-width: 0; }
+        .library-step-fields input, .library-step-fields select { width: 100%; min-width: 0; min-height: 38px; margin: 4px 0 0; padding: 6px; box-sizing: border-box; font: inherit; }
         .modal-add-step .modal-add-step-date { width: 11ch; padding: 8px; margin: 0; box-sizing: border-box; font-variant-numeric: tabular-nums; display: block; height: 38px; }
         .modal-add-step .modal-add-step-date-field { display: flex; align-items: stretch; gap: 6px; height: 38px; margin: 0; padding: 0; }
         .modal-add-step .modal-add-step-dates-row { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin: 8px 0; }
@@ -3030,6 +3034,7 @@
                 <div id="library-block" class="hidden">
                     <div class="library-head">
                         <button type="button" id="library-add-btn" class="library-add-btn">+ Книга</button>
+                        <button type="button" id="library-add-step-btn" class="island-compact-action hidden">+ Шаг</button>
                     </div>
                     <p id="library-subtitle" class="library-subtitle">Личный список книг с возможностью привязки к шагам чтения.</p>
                     <p id="library-error" class="error hidden"></p>
@@ -3515,6 +3520,20 @@
                         <select id="modal-add-step-dream-select" class="modal-add-step-dream-select" aria-label="Мечта для шага"></select>
                     </div>
                     <textarea id="modal-add-step-title-input" placeholder="напр. урок английского" class="modal-add-step-title-input" rows="2"></textarea>
+                    <div id="library-step-fields" class="library-step-fields hidden">
+                        <label class="modal-add-step-field-label">Действие
+                            <select id="library-step-action"><option value="read">Читать</option><option value="listen">Слушать</option></select>
+                        </label>
+                        <label class="modal-add-step-field-label">Количество
+                            <input id="library-step-amount" type="number" inputmode="decimal" min="0.001" max="9999999.999" step="0.001">
+                        </label>
+                        <label class="modal-add-step-field-label">Единица
+                            <select id="library-step-unit"><option value="minute">Минуты</option><option value="hour">Часы</option><option value="page">Страницы</option></select>
+                        </label>
+                        <label class="modal-add-step-field-label">Периодичность
+                            <select id="library-step-period"><option value="day">День</option><option value="week">Неделя</option><option value="month">Месяц</option></select>
+                        </label>
+                    </div>
                     <div class="modal-add-step-mode-row modal-add-step-row-exec">
                         <div class="modal-add-step-single-block modal-add-step-bordered-block" id="modal-add-step-single-block">
                             <div class="modal-add-step-date-block-head">
@@ -3726,7 +3745,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">498</span>
+                    <span class="app-version" aria-hidden="true">499</span>
                 </div>
             </footer>
         </div>
@@ -4856,6 +4875,8 @@
                 restoreSectionAfterStepSave = stepsViewIsBuddy ? 'steps-buddy' : 'steps';
             else if (document.getElementById('reports-block') && !document.getElementById('reports-block').classList.contains('hidden'))
                 restoreSectionAfterStepSave = 'reports';
+            else if (!document.getElementById('library-block').classList.contains('hidden'))
+                restoreSectionAfterStepSave = 'library';
             else if (!document.getElementById('buddy-block').classList.contains('hidden'))
                 restoreSectionAfterStepSave = 'buddy';
             else if (document.getElementById('showcase-block') && !document.getElementById('showcase-block').classList.contains('hidden'))
@@ -5545,7 +5566,7 @@
         }
 
         function buildLinkedBooksTextSuffix(stepObj, dayIso) {
-            if (!stepObj || !stepObj.id) return '';
+            if (!stepObj || !stepObj.id || stepObj.reading_step) return '';
             var stepDayIso = (stepObj.deadline || '').toString().slice(0, 10);
             var ctxDay = (dayIso && /^\d{4}-\d{2}-\d{2}$/.test(dayIso)) ? dayIso : null;
             if (ctxDay) {
@@ -5772,6 +5793,8 @@
             if (!sectionsEl) return;
             if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
             var pilot = getLibraryPilotDream();
+            var action = document.getElementById('library-add-step-btn');
+            action.classList.toggle('hidden', !currentUserDreamsCache.some(function(d) { return d.library_step_available; }));
             libraryFilters.classList.toggle('hidden', !pilot || document.getElementById('library-block').classList.contains('hidden'));
             document.getElementById('library-subtitle').classList.toggle('hidden', !!pilot);
             if (pilot) {
@@ -7021,6 +7044,7 @@
                             dream_title: dreamTitle,
                             id: s.id,
                             title: s.title || '',
+                            reading_step: s.reading_step || null,
                             completed: s.completed,
                             deadline: s.deadline || null,
                             deleted: s.deleted || false,
@@ -8636,6 +8660,13 @@
             if (!picker || picker.classList.contains('hidden')) return;
             if (picker.contains(e.target) || (profileAvatarEl && profileAvatarEl.contains(e.target))) return;
             closeCabinetPicker();
+        });
+        document.getElementById('library-add-step-btn').addEventListener('click', function() {
+            var library = currentUserDreamsCache.find(function(d) { return d.library_step_available; });
+            if (!library || !currentUser) return;
+            dreamEditContext.ownerId = currentUser.id;
+            dreamEditContext.viewerId = null;
+            openAddStepModal(library.id);
         });
         var libraryAddBtn = document.getElementById('library-add-btn');
         if (libraryAddBtn) libraryAddBtn.addEventListener('click', function() {
@@ -10627,7 +10658,7 @@
             bindStepAction('.step-edit, .step-mobile-action-edit', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                openEditStepModal({ dream_id: dreamId, id: s.id, title: s.title, deadline: s.deadline, start_time: s.start_time, end_time: s.end_time, series_id: s.series_id, series_index: s.series_index, series_total: s.series_total });
+                openEditStepModal({ dream_id: dreamId, id: s.id, title: s.title, reading_step: s.reading_step, deadline: s.deadline, start_time: s.start_time, end_time: s.end_time, series_id: s.series_id, series_index: s.series_index, series_total: s.series_total });
             });
             bindStepAction('.step-delete, .step-mobile-action-delete', function(e) {
                 e.preventDefault();
@@ -12537,7 +12568,9 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             opts = opts || {};
             var sel = document.getElementById('modal-add-step-dream-select');
             if (!sel) return;
-            var dreams = getDreamsForUserPickList().filter(function(d) { return !d.step_creation_blocked; }).sort(function(a, b) {
+            var dreams = getDreamsForUserPickList().filter(function(d) {
+                return opts.libraryReading ? Number(d.id) === Number(selectedDreamId) : !d.step_creation_blocked;
+            }).sort(function(a, b) {
                 return dreamPickListTitle(a).localeCompare(dreamPickListTitle(b), 'ru');
             });
             var html = '';
@@ -12551,6 +12584,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             });
             html += '<option value="__new_dream__">+ Добавить мечту</option>';
             sel.innerHTML = html;
+            sel.disabled = !!opts.libraryReading;
             sel.classList.remove('is-invalid');
             if (!opts.requirePick && selectedDreamId) {
                 sel.value = String(selectedDreamId);
@@ -12715,6 +12749,34 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 }
             });
         }
+        function syncLibraryStepUnits() {
+            var unit = document.getElementById('library-step-unit');
+            var listening = document.getElementById('library-step-action').value === 'listen';
+            unit.querySelector('option[value="page"]').disabled = listening;
+            if (listening && unit.value === 'page') unit.value = 'minute';
+        }
+        document.getElementById('library-step-action').addEventListener('change', syncLibraryStepUnits);
+
+        function setLibraryStepFields(visible, data) {
+            var fields = document.getElementById('library-step-fields');
+            fields.classList.toggle('hidden', !visible);
+            document.getElementById('modal-add-step-title-input').classList.toggle('hidden', visible);
+            if (!visible) return;
+            data = data || { action: 'read', amount: '', unit: 'minute', period: 'day' };
+            document.getElementById('library-step-action').value = data.action;
+            document.getElementById('library-step-amount').value = data.amount;
+            document.getElementById('library-step-unit').value = data.unit;
+            document.getElementById('library-step-period').value = data.period;
+            syncLibraryStepUnits();
+        }
+        function readLibraryStepFields() {
+            return {
+                action: document.getElementById('library-step-action').value,
+                amount: document.getElementById('library-step-amount').value,
+                unit: document.getElementById('library-step-unit').value,
+                period: document.getElementById('library-step-period').value
+            };
+        }
         function openAddStepModal(dreamId, opts) {
             opts = opts || {};
             var overlay = document.getElementById('modal-add-step');
@@ -12730,6 +12792,11 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             overlay.dataset.stepModalUi = 'create';
             overlay.dataset.mode = 'create';
             var pickedDreamId = opts.requireDreamPick ? 0 : (parseInt(dreamId, 10) || 0);
+            var ownLibrary = dreamEditContext.viewerId == null && currentUserDreamsCache.some(function(d) {
+                return Number(d.id) === pickedDreamId && d.library_step_available;
+            });
+            var libraryReading = ownLibrary && (!opts.prepareForEdit || !!opts.readingStep);
+            setLibraryStepFields(libraryReading, opts.readingStep);
             if (pickedDreamId > 0) overlay.dataset.dreamId = String(pickedDreamId);
             else delete overlay.dataset.dreamId;
             delete overlay.dataset.stepId;
@@ -12761,7 +12828,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (repeatBtn) repeatBtn.disabled = false;
             if (modalTitle) { modalTitle.textContent = 'Добавление шага'; modalTitle.classList.add('hidden'); }
             if (dreamRow) dreamRow.classList.remove('hidden');
-            populateAddStepDreamSelect(pickedDreamId, { requirePick: !!opts.requireDreamPick });
+            populateAddStepDreamSelect(pickedDreamId, { requirePick: !!opts.requireDreamPick, libraryReading: libraryReading });
             syncAddStepModalDreamDataset();
             if (createBtn) createBtn.textContent = 'Создать';
             if (repeatOnlyWrap) repeatOnlyWrap.classList.remove('hidden');
@@ -12787,14 +12854,14 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 syncAddStepModalRepeatState();
                 updateAddStepModalCount();
                 overlay.classList.remove('hidden');
-                if (titleIn) titleIn.focus();
+                (libraryReading ? document.getElementById('library-step-amount') : titleIn).focus();
             }
         }
         function openEditStepModal(stepObj) {
             var overlay = document.getElementById('modal-add-step');
             if (!overlay || !stepObj) return;
             if (!actionLockIsHeld('modal:add-step')) actionLockBegin('modal:add-step');
-            openAddStepModal(stepObj.dream_id, { prepareForEdit: true });
+            openAddStepModal(stepObj.dream_id, { prepareForEdit: true, readingStep: stepObj.reading_step });
             delete overlay._seriesStepsForEdit;
             delete overlay._seriesEditInitial;
             var pool = getStepSeriesSiblingPool(stepObj);
@@ -12914,7 +12981,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 if (esb) esb.classList.remove('hidden');
             }
             overlay.classList.remove('hidden');
-            if (titleIn) titleIn.focus();
+            if (!document.getElementById('library-step-fields').classList.contains('hidden')) document.getElementById('library-step-amount').focus();
+            else if (titleIn) titleIn.focus();
         }
         function openAddStepFinanceModal(dreamId, dream) {
             var overlay = document.getElementById('modal-add-step-finance');
@@ -13596,7 +13664,13 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 var draftPayload = buildStepModalPayloadDraft();
                 var titleIn = document.getElementById('modal-add-step-title-input');
                 var title = draftPayload && draftPayload.title ? draftPayload.title : ((titleIn && titleIn.value) ? titleIn.value.trim() : '');
-                if (!title) {
+                var reading = document.getElementById('library-step-fields').classList.contains('hidden') ? null : readLibraryStepFields();
+                if (reading) {
+                    if (!document.getElementById('library-step-amount').checkValidity() || !reading.amount) {
+                        openAddStepUiAlert('Укажите положительное количество, до трёх знаков после запятой');
+                        return;
+                    }
+                } else if (!title) {
                     openAddStepUiAlert('Введите название шага');
                     return;
                 }
@@ -13641,7 +13715,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                         var totalSeries = 1 + extraDates.length;
                         createBtn.disabled = true;
                         createBtn.textContent = 'Сохраняем… 0 / ' + totalSeries;
-                        patchStep(dreamId, stepId, {
+                        var firstStep = {
                             title: title,
                             deadline: currentIso,
                             start_time: timeFromEdit || null,
@@ -13649,11 +13723,13 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                             series_id: seriesId,
                             series_index: 1,
                             series_total: totalSeries
-                        }).then(function() {
+                        };
+                        if (reading) firstStep.reading_step = reading;
+                        patchStep(dreamId, stepId, firstStep).then(function() {
                             var done = 1;
                             createBtn.textContent = 'Сохраняем… ' + done + ' / ' + totalSeries;
                             var promises = extraDates.map(function(dateIso, idx) {
-                                return addStepPromise(dreamId, title, dateIso, timeFromEdit, timeToEdit, seriesId, idx + 2, totalSeries).then(function() {
+                                return addStepPromise(dreamId, title, dateIso, timeFromEdit, timeToEdit, seriesId, idx + 2, totalSeries, reading).then(function() {
                                     done++;
                                     createBtn.textContent = 'Сохраняем… ' + done + ' / ' + totalSeries;
                                 });
@@ -13678,7 +13754,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     var schedule = isSeriesStep ? readSeriesEditSchedule(overlay, fromUiEd, toUiEd) : null;
                     var datesChanged = !initial || schedule.from !== initial.schedule.from || schedule.to !== initial.schedule.to;
                     var editFields = {};
-                    if (!initial || title !== initial.title) editFields.title = title;
+                    if (reading) editFields.reading_step = reading;
+                    else if (!initial || title !== initial.title) editFields.title = title;
                     if (initial ? timeFromEdit !== initial.startTime : timeFromRawEdit) editFields.start_time = timeFromEdit;
                     if (initial ? timeToEdit !== initial.endTime : timeToRawEdit) editFields.end_time = timeToEdit;
                     if (isSeriesStep && scopeVal === 'all_series') {
@@ -13774,7 +13851,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     if (timeFromStr && timeToStr && timeFromStr > timeToStr) { alert('Время начала должно быть не позже времени окончания'); return; }
                     createBtn.disabled = true;
                     createBtn.textContent = 'Создаём…';
-                    addStepPromise(dreamId, title, dateStr, timeFromStr, timeToStr).then(function() {
+                    addStepPromise(dreamId, title, dateStr, timeFromStr, timeToStr, null, null, null, reading).then(function() {
                         closeAddStepModal();
                         createBtn.disabled = false;
                         createBtn.textContent = 'Создать';
@@ -13825,6 +13902,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     series_total: total,
                     steps: dates.map(function(dateStr, idx) { return { deadline: dateStr, series_index: idx + 1 }; })
                 };
+                if (reading) batchPayload.reading_step = reading;
                 if (repTimeFrom) batchPayload.start_time = repTimeFrom;
                 if (repTimeTo) batchPayload.end_time = repTimeTo;
                 addStepBatchPromise(dreamId, batchPayload).then(function(data) {
@@ -13865,8 +13943,9 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 return res.json();
             }).catch(function(e) { if (e instanceof Error) throw e; throw new Error('Ошибка сети'); });
         }
-        function addStepPromise(dreamId, title, deadline, startTime, endTime, seriesId, seriesIndex, seriesTotal) {
+        function addStepPromise(dreamId, title, deadline, startTime, endTime, seriesId, seriesIndex, seriesTotal, reading) {
             var body = { title: title };
+            if (reading) body.reading_step = reading;
             if (deadline) body.deadline = deadline;
             if (startTime) body.start_time = startTime;
             if (endTime) body.end_time = endTime;

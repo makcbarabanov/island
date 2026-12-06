@@ -25,8 +25,8 @@ from fastapi import FastAPI, HTTPException, File, UploadFile, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
-from typing import Optional, List, Tuple
+from pydantic import BaseModel, Field, model_validator
+from typing import Optional, List, Literal, Tuple
 from dotenv import load_dotenv
 from passlib.hash import bcrypt
 
@@ -669,8 +669,22 @@ class FeedDemoReactionBody(BaseModel):
     post_id: int
     reaction: str
 
+class ReadingStep(BaseModel):
+    action: Literal["read", "listen"]
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=3)
+    unit: Literal["minute", "hour", "page"]
+    period: Literal["day", "week", "month"]
+
+    @model_validator(mode="after")
+    def check_unit(self):
+        if self.action == "listen" and self.unit == "page":
+            raise ValueError("Прослушивание можно измерять минутами или часами")
+        return self
+
+
 class StepCreate(BaseModel):
     title: str
+    reading_step: Optional[ReadingStep] = None
     deadline: Optional[str] = None  # YYYY-MM-DD
     start_time: Optional[str] = None  # HH:MM
     end_time: Optional[str] = None    # HH:MM
@@ -685,6 +699,7 @@ class StepBatchItem(BaseModel):
 class StepBatchCreate(BaseModel):
     """Пакетное создание серии шагов — один HTTP-запрос, одна транзакция."""
     title: str
+    reading_step: Optional[ReadingStep] = None
     series_id: str
     steps: List[StepBatchItem]
     start_time: Optional[str] = None
@@ -703,6 +718,7 @@ class FinanceStepsCreate(BaseModel):
 class StepUpdate(BaseModel):
     dream_id: Optional[int] = None  # Изменение связи с мечтой не поддерживается.
     title: Optional[str] = None
+    reading_step: Optional[ReadingStep] = None
     completed: Optional[bool] = None
     deadline: Optional[str] = None  # YYYY-MM-DD
     start_time: Optional[str] = None  # HH:MM
@@ -819,12 +835,42 @@ def _normalize_book_status(value: Optional[str]) -> str:
         raise HTTPException(status_code=400, detail="status должен быть planned|reading|listening|finished")
     return st
 
+def _reading_step_title(settings, books=None):
+    action = settings["action"]
+    verb = "Слушать" if action == "listen" else "Читать"
+    amount = Decimal(settings["amount"])
+    number = format(amount.normalize(), "f").replace(".", ",")
+    units = {"minute": ("минуте", "минуты", "минут"),
+             "hour": ("часу", "часа", "часов"),
+             "page": ("странице", "страницы", "страниц")}
+    whole = int(amount)
+    if amount != whole:
+        form = 1
+    elif 11 <= whole % 100 <= 14:
+        form = 2
+    else:
+        last = whole % 10
+        form = 0 if last == 1 else 1 if 2 <= last <= 4 else 2
+    unit = units[settings["unit"]][form]
+    period = {"day": "в день", "week": "в неделю", "month": "в месяц"}[settings["period"]]
+    target = ""
+    if books is not None:
+        status = "listening" if action == "listen" else "reading"
+        titles = [book["title"] for book in books if book["status"] == status]
+        if len(titles) == 1:
+            target = f' книгу «{titles[0]}»'
+        elif titles:
+            target = f" одну из {len(titles)} книг"
+    title = f"{verb}{target} по {number} {unit} {period}"
+    return title + " · нет активной книги" if books is not None and not target else title
+
+
 def _step_row_to_dict(s):
     """Одна строка dreams_steps -> dict для API (единообразный набор полей)."""
     dl = s.get("deadline")
     plan = s.get("plan_amount")
     fact = s.get("fact_amount")
-    return {
+    item = {
         "id": s["id"],
         "title": s["title"],
         "completed": bool(s["completed"]),
@@ -839,6 +885,9 @@ def _step_row_to_dict(s):
         "fact_amount": float(fact) if fact is not None else None,
         "waived": bool(s.get("waived", False)),
     }
+    if s.get("reading_step") is not None:
+        item["reading_step"] = s["reading_step"]
+    return item
 
 
 def _insert_step_event_safe(cur, step_id: int, dream_id: int, editor_id: int, event_type: str, message: Optional[str] = None) -> bool:
@@ -1054,7 +1103,7 @@ def _load_steps(cur, dream_ids, *, include_deleted: bool = False):
         return out
     deleted_sql = "" if include_deleted else " AND COALESCE(deleted, false) = false"
     queries = [
-        "SELECT dream_id, id, title, completed, sort_order, deadline, start_time, end_time, series_id, series_index, series_total, deleted, plan_amount, fact_amount, waived FROM dreams_steps WHERE dream_id = ANY(%s)"
+        "SELECT dream_id, id, title, completed, sort_order, deadline, start_time, end_time, series_id, series_index, series_total, deleted, plan_amount, fact_amount, waived, to_jsonb(dreams_steps)->'reading_step' AS reading_step FROM dreams_steps WHERE dream_id = ANY(%s)"
         + deleted_sql
         + " ORDER BY dream_id, sort_order, id",
         "SELECT dream_id, id, title, completed, sort_order, deadline, start_time, end_time, series_id, series_index, series_total, deleted, plan_amount, fact_amount FROM dreams_steps WHERE dream_id = ANY(%s)"
@@ -1149,11 +1198,13 @@ def _load_books(cur, dream_ids):
             continue
     return out
 
-def _schedule_items_standard(cur, user_id: int, date_from: str, date_to: str):
+def _schedule_items_standard(cur, user_id: int, date_from: str, date_to: str, *, show_reading_books=False):
     """Пункты расписания из обычных шагов (dreams_steps): дедлайн в диапазоне [date_from, date_to]."""
     items = []
     sql_with_waived = (
-        """SELECT d.id AS dream_id, s.id AS source_id, s.title, s.deadline AS date, s.completed
+        """SELECT d.id AS dream_id, s.id AS source_id, s.title, s.deadline AS date, s.completed,
+                          to_jsonb(s)->'reading_step' AS reading_step,
+                          to_jsonb(s)->>'start_time' AS start_time, to_jsonb(s)->>'end_time' AS end_time
                FROM dreams d
                JOIN dreams_steps s ON s.dream_id = d.id
                WHERE d.user_id = %s AND s.deadline IS NOT NULL
@@ -1163,7 +1214,9 @@ def _schedule_items_standard(cur, user_id: int, date_from: str, date_to: str):
                ORDER BY s.deadline, s.id"""
     )
     sql_no_waived = (
-        """SELECT d.id AS dream_id, s.id AS source_id, s.title, s.deadline AS date, s.completed
+        """SELECT d.id AS dream_id, s.id AS source_id, s.title, s.deadline AS date, s.completed,
+                          to_jsonb(s)->'reading_step' AS reading_step,
+                          to_jsonb(s)->>'start_time' AS start_time, to_jsonb(s)->>'end_time' AS end_time
                FROM dreams d
                JOIN dreams_steps s ON s.dream_id = d.id
                WHERE d.user_id = %s AND s.deadline IS NOT NULL
@@ -1175,15 +1228,24 @@ def _schedule_items_standard(cur, user_id: int, date_from: str, date_to: str):
     for sql in (sql_with_waived, sql_no_waived):
         try:
             cur.execute(sql, params)
-            for r in cur.fetchall():
-                items.append({
+            rows = cur.fetchall()
+            library_ids = {r["dream_id"] for r in rows if r.get("reading_step")}
+            books = _load_books(cur, list(library_ids)) if show_reading_books and library_ids else {}
+            for r in rows:
+                item = {
                     "dream_id": r["dream_id"],
                     "source_type": "step",
                     "source_id": r["source_id"],
                     "title": r["title"] or "",
                     "date": str(r["date"]),
                     "completed": bool(r["completed"]),
-                })
+                }
+                if r.get("reading_step"):
+                    active = books.get(r["dream_id"], []) if show_reading_books else None
+                    item["title"] = _reading_step_title(r["reading_step"], active)
+                    item["start_time"] = (r.get("start_time") or "")[:5] or None
+                    item["end_time"] = (r.get("end_time") or "")[:5] or None
+                items.append(item)
             break
         except psycopg2.ProgrammingError:
             try:
@@ -2515,22 +2577,28 @@ def _is_library_reading_pilot(dream_id, owner_id):
     return _is_protected_library_dream(dream_id, owner_id) and os.getenv("ISLAND_LIBRARY_PILOT", "1") == "1"
 
 
-def _library_blocks_new_steps(dream_id, owner_id, dream):
+def _is_service_library(dream):
     settings = dream.get("settings")
     return (
         dream.get("rule_code") == "books_reading"
         and isinstance(settings, dict) and settings.get("library_mode") is True
-        and not _is_protected_library_dream(dream_id, owner_id)
     )
 
 
-def _require_step_creation_allowed(cur, dream_id, owner_id):
+def _library_blocks_new_steps(dream_id, owner_id, dream):
+    return _is_service_library(dream) and not _is_protected_library_dream(dream_id, owner_id)
+
+
+def _require_step_creation_allowed(cur, dream_id, owner_id, reading_step=None):
     cur.execute("SELECT rule_code, settings FROM dreams WHERE id = %s FOR SHARE", (dream_id,))
     dream = cur.fetchone()
     if not dream:
         raise HTTPException(status_code=404, detail="Мечта не найдена")
-    if _library_blocks_new_steps(dream_id, owner_id, dream):
-        raise HTTPException(status_code=409, detail="В эту служебную библиотеку нельзя добавлять шаги")
+    if reading_step is not None:
+        if not _is_service_library(dream):
+            raise HTTPException(status_code=409, detail="Структурированный шаг чтения доступен только в библиотеке")
+    elif _library_blocks_new_steps(dream_id, owner_id, dream):
+        raise HTTPException(status_code=409, detail="Создайте структурированный шаг в разделе «Библиотека»")
 
 
 def _build_dream_item(row, steps_by_dream, books_by_dream=None, *, owner_id=None, is_owner=False):
@@ -2542,6 +2610,9 @@ def _build_dream_item(row, steps_by_dream, books_by_dream=None, *, owner_id=None
     deadline = str(dl) if dl is not None else None
     steps = steps_by_dream.get(dream_id, [])
     books = (books_by_dream or {}).get(dream_id, [])
+    if is_owner and _is_service_library(row):
+        steps = [dict(step, title=_reading_step_title(step["reading_step"], books)) if step.get("reading_step") else step
+                 for step in steps]
     price = row.get("price")
     if price is not None and hasattr(price, "__float__"):
         try:
@@ -2612,6 +2683,8 @@ def _build_dream_item(row, steps_by_dream, books_by_dream=None, *, owner_id=None
         item["library_protected"] = True
     if _library_blocks_new_steps(dream_id, owner_id, row):
         item["step_creation_blocked"] = True
+    if is_owner and _is_service_library(row):
+        item["library_step_available"] = True
     settings = row.get("settings")
     if (
         is_owner and _is_library_reading_pilot(dream_id, owner_id)
@@ -4000,7 +4073,7 @@ def get_schedule(user_id: int, request: Request, date_from: Optional[str] = None
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             if not _can_view_lk(cur, viewer_id, user_id):
                 raise HTTPException(status_code=403, detail="Нет доступа к расписанию")
-            items = _schedule_items_standard(cur, user_id, date_from, date_to)
+            items = _schedule_items_standard(cur, user_id, date_from, date_to, show_reading_books=viewer_id == user_id)
             # Спец-режим книг временно отключен: в расписании остаются только обычные шаги.
             if ENABLE_SPECIAL_BOOKS_IN_SCHEDULE:
                 items.extend(_schedule_items_books(cur, user_id, date_from, date_to))
@@ -4644,14 +4717,21 @@ def delete_dream(dream_id: int, user_id: int, viewer_id: Optional[int] = None):
 
 
 @app.post("/dreams/{dream_id}/steps")
-def create_step(dream_id: int, body: StepCreate, user_id: int, viewer_id: Optional[int] = None):
+def create_step(dream_id: int, body: StepCreate, request: Request, user_id: int, viewer_id: Optional[int] = None):
     """Добавить шаг к мечте. Разрешено владельцу или бадди с buddy_trust=true."""
     conn = None
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
-            _require_step_creation_allowed(cur, dream_id, owner_id)
+            reading = body.reading_step.model_dump(mode="json") if body.reading_step else None
+            if reading is not None:
+                _require_session_user(request, owner_id)
+            _require_step_creation_allowed(cur, dream_id, owner_id, reading)
+            title = _reading_step_title(reading) if reading is not None else body.title.strip()
+            reading_column = ", reading_step" if reading is not None else ""
+            reading_arg = ", %s" if reading is not None else ""
+            reading_value = (Json(reading),) if reading is not None else ()
             cur.execute("SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order FROM dreams_steps WHERE dream_id = %s", (dream_id,))
             next_order = cur.fetchone()["next_order"]
             deadline = body.deadline if body.deadline else None
@@ -4662,10 +4742,12 @@ def create_step(dream_id: int, body: StepCreate, user_id: int, viewer_id: Option
             series_total = body.series_total if body.series_total and body.series_total > 0 else None
             try:
                 cur.execute(
-                    "INSERT INTO dreams_steps (dream_id, title, completed, sort_order, deadline, start_time, end_time, series_id, series_index, series_total) VALUES (%s, %s, false, %s, %s, %s, %s, %s, %s, %s) RETURNING id, title, completed, deadline, start_time, end_time, series_id, series_index, series_total",
-                    (dream_id, body.title.strip(), next_order, deadline, start_time, end_time, series_id, series_index, series_total),
+                    f"INSERT INTO dreams_steps (dream_id, title, completed, sort_order, deadline, start_time, end_time, series_id, series_index, series_total{reading_column}) VALUES (%s, %s, false, %s, %s, %s, %s, %s, %s, %s{reading_arg}) RETURNING id, title, completed, deadline, start_time, end_time, series_id, series_index, series_total",
+                    (dream_id, title, next_order, deadline, start_time, end_time, series_id, series_index, series_total) + reading_value,
                 )
             except psycopg2.ProgrammingError:
+                if reading is not None:
+                    raise
                 cur.connection.rollback()
                 cur.execute(
                     "INSERT INTO dreams_steps (dream_id, title, completed, sort_order) VALUES (%s, %s, false, %s) RETURNING id, title, completed",
@@ -4707,7 +4789,7 @@ _STEP_BATCH_MAX = 5000
 
 
 def _validate_step_batch_body(body: StepBatchCreate) -> Tuple[str, str, int, List[Tuple[str, int]]]:
-    title = (body.title or "").strip()
+    title = (_reading_step_title(body.reading_step.model_dump()) if body.reading_step else (body.title or "").strip())
     if not title:
         raise HTTPException(status_code=400, detail="title обязателен")
     series_id = (body.series_id or "").strip()
@@ -4738,7 +4820,7 @@ def _validate_step_batch_body(body: StepBatchCreate) -> Tuple[str, str, int, Lis
 
 
 @app.post("/dreams/{dream_id}/steps/batch")
-def create_steps_batch(dream_id: int, body: StepBatchCreate, user_id: int, viewer_id: Optional[int] = None):
+def create_steps_batch(dream_id: int, body: StepBatchCreate, request: Request, user_id: int, viewer_id: Optional[int] = None):
     """Создать серию шагов одним запросом (одна транзакция). Идемпотентно по series_id."""
     title, series_id, series_total, steps_sorted = _validate_step_batch_body(body)
     start_time = body.start_time if body.start_time else None
@@ -4748,7 +4830,13 @@ def create_steps_batch(dream_id: int, body: StepBatchCreate, user_id: int, viewe
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
-            _require_step_creation_allowed(cur, dream_id, owner_id)
+            reading = body.reading_step.model_dump(mode="json") if body.reading_step else None
+            if reading is not None:
+                _require_session_user(request, owner_id)
+            _require_step_creation_allowed(cur, dream_id, owner_id, reading)
+            reading_column = ", reading_step" if reading is not None else ""
+            reading_arg = ", %s" if reading is not None else ""
+            reading_value = (Json(reading),) if reading is not None else ()
             cur.execute(
                 """SELECT COUNT(*) AS n FROM dreams_steps
                    WHERE dream_id = %s AND series_id = %s AND COALESCE(deleted, false) = false""",
@@ -4783,16 +4871,16 @@ def create_steps_batch(dream_id: int, body: StepBatchCreate, user_id: int, viewe
                     series_id,
                     series_index,
                     series_total,
-                )
+                ) + reading_value
                 for i, (deadline, series_index) in enumerate(steps_sorted)
             ]
             execute_values(
                 cur,
-                """INSERT INTO dreams_steps
-                   (dream_id, title, completed, sort_order, deadline, start_time, end_time, series_id, series_index, series_total)
+                f"""INSERT INTO dreams_steps
+                   (dream_id, title, completed, sort_order, deadline, start_time, end_time, series_id, series_index, series_total{reading_column})
                    VALUES %s""",
                 rows,
-                template="(%s, %s, false, %s, %s, %s, %s, %s, %s, %s)",
+                template=f"(%s, %s, false, %s, %s, %s, %s, %s, %s, %s{reading_arg})",
             )
             note_resident_activity(cur, viewer_id if viewer_id is not None else user_id, "step_created")
             conn.commit()
@@ -4923,7 +5011,7 @@ def create_finance_steps(dream_id: int, body: FinanceStepsCreate, user_id: int, 
 
 
 @app.patch("/dreams/{dream_id}/steps/{step_id}")
-def update_step(dream_id: int, step_id: int, body: StepUpdate, user_id: int, viewer_id: Optional[int] = None):
+def update_step(dream_id: int, step_id: int, body: StepUpdate, request: Request, user_id: int, viewer_id: Optional[int] = None):
     """Обновить шаг. Разрешено владельцу мечты или бадди с buddy_trust=true."""
     if body.dream_id is not None and body.dream_id != dream_id:
         raise HTTPException(status_code=400, detail="Перенос шага в другую мечту не поддерживается")
@@ -4944,9 +5032,6 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, user_id: int, vie
             patch_fields = set(body.model_dump(exclude_unset=True).keys())
 
             updates, vals = [], []
-            if body.title is not None:
-                updates.append("title = %s")
-                vals.append(body.title.strip())
             if body.completed is not None and body.waived is not True:
                 updates.append("completed = %s")
                 vals.append(body.completed)
@@ -4982,7 +5067,7 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, user_id: int, vie
 
             cur_step = None
             for _sql in (
-                """SELECT id, series_id, title, deadline, start_time, end_time, completed, deleted, waived
+                """SELECT id, series_id, title, deadline, start_time, end_time, completed, deleted, waived, to_jsonb(dreams_steps)->'reading_step' AS reading_step
                    FROM dreams_steps WHERE id = %s AND dream_id = %s""",
                 """SELECT id, series_id, title, deadline, start_time, end_time, completed, deleted, false AS waived
                    FROM dreams_steps WHERE id = %s AND dream_id = %s""",
@@ -4998,6 +5083,16 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, user_id: int, vie
                         pass
             if not cur_step:
                 raise HTTPException(status_code=404, detail="Шаг не найден")
+            if body.reading_step is not None:
+                _require_session_user(request, owner_id)
+                if cur_step.get("reading_step") is None:
+                    raise HTTPException(status_code=409, detail="Этот шаг не является структурированным шагом чтения")
+                reading = body.reading_step.model_dump(mode="json")
+                updates.extend(["reading_step = %s", "title = %s"])
+                vals.extend([Json(reading), _reading_step_title(reading)])
+            elif body.title is not None and cur_step.get("reading_step") is None:
+                updates.append("title = %s")
+                vals.append(body.title.strip())
             old_deadline = cur_step.get("deadline")
             where_sql = "id = %s AND dream_id = %s"
             where_vals = [step_id, dream_id]
@@ -5077,9 +5172,11 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, user_id: int, vie
                 )
                 updated_rows = cur.rowcount
             except psycopg2.ProgrammingError:
+                if body.reading_step is not None:
+                    raise
                 cur.connection.rollback()
                 updates_old, vals_old = [], []
-                if body.title is not None:
+                if body.title is not None and cur_step.get("reading_step") is None:
                     updates_old.append("title = %s")
                     vals_old.append(body.title.strip())
                 if body.completed is not None:
