@@ -504,12 +504,13 @@
         .library-filters .dreams-filter-btn { border: 0; background: transparent; color: #555; border-radius: 4px; }
         .library-filters .dreams-filter-btn[aria-pressed="true"] { background: var(--island-accent); color: #fff; opacity: 1; }
         .library-plan-help, .library-filters .library-plan-help { min-width: 32px; background: #ffd766; color: #4e3600; border-color: transparent; }
-        .library-dream-body { display: grid; grid-template-columns: clamp(58px, 21vw, 96px) minmax(0, 1fr); gap: 8px 10px; }
-        .library-dream-photo { aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: #edf0ec; }
-        .library-dream-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+        .library-dream-card { cursor: pointer; }
+        .library-dream-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; }
+        .library-dream-body > .app-header-bell-icon { font-size: 24px; line-height: 32px; }
+        .library-dream-open { width: auto; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
         .library-dream-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
         .library-dream-result { display: block; font-size: clamp(11px, 3.2vw, 13px); white-space: nowrap; overflow-x: auto; }
-        .library-dream-books { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; grid-auto-rows: 32px; }
+        .library-dream-books { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, 32px); }
         .library-dream-books > button {
             min-width: 0; margin: 0; padding: 0; border: 0; box-shadow: none;
             color: inherit; background: transparent; text-align: left; opacity: 1; font-size: 13px;
@@ -823,7 +824,7 @@
         .app-sticky-inner { padding: 20px 20px 0 20px; box-sizing: border-box; background: #fff; }
         #app-sticky-spacer { width: 100%; }
         /* Футер: ширина как у хедера и контента (95vw, max 980px), фиксирован внизу */
-        /* pointer-events: нижняя полоса не крадёт клики у контента под собой (таблица отчётов, аккордеон долгов). Кликабельность у кнопок/счётчика включена явно. */
+        /* pointer-events: нижняя полоса не крадёт клики у контента под собой (таблица отчётов, аккордеон долгов). Кликабельность у кнопок и меню включена явно. */
         .app-footer {
             position: fixed;
             bottom: 0;
@@ -843,14 +844,29 @@
         .app-footer-inner {
             pointer-events: none;
         }
-        .app-footer .app-footer-counter,
+        .app-footer-support,
+        .app-footer-support-menu,
         .app-footer .app-footer-logout,
         .app-footer .app-version,
         .app-footer .app-footer-add-wrap {
             pointer-events: auto;
         }
         .app-footer-inner { width: 100%; height: 48px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 16px; box-sizing: border-box; position: relative; }
-        .app-footer-counter { font-size: 14px; color: #555; font-weight: 600; white-space: nowrap; }
+        .app-footer-support { padding: 8px 0; border: 0; background: none; color: #666; font-size: 13px; white-space: nowrap; }
+        .app-footer-support-menu {
+            position: absolute; left: 16px; bottom: calc(100% + 6px); width: min(224px, calc(100% - 32px));
+            max-height: calc(100dvh - 64px - env(safe-area-inset-bottom)); overflow-y: auto; box-sizing: border-box;
+            padding: 4px; border: 1px solid var(--island-accent-border); border-radius: 10px;
+            background: var(--island-surface); box-shadow: 0 4px 16px rgba(31,54,38,.15);
+        }
+        .app-footer-support-item {
+            display: flex; align-items: center; gap: 9px; min-height: 40px; box-sizing: border-box;
+            padding: 6px 8px; border-radius: 6px; color: inherit; font-size: 14px; text-decoration: none;
+        }
+        a.app-footer-support-item:hover, a.app-footer-support-item:focus-visible { background: var(--island-accent-soft); }
+        .app-footer-support-item svg, .app-footer-support-item img { flex: none; width: 20px; height: 20px; }
+        .app-footer-support-item svg { color: #229ed9; }
+        .app-footer-support-item small { display: block; color: var(--island-text-muted); font-size: 11px; }
         .app-footer-spacer { flex: 1; min-width: 0; }
         .app-footer-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
         .app-footer-center .app-footer-add-wrap { pointer-events: auto; }
@@ -2328,8 +2344,6 @@
             .dreams-mobile-list-card .add-step-accordion-row.add-step-accordion-row--top { border-top: 1px solid #eee; }
             .dreams-mobile-list-card .add-step-accordion-row .add-step-btn { background: none; border: none; color: #2196F3; cursor: pointer; padding: 0; font-size: inherit; text-decoration: underline; }
             .dreams-mobile-list-card .card-accordion .step-item-plain { margin: 4px 0; }
-            .app-footer-counter { cursor: pointer; }
-            .app-footer-counter:hover { color: #2e7d32; }
             /* Трёхсекционная раскладка: хедер сверху, контент по центру, футер снизу */
             #profile-view { display: flex; flex-direction: column; min-height: 100vh; box-sizing: border-box; }
             .app-content { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
@@ -3690,7 +3704,18 @@
             -->
             <footer class="app-footer" id="app-footer" aria-label="Панель действий">
                 <div class="app-footer-inner">
-                    <span class="app-footer-counter" id="app-footer-counter">0 / 0</span>
+                    <button type="button" class="app-footer-support" id="app-footer-support" aria-expanded="false" aria-controls="app-footer-support-menu">Поддержка</button>
+                    <div class="app-footer-support-menu hidden" id="app-footer-support-menu" role="region" aria-label="Поддержка">
+                        <div class="app-footer-support-item"><span>Обучение<small>В разработке</small></span></div>
+                        <a class="app-footer-support-item" href="https://t.me/makc_barabanov" target="_blank" rel="noopener noreferrer">
+                            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.55 2.76-1.2 3.33-1.41 3.71-1.41.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>
+                            Написать в Telegram
+                        </a>
+                        <a class="app-footer-support-item" href="https://max.ru/u/f9LHodD0cOKGtoc3cXgJJkH3LMnR4FxOeUlU8vfruRaoVWk70PTA7GgJB60" target="_blank" rel="noopener noreferrer">
+                            <img src="/assets/icons/max-support.png" width="20" height="20" alt="">
+                            Написать в MAX
+                        </a>
+                    </div>
                     <span class="app-footer-spacer" aria-hidden="true"></span>
                     <div class="app-footer-center">
                         <div class="app-footer-add-wrap" id="app-footer-add-wrap">
@@ -3701,7 +3726,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">495</span>
+                    <span class="app-version" aria-hidden="true">496</span>
                 </div>
             </footer>
         </div>
@@ -5068,8 +5093,6 @@
                 track.dataset.currentIndex = String(targetIdx);
                 track.style.transform = 'translateX(-' + (targetIdx * 100) + '%)';
                 counterEl.textContent = (targetIdx + 1) + ' / ' + total;
-                var fc = document.getElementById('app-footer-counter');
-                if (fc) fc.textContent = counterEl.textContent;
             }
         }
         function refreshDreamsDisplay() {
@@ -5104,7 +5127,6 @@
             var isBuddy = !document.getElementById('buddy-block').classList.contains('hidden');
             var db = document.getElementById('dreams-block');
             var bb = document.getElementById('buddy-block');
-            var fc = document.getElementById('app-footer-counter');
             var toggle = document.getElementById('dreams-view-toggle');
             if (toggle) {
                 toggle.querySelectorAll('button[data-view]').forEach(function(btn) {
@@ -5115,28 +5137,9 @@
             if (dreamsViewMode === 'list' && (isDreams || isBuddy)) {
                 if (db) db.classList.add('dreams-mobile-list-view');
                 if (bb) bb.classList.add('dreams-mobile-list-view');
-                if (fc) fc.setAttribute('title', 'Нажмите «Мечты» в хедере для слайдера');
             } else {
                 if (db) db.classList.remove('dreams-mobile-list-view');
                 if (bb) bb.classList.remove('dreams-mobile-list-view');
-                if (fc) fc.setAttribute('title', (isDreams || isBuddy) ? 'Нажмите для списка мечт' : 'Открыть список мечт');
-            }
-        }
-        function openDreamsListFromFooterCounter() {
-            if (!currentUser) return;
-            dreamsViewMode = 'list';
-            try { localStorage.setItem('dreamsViewMode', dreamsViewMode); } catch (e) {}
-            var isBuddyVisible = !document.getElementById('buddy-block').classList.contains('hidden');
-            var isStepsVisible = !document.getElementById('steps-block').classList.contains('hidden');
-            var preferBuddy = isBuddyVisible || (isStepsVisible && stepsViewIsBuddy) || (headerView === 'buddy' && hasViewableOthers());
-            if (preferBuddy && hasViewableOthers()) {
-                headerView = 'buddy';
-                applyHeaderView();
-                switchMenu('buddy');
-            } else {
-                headerView = 'me';
-                applyHeaderView();
-                switchMenu('dreams');
             }
         }
         function updateCabinetNavActive(section) {
@@ -5159,6 +5162,7 @@
         }
         function switchMenu(section) {
             closeLibraryPopup();
+            setFooterSupportOpen(false);
             var islandBlock = document.getElementById('island-block');
             if (islandBlock) islandBlock.classList.add('hidden');
             document.getElementById('dreams-block').classList.add('hidden');
@@ -8370,7 +8374,6 @@
                 track.appendChild(card);
             });
             counterEl.textContent = '1 / ' + dreams.length;
-            var fcBuddy = document.getElementById('app-footer-counter'); if (fcBuddy) fcBuddy.textContent = counterEl.textContent;
             var viewport = block.querySelector('.dreams-mobile-viewport');
             if (!viewport.dataset.swipeSetup) {
                 viewport.dataset.swipeSetup = '1';
@@ -8388,7 +8391,6 @@
                     track.dataset.currentIndex = String(idx);
                     track.style.transform = 'translateX(-' + (idx * 100) + '%)';
                     counterEl.textContent = (idx + 1) + ' / ' + total;
-                    var fc = document.getElementById('app-footer-counter'); if (fc) fc.textContent = counterEl.textContent;
                 }, { passive: true });
             }
         }
@@ -8441,21 +8443,25 @@
                 }
             });
         }
-        var footerCounter = document.getElementById('app-footer-counter');
-        if (footerCounter) {
-            footerCounter.addEventListener('click', function() {
-                openDreamsListFromFooterCounter();
-            });
-            footerCounter.setAttribute('role', 'button');
-            footerCounter.setAttribute('tabindex', '0');
-            footerCounter.setAttribute('title', 'Открыть список мечт');
-            footerCounter.addEventListener('keydown', function(e) {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    openDreamsListFromFooterCounter();
-                }
-            });
+        var footerSupport = document.getElementById('app-footer-support');
+        var footerSupportMenu = document.getElementById('app-footer-support-menu');
+        function setFooterSupportOpen(open) {
+            footerSupportMenu.classList.toggle('hidden', !open);
+            footerSupport.setAttribute('aria-expanded', String(open));
         }
+        footerSupport.addEventListener('click', function() {
+            setFooterSupportOpen(footerSupportMenu.classList.contains('hidden'));
+        });
+        document.addEventListener('click', function(event) {
+            if (footerSupportMenu.classList.contains('hidden') || footerSupport.contains(event.target)) return;
+            var link = event.target instanceof Element && event.target.closest('a');
+            if (!footerSupportMenu.contains(event.target) || link) setFooterSupportOpen(false);
+        }, { capture: true });
+        document.addEventListener('keydown', function(event) {
+            if (event.key !== 'Escape' || footerSupportMenu.classList.contains('hidden')) return;
+            setFooterSupportOpen(false);
+            footerSupport.focus();
+        });
         if (headerLinkSteps) {
             headerLinkSteps.addEventListener('click', function() { if (headerView === 'buddy') switchMenu('steps-buddy'); else switchMenu('steps'); });
             headerLinkSteps.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (headerView === 'buddy') switchMenu('steps-buddy'); else switchMenu('steps'); } });
@@ -10877,8 +10883,15 @@
         function libraryCardHelpButtonHtml() {
             return '<button type="button" class="library-plan-help" data-library-card-help aria-label="Подсказка о библиотеке" aria-controls="library-card-help-note" aria-expanded="false">?</button>';
         }
+        function wireLibraryDreamCard(card) {
+            card.classList.add('library-dream-card');
+            card.addEventListener('click', function(event) {
+                var target = event.target;
+                if (target.closest('button:not(.library-dream-open), a, input, select, textarea, label, .card-steps-trigger, .card-accordion, .dream-semantic-list')) return;
+                if (currentUser) switchMenu('library');
+            });
+        }
         function buildLibraryDreamCardHtml(d) {
-            var photo = d.has_photo ? '<img src="' + escapeAttr(API_BASE_URL + d.image_url) + '" alt="">' : '';
             var slots = [['reading', 'Читаю'], ['listening', 'Слушаю']].map(function(slot) {
                 var active = (d.books || []).filter(function(book) { return book.status === slot[0]; });
                 if (!active.length) return '<div></div>';
@@ -10889,8 +10902,8 @@
                 var summary = slot[1] + ' ' + formatNum(active.length) + ' ' + libraryBookWordRu(active.length, 'книгу');
                 return '<button type="button" data-library-status="' + slot[0] + '" aria-controls="library-active-books" aria-expanded="false">' + summary + '</button>';
             }).join('');
-            return '<div class="library-dream-body"><div class="library-dream-photo">' + photo + '</div>'
-                + '<div><div class="library-dream-heading"><span>Библиотека</span>' + libraryCardHelpButtonHtml() + '</div>'
+            return '<div class="library-dream-body"><span class="app-header-bell-icon" aria-hidden="true">📚</span>'
+                + '<div><div class="library-dream-heading"><button type="button" class="library-dream-open">Библиотека</button>' + libraryCardHelpButtonHtml() + '</div>'
                 + libraryReadingResultHtml(d.library_reading) + '</div><div class="library-dream-books">' + slots + '</div></div>';
         }
         var libraryActiveBooks = document.getElementById('library-active-books');
@@ -11449,6 +11462,7 @@
                 card.dataset.dreamId = dreamId;
                 var mobileOwnerId = (dreamEditContext.ownerId != null && dreamEditContext.ownerId !== 0) ? dreamEditContext.ownerId : (currentUser && currentUser.id) || '';
                 var progressHtml = buildDreamCardProgressHtml(d, true);
+                if (d.library_reading) wireLibraryDreamCard(card);
                 card.innerHTML = (d.library_reading ? buildLibraryDreamCardHtml(d) + dreamRestoreButtonHtml(dreamId) : buildDreamPhotoHeroHtml(d, '') + buildDreamPhotoControlsHtml(dreamId, statusId, isPublic, mobileOwnerId) + '<div class="dream-card-title-row"><div class="card-dream-text">' + buildDreamCardTitleHtml(text, (d.deadline || '').toString().slice(0, 10)) + '</div></div>' + buildDreamReactionCountsHtml(d) + dreamRestoreButtonHtml(dreamId) + progressHtml + buildDreamProductLinkHtml(d) + buildDreamCardPriceHtml(d.price)) + buildDreamSemanticStepsHtml(steps);
                 wireDreamRestoreButtons(card);
                 wireDreamMeasureUpdate(card, d);
@@ -11474,7 +11488,6 @@
                 }
             });
             counterEl.textContent = '1 / ' + dreams.length;
-            var fc1 = document.getElementById('app-footer-counter'); if (fc1) fc1.textContent = counterEl.textContent;
             var viewport = block.querySelector('.dreams-mobile-viewport');
             if (!viewport.dataset.swipeSetup) {
                 viewport.dataset.swipeSetup = '1';
@@ -11495,7 +11508,6 @@
                     /* Каждая карточка занимает 100% ширины трека, двигаем трек на 100% за шаг */
                     track.style.transform = 'translateX(-' + (idx * 100) + '%)';
                     counterEl.textContent = (idx + 1) + ' / ' + total;
-                    var fc2 = document.getElementById('app-footer-counter'); if (fc2) fc2.textContent = counterEl.textContent;
                 }, { passive: true });
             }
         }
@@ -11538,6 +11550,7 @@
                 var price = formatShowcasePrice(d.price);
                 var priceHtml = price ? '<div class="dream-list-price" title="Стоимость исполнения">' + escapeHtml(price) + '</div>' : '';
                 var details = buildDreamCardProgressHtml(d, canEdit) + meta;
+                if (d.library_reading) wireLibraryDreamCard(card);
                 var cardBody = d.library_reading
                     ? buildLibraryDreamCardHtml(d) + dreamRestoreButtonHtml(dreamId) + '<div class="card-meta">' + stepsTrigger + '<div class="card-meta-right">' + addStepLink + '</div></div>'
                     : '<div class="dream-list-grid">' + thumbHtml + '<div class="dream-list-main"><div class="dream-list-heading"><span class="card-text">' + escapeHtml(text) + '</span>' + buildDreamReactionCountsHtml(d) + '</div>' + dreamRestoreButtonHtml(dreamId) + '</div>' + priceHtml + (details ? '<div class="dream-list-details">' + details + '</div>' : '') + '</div>';
