@@ -57,6 +57,7 @@ from feed_core import (
     mark_support_read,
     moscow_today,
     publish_achievement,
+    record_day_activity_if_complete,
     reaction_notices,
     set_feed_reaction,
     unread_support_count,
@@ -5337,16 +5338,21 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, request: Request,
                 activity_kind = series_done_kind(unfinished_count, True)
             updated_rows = 0
             touched_ids = []
+            activity_days = set()
             try:
                 if updates:
-                    returning = " RETURNING id, to_jsonb(dreams_steps)->'reading_step' AS reading_step" if current_reading else ""
+                    returning = " RETURNING id, deadline, completed, waived"
+                    if current_reading:
+                        returning += ", to_jsonb(dreams_steps)->'reading_step' AS reading_step"
                     cur.execute(
                         "UPDATE dreams_steps SET " + ", ".join(updates) + " WHERE " + where_sql + returning,
                         vals + where_vals,
                     )
-                    updated_rows = cur.rowcount
+                    returned_rows = cur.fetchall()
+                    updated_rows = len(returned_rows)
+                    activity_days = {row["deadline"] for row in returned_rows if row.get("deadline")}
                     if current_reading:
-                        touched_ids = [row["id"] for row in cur.fetchall() if row["reading_step"]]
+                        touched_ids = [row["id"] for row in returned_rows if row.get("reading_step")]
                 elif plan is not None:
                     cur.execute("SELECT id FROM dreams_steps WHERE " + where_sql, where_vals)
                     touched_ids = [row["id"] for row in cur.fetchall()]
@@ -5385,6 +5391,11 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, request: Request,
             elif body.waived is False:
                 if note_trim:
                     _insert_step_event_safe(cur, step_id, dream_id, editor_id, "waived_cleared", note_trim)
+
+            if (body.completed is not None or body.waived is not None) and updated_rows:
+                ensure_feed_posts(cur)
+                for marked_day in activity_days:
+                    record_day_activity_if_complete(cur, owner_id, marked_day)
 
             deadline_touched = any(u.startswith("deadline") for u in updates)
             if deadline_touched and not multi_row and "deadline" in patch_fields:

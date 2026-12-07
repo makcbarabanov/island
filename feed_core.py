@@ -62,6 +62,80 @@ def ensure_feed_posts(cur) -> None:
         )
         """
     )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS feed_day_activity (
+            id BIGSERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            marked_day DATE NOT NULL,
+            activity_day DATE NOT NULL,
+            completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            source TEXT NOT NULL DEFAULT 'step_mark',
+            UNIQUE (user_id, activity_day)
+        )
+        """
+    )
+
+
+def record_day_activity_if_complete(cur, user_id: int, marked_day) -> bool:
+    """Record a durable completion event after an explicit mark is saved.
+
+    The event date is the actual Moscow calendar date of the request, while
+    ``marked_day`` remains the date the resident completed.  A unique key makes
+    repeated updates and completing several days in one day idempotent.
+    """
+    cur.execute(
+        f"""
+        SELECT COUNT(*) AS total,
+               COUNT(*) FILTER (WHERE s.completed IS TRUE OR s.waived IS TRUE) AS marked
+        FROM dreams d
+        JOIN dreams_steps s ON s.dream_id = d.id
+        WHERE d.user_id = %s
+          AND d.is_public IS TRUE
+          AND COALESCE(d.archived, false) = false
+          AND COALESCE(s.deleted, false) = false
+          AND s.deadline = %s
+          AND {PUBLISHABLE_STEP}
+        """,
+        (user_id, marked_day),
+    )
+    row = cur.fetchone()
+    total = int(row["total"] if isinstance(row, dict) else row[0])
+    marked = int(row["marked"] if isinstance(row, dict) else row[1])
+    if total == 0 or marked != total:
+        return False
+    cur.execute(
+        """
+        INSERT INTO feed_day_activity (user_id, marked_day, activity_day, completed_at)
+        VALUES (%s, %s, (NOW() AT TIME ZONE 'Europe/Moscow')::date, NOW())
+        ON CONFLICT (user_id, activity_day) DO NOTHING
+        """,
+        (user_id, marked_day),
+    )
+    return cur.rowcount > 0
+
+
+def activity_resident_count(cur, day) -> int:
+    """Unique residents who completed any day during the Moscow calendar date."""
+    cur.execute(
+        """
+        SELECT COUNT(*) AS n
+        FROM (
+            SELECT user_id
+            FROM feed_day_activity
+            WHERE activity_day = %s
+            UNION
+            SELECT user_id
+            FROM feed_posts
+            WHERE post_type = 'day'
+              AND status IN ('published', 'declined')
+              AND (created_at AT TIME ZONE 'Europe/Moscow')::date = %s
+        ) activity
+        """,
+        (day, day),
+    )
+    row = cur.fetchone()
+    return int(row["n"] if isinstance(row, dict) else row[0])
 
 
 def _num(value):
@@ -342,10 +416,51 @@ def publish_collective_day(cur, day=None) -> str:
     day = day or moscow_today()
     cur.execute("SAVEPOINT feed_collective_day")
     try:
-        summary = summarize_open_day(_collective_rows(cur, day))
-        if summary is None:
+        calendar_summary = summarize_open_day(_collective_rows(cur, day))
+        # The calendar-day step metric remains in the payload for audit and
+        # compatibility, while the headline counts residents who actually
+        # completed any marked day during this Moscow date.  Personal
+        # published/declined posts are a reliable historical source; new
+        # completions are recorded in feed_day_activity independently.
+        activity_count = None
+        if hasattr(cur, "connection"):
+            activity_count = activity_resident_count(cur, day)
+        if calendar_summary is None and not activity_count:
             cur.execute("RELEASE SAVEPOINT feed_collective_day")
             return "skipped"
+        summary = calendar_summary or {
+            "mode": "partial",
+            "title": partial_day_title(activity_count, activity_count),
+            "subtitle": PARTIAL_SUBTITLE,
+            "participants_done": 0,
+            "participants_total": 0,
+            "dreams": 0,
+            "steps_done": 0,
+            "steps_total": 0,
+            "image": PARTIAL_IMAGE,
+        }
+        calendar_done = summary["participants_done"]
+        calendar_total = summary["participants_total"]
+        if activity_count is not None:
+            summary["calendar_participants_done"] = calendar_done
+            summary["calendar_participants_total"] = calendar_total
+            summary["activity_residents"] = activity_count
+            summary["participants_done"] = activity_count
+            summary["participants_total"] = max(calendar_total, activity_count)
+            if activity_count == summary["participants_total"] and activity_count > 0:
+                summary.update(
+                    mode="victory",
+                    title="Сегодня на Острове праздник!",
+                    subtitle=VICTORY_SUBTITLE,
+                    image=VICTORY_IMAGE,
+                )
+            else:
+                summary.update(
+                    mode="partial",
+                    title=partial_day_title(activity_count, summary["participants_total"]),
+                    subtitle=PARTIAL_SUBTITLE,
+                    image=PARTIAL_IMAGE,
+                )
         slug = collective_slug(day)
         cur.execute(
             """
