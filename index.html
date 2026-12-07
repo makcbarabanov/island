@@ -3733,7 +3733,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">501</span>
+                    <span class="app-version" aria-hidden="true">503</span>
                 </div>
             </footer>
         </div>
@@ -14484,6 +14484,11 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     }
                 }
                 if (row || typeof title === 'string') syncDreamsNestedStepFromFlatRow(dreamId, stepId, title);
+                if (Array.isArray(data.report_days)) {
+                    for (var reportDay of new Set(data.report_days)) {
+                        await maybeOfferDayPost(reportDay);
+                    }
+                }
                 return data;
             } catch (e) {
                 if (e instanceof Error) throw e;

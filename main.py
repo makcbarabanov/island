@@ -5339,6 +5339,7 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, request: Request,
             updated_rows = 0
             touched_ids = []
             activity_days = set()
+            returned_rows = []
             try:
                 if updates:
                     returning = " RETURNING id, deadline, completed, waived"
@@ -5392,7 +5393,16 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, request: Request,
                 if note_trim:
                     _insert_step_event_safe(cur, step_id, dream_id, editor_id, "waived_cleared", note_trim)
 
-            if (body.completed is not None or body.waived is not None) and updated_rows:
+            # Moving the last unmarked step out can complete the source day;
+            # moving an already marked step in can complete the destination.
+            # Use dates returned by UPDATE, without changing either mark.
+            moved_days = set()
+            if scope == "single" and "deadline" in patch_fields:
+                for updated in returned_rows:
+                    if _deadline_iso_db(old_deadline) != _deadline_iso_db(updated.get("deadline")):
+                        moved_days.update(day for day in (old_deadline, updated.get("deadline")) if day)
+            activity_days.update(moved_days)
+            if (body.completed is not None or body.waived is not None or moved_days) and updated_rows:
                 ensure_feed_posts(cur)
                 for marked_day in activity_days:
                     record_day_activity_if_complete(cur, owner_id, marked_day)
@@ -5461,7 +5471,8 @@ def update_step(dream_id: int, step_id: int, body: StepUpdate, request: Request,
                             item["title"] = _reading_display_title(
                                 one["reading_step"], active, marked=item["completed"] or item["waived"]
                             )
-                        return {"ok": True, "step": item}
+                        return {"ok": True, "step": item,
+                                "report_days": sorted({_deadline_iso_db(day) for day in moved_days})}
                 except psycopg2.ProgrammingError:
                     pass
             return {"ok": True}
