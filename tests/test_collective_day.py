@@ -173,10 +173,15 @@ def test_repeat_does_not_create_a_second_summary():
     assert publish_due_day_posts(cur, DAY) == {"personal": 0, "collective": "already"}
 
 
-def test_zero_plan_skips_summary():
+def test_zero_plan_publishes_regular_summary():
     _open()
-    cur = ScriptedCursor([[]])
-    assert publish_due_day_posts(cur, DAY) == {"personal": 0, "collective": "skipped"}
+    cur = ScriptedCursor([[],None,
+        {"residents_total":120,"residents_new_24h":0,"dreams_total":406,"previous_dreams_total":406},
+        {"id":5}])
+    assert publish_due_day_posts(cur, DAY) == {"personal":0,"collective":"created"}
+    index=next(i for i,query in enumerate(cur.sql) if query.startswith('INSERT'))
+    payload=cur.params[index][1].adapted['collective']
+    assert payload['participants_done']==0 and payload['steps_total']==0
 
 
 def test_stats_failure_does_not_publish_victory():

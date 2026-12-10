@@ -1,0 +1,6 @@
+ARG RELEASE_IMAGE=island-app:tz009-candidate
+FROM ${RELEASE_IMAGE}
+# Compatible read mode: understands the additive schema/new posts, prevents
+# new confirmations, and restores the established cabinet frontend.
+ENV ISLAND_FULFILLMENT_WRITE=0
+RUN python /app/scripts/build_tz009_rollback.py

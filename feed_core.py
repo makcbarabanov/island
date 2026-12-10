@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import os
+import copy
+import fulfillment_core
 from random import choice
 from datetime import date, datetime
 from pathlib import Path
@@ -162,7 +164,7 @@ BEACH_REACTOR_ID = 190
 def reaction_allowed(post_type: str, reaction: str, *, single_personal: bool = False) -> bool:
     if post_type == "news":
         return reaction in PERSONAL_REACTIONS if single_personal else reaction == "together"
-    if post_type in {"day", "achievement"}:
+    if post_type in {"day", "achievement", "fulfillment"}:
         return reaction in PERSONAL_REACTIONS
     return False
 
@@ -270,6 +272,8 @@ def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comm
     payload_groups = with_island_activity(cur, user_id, groups, day) if publish else groups
     payload = {"dreams": payload_groups}
     if publish:
+        if hasattr(cur, 'connection'):
+            payload['help_snapshot'] = fulfillment_core.public_help_snapshot(cur,user_id)
         journey_number = journey_day_number(cur, user_id, day, groups)
         if journey_number is not None:
             payload["journey_day_number"] = journey_number
@@ -277,7 +281,7 @@ def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comm
         """
         INSERT INTO feed_posts (user_id, post_type, post_date, status, payload)
         VALUES (%s, 'day', %s, %s, %s)
-        ON CONFLICT (user_id, post_type, post_date) DO NOTHING
+        ON CONFLICT (user_id, post_type, post_date) WHERE post_type <> 'fulfillment' DO NOTHING
         RETURNING id, status
         """,
         (user_id, day, status, Json(payload)),
@@ -286,6 +290,11 @@ def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comm
     if not row:
         again = _existing(cur, user_id, "day", day)
         return {"ok": True, "already": True, "status": again["status"] if again else status}
+    if publish and hasattr(cur, 'connection'):
+        for group in groups:
+            cur.execute('SELECT image_url FROM dreams WHERE id=%s',(group['id'],))
+            source=cur.fetchone()
+            if source: fulfillment_core.snapshot_photo(cur,row['id'],group['id'],source['image_url'])
     return {"ok": True, "already": False, "status": row["status"], "id": row["id"]}
 
 
@@ -425,12 +434,9 @@ def publish_collective_day(cur, day=None) -> str:
         activity_count = None
         if hasattr(cur, "connection"):
             activity_count = activity_resident_count(cur, day)
-        if calendar_summary is None and not activity_count:
-            cur.execute("RELEASE SAVEPOINT feed_collective_day")
-            return "skipped"
         summary = calendar_summary or {
             "mode": "partial",
-            "title": partial_day_title(activity_count, activity_count),
+            "title": partial_day_title(activity_count or 0, activity_count or 0),
             "subtitle": PARTIAL_SUBTITLE,
             "participants_done": 0,
             "participants_total": 0,
@@ -461,6 +467,7 @@ def publish_collective_day(cur, day=None) -> str:
                     subtitle=PARTIAL_SUBTITLE,
                     image=PARTIAL_IMAGE,
                 )
+        summary['fulfilled_dreams'] = fulfillment_core.daily_count(cur,day) if hasattr(cur,'connection') else 0
         slug = collective_slug(day)
         cur.execute(
             """
@@ -479,7 +486,7 @@ def publish_collective_day(cur, day=None) -> str:
                        WHERE created_at > statement_timestamp() - INTERVAL '24 hours'
                          AND created_at <= statement_timestamp()
                    ) AS residents_new_24h,
-                   (SELECT COUNT(*) FROM dreams) AS dreams_total,
+                   (SELECT COUNT(*) FROM dreams WHERE deleted_at IS NULL) AS dreams_total,
                    (
                        SELECT (payload->'collective'->>'dreams_total')::bigint
                        FROM feed_posts
@@ -590,7 +597,7 @@ def publish_achievement(cur, user_id: int, dream_id: int, old_value, new_value) 
         """
         INSERT INTO feed_posts (user_id, post_type, post_date, status, payload)
         VALUES (%s, 'achievement', %s, 'published', %s)
-        ON CONFLICT (user_id, post_type, post_date) DO NOTHING
+        ON CONFLICT (user_id, post_type, post_date) WHERE post_type <> 'fulfillment' DO NOTHING
         RETURNING id
         """,
         (user_id, day, Json(payload)),
@@ -636,12 +643,20 @@ _WELCOME_TEXT = Path(__file__).resolve().parent / "data" / "feed_welcome_2026-12
 
 def prepare_real_feed(cur) -> None:
     """Расширяет уже существующую ленту под одну служебную новость. Общий шлюз не открывает."""
+    if hasattr(cur, 'connection'):
+        cur.execute("""SELECT EXISTS(SELECT 1 FROM pg_attribute
+                       WHERE attrelid=to_regclass('feed_posts')
+                         AND attname='retained_dream_ids' AND NOT attisdropped) AS ready""")
+        if cur.fetchone()['ready']:
+            # TZ009 expansion is transactional and already prepared the feed.
+            # Repeating ALTERs in reads deadlocks with unread-reaction queries.
+            return
     ensure_feed_posts(cur)
     cur.execute("ALTER TABLE feed_posts DROP CONSTRAINT IF EXISTS feed_posts_post_type_check")
     cur.execute(
         """
         ALTER TABLE feed_posts ADD CONSTRAINT feed_posts_post_type_check
-            CHECK (post_type IN ('day', 'achievement', 'news'))
+            CHECK (post_type IN ('day', 'achievement', 'news', 'fulfillment'))
         """
     )
     cur.execute("ALTER TABLE feed_posts ALTER COLUMN user_id DROP NOT NULL")
@@ -707,7 +722,7 @@ def redact_post(post_type: str, payload: dict, public_ids: set):
                 "steps_done": int(collective.get("steps_done") or 0),
                 "steps_total": int(collective.get("steps_total") or 0),
             }
-            for key in ("residents_total", "residents_new_24h", "dreams_total"):
+            for key in ("residents_total", "residents_new_24h", "dreams_total", "fulfilled_dreams"):
                 if type(collective.get(key)) is int and collective[key] >= 0:
                     visible["collective"][key] = collective[key]
             if "dreams_total" in visible["collective"] and type(collective.get("dreams_delta")) is int:
@@ -732,7 +747,7 @@ def redact_post(post_type: str, payload: dict, public_ids: set):
             visible["single_image"] = str(payload["single_image"])
             visible["single_personal"] = True
         return visible
-    if post_type == "achievement":
+    if post_type in {"achievement","fulfillment"}:
         dream_id = payload.get("dream_id")
         if dream_id is None or int(dream_id) not in public_ids:
             return None
@@ -786,7 +801,7 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
     ordering = (" ORDER BY f.id ASC LIMIT 40" if after is not None else " ORDER BY f.id DESC LIMIT 40") if public else " ORDER BY f.created_at DESC, f.id DESC"
     cur.execute(
         """
-        SELECT f.id, f.user_id, f.post_type, f.post_date, f.payload, f.created_at,
+        SELECT f.id, f.user_id, f.post_type, f.post_date, f.payload, f.created_at, f.retained_dream_ids, f.media_snapshot,
                u.name, u.surname, u.avatar_path
         FROM feed_posts f
         LEFT JOIN users u ON u.id = f.user_id
@@ -798,7 +813,7 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
     wanted = set()
     for row in rows:
         payload = row["payload"] or {}
-        if row["post_type"] == "achievement" and payload.get("dream_id") is not None:
+        if row["post_type"] in {"achievement","fulfillment"} and payload.get("dream_id") is not None:
             wanted.add(int(payload["dream_id"]))
         if row["post_type"] == "day":
             for dream in payload.get("dreams") or []:
@@ -853,9 +868,17 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
                 }
     posts = []
     for row in rows:
-        payload = redact_post(row["post_type"], row["payload"] or {}, public_ids)
+        retained=set(row.get('retained_dream_ids') or [])
+        payload = redact_post(row["post_type"], row["payload"] or {}, public_ids | retained)
         if payload is None:
             continue
+        payload=copy.deepcopy(payload)
+        snapshots=row.get('media_snapshot') or {}
+        for group in ([payload] if row['post_type'] in {'achievement','fulfillment'} else payload.get('dreams',[])):
+            gid=group.get('dream_id',group.get('id'))
+            if str(gid) in snapshots:
+                group['photo_url']=f"/feed/posts/{row['id']}/photos/{gid}"
+                if row['post_type']=='fulfillment': group['image']=group['photo_url']
         if row["post_type"] == "news":
             if (payload.get("carousel") or payload.get("single_personal")) and row.get("user_id"):
                 author = " ".join(part for part in ((row.get("name") or "").strip(), (row.get("surname") or "").strip()) if part) or WELCOME_AUTHOR
@@ -899,12 +922,14 @@ def public_post_payload(post_type, payload):
         if not str(result.get("image", "")).startswith("/assets/ui/"):
             result.pop("image", None)
         return result
+    if post_type == 'fulfillment':
+        return {k:payload[k] for k in ('dream_id','title','fulfilled_on','helpers','image','photo_url','help_snapshot') if k in payload}
     if post_type == "achievement":
-        keys = ("dream_id", "title", "old", "new", "unit", "initial", "target", "delta", "percent")
+        keys = ("dream_id", "title", "old", "new", "unit", "initial", "target", "delta", "percent", "photo_url")
         return {key: payload[key] for key in keys if key in payload}
     dreams = []
     for dream in payload["dreams"]:
-        visible = {key: dream[key] for key in ("id", "dream_id", "title") if key in dream}
+        visible = {key: dream[key] for key in ("id", "dream_id", "title", "photo_url") if key in dream}
         visible["steps"] = [
             {key: step[key] for key in ("title", "completed", "waived") if key in step}
             for step in dream.get("steps", [])
@@ -914,6 +939,8 @@ def public_post_payload(post_type, payload):
             visible["island_activity"] = activity
         dreams.append(visible)
     result = {"dreams": dreams}
+    if isinstance(payload.get('help_snapshot'),dict):
+        result['help_snapshot']={k:payload['help_snapshot'][k] for k in ('dreams','residents') if k in payload['help_snapshot']}
     number = payload.get("journey_day_number")
     if type(number) is int and number > 0:
         result["journey_day_number"] = number

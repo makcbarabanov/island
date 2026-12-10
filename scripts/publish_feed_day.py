@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""В 23:59 по Москве публикует один коллективный итог."""
+"""Существующее задание 23:59: формирует итог в 23:59:59 по Москве."""
 from __future__ import annotations
 
 import os
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -63,10 +64,16 @@ def main() -> int:
         kw["sslmode"] = sslmode
     conn = psycopg2.connect(**kw)
     try:
+        # Connect before waiting, but hold no transaction/table locks while
+        # waiting for the approved second. Cron remains the existing job.
+        target=now.replace(second=59,microsecond=0)
+        delay=(target-datetime.now(ZoneInfo('Europe/Moscow'))).total_seconds()
+        if delay>0:
+            time.sleep(delay)
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             ensure_feed_posts(cur)
             prepare_real_feed(cur)
-            created = publish_due_day_posts(cur)
+            created = publish_due_day_posts(cur, day=now.date())
         conn.commit()
         print(
             "OK feed day tz=Europe/Moscow "

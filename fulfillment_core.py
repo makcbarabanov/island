@@ -1,0 +1,233 @@
+"""TZ009: owner confirmations, confirmed assistance and retained publications.
+
+The old dreams_log remains intact. Legacy date/actor rows are not upgraded to
+fictional owner confirmations. All new writes require a real owner session.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from fastapi import HTTPException
+from psycopg2.extras import Json
+
+MOSCOW = ZoneInfo('Europe/Moscow')
+PUBLICATION_LOCK = 9009009
+ROOT = Path(__file__).resolve().parent
+
+
+def writes_enabled():
+    return os.getenv('ISLAND_FULFILLMENT_WRITE', '1') != '0'
+
+
+def require_writes():
+    if not writes_enabled():
+        raise HTTPException(503, 'Подтверждение временно недоступно. Данные сохранены.')
+
+
+def require_active_schema(cur):
+    # v503 must keep its full unique constraint until the code switch. New
+    # outcome writes start only after the explicit activation has removed it.
+    cur.execute("""SELECT EXISTS(SELECT 1 FROM pg_constraint
+                   WHERE conrelid='feed_posts'::regclass
+                   AND conname='feed_posts_user_id_post_type_post_date_key') AS pending""")
+    if cur.fetchone()['pending']:
+        raise HTTPException(503,'Обновление завершается. Повтори подтверждение через несколько секунд.')
+
+
+def lock_dream(cur, dream_id, owner_id):
+    cur.execute('SELECT * FROM dreams WHERE id=%s AND deleted_at IS NULL FOR UPDATE', (dream_id,))
+    dream = cur.fetchone()
+    if not dream or dream['user_id'] != owner_id:
+        raise HTTPException(404, 'Мечта не найдена или вы не владелец')
+    if dream.get('rule_code') == 'books_reading' and (dream.get('settings') or {}).get('library_mode'):
+        raise HTTPException(409, 'Служебная Библиотека сохраняет действующую механику')
+    return dream
+
+
+def confirmed_count(cur, dream_id):
+    cur.execute("""SELECT count(*) AS n FROM dreams_log l JOIN dreams d ON d.id=l.dream_id
+                   WHERE l.dream_id=%s AND (l.source='owner_confirmed' OR
+                   (l.source='legacy' AND l.fulfilled_by_user_id=d.user_id))""", (dream_id,))
+    return int(cur.fetchone()['n'])
+
+
+def help_totals(cur, user_id):
+    # New assistance comes only from explicit event/helper relations. Keep
+    # legacy aggregates without turning their rows into new confirmed cases.
+    cur.execute('''SELECT count(DISTINCT x.dream_id) AS dreams,
+                         count(DISTINCT x.owner_id) AS residents
+                  FROM (
+                    SELECT l.dream_id,l.owner_id FROM dream_fulfillment_helpers h
+                    JOIN dreams_log l ON l.id=h.fulfillment_id WHERE h.user_id=%s
+                    UNION SELECT h.dream_id,d.user_id FROM user_dream_helped h
+                    JOIN dreams d ON d.id=h.dream_id WHERE h.user_id=%s AND d.user_id<>%s
+                    UNION SELECT l.dream_id,d.user_id FROM dreams_log l
+                    JOIN dreams d ON d.id=l.dream_id WHERE l.source='legacy'
+                    AND l.fulfilled_by_user_id=%s AND d.user_id<>%s
+                  ) x''', (user_id, user_id, user_id, user_id, user_id))
+    row = cur.fetchone()
+    cur.execute('SELECT count(*) AS n FROM dream_fulfillment_helpers WHERE user_id=%s', (user_id,))
+    return {'dreams': int(row['dreams']), 'residents': int(row['residents']), 'cases': int(cur.fetchone()['n'])}
+
+
+def public_help_snapshot(cur, user_id):
+    totals=help_totals(cur,user_id)
+    return {key:totals[key] for key in ('dreams','residents')}
+
+
+def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, private_thanks, publish, external_help=False):
+    require_writes()
+    require_active_schema(cur)
+    if fulfilled_on > datetime.now(MOSCOW).date():
+        raise HTTPException(422, 'Дата исполнения не может быть в будущем')
+    helpers = sorted(set(helpers))
+    external_help = bool(external_help or private_thanks.strip())
+    if owner_id in helpers:
+        raise HTTPException(422, 'Владелец не может быть собственным помощником')
+    values = {'dream_id': dream_id, 'date': fulfilled_on.isoformat(), 'helpers': helpers,
+              'thanks': private_thanks.strip(), 'external_help': external_help, 'publish': bool(publish)}
+    fingerprint = hashlib.sha256(json.dumps(values, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    # The same UUID can arrive concurrently even with a different dream_id.
+    # Serialize that owner/request pair before checking its existing result.
+    key_lock=int(hashlib.sha256(str(request_key).encode()).hexdigest()[:8],16) & 0x7fffffff
+    cur.execute('SELECT pg_advisory_xact_lock(%s,%s)',(owner_id,key_lock))
+    cur.execute('SELECT id,request_hash FROM dreams_log WHERE owner_id=%s AND request_key=%s', (owner_id,str(request_key)))
+    old = cur.fetchone()
+    if old:
+        if old['request_hash'] != fingerprint:
+            raise HTTPException(409, 'Этот запрос уже сохранён с другими данными')
+        return {'fulfillment_id': old['id'], 'count': confirmed_count(cur,dream_id), 'already': True}
+    dream = lock_dream(cur, dream_id, owner_id)
+    if helpers:
+        cur.execute('SELECT id FROM users WHERE id=ANY(%s)', (helpers,))
+        if {r['id'] for r in cur.fetchall()} != set(helpers):
+            raise HTTPException(422, 'Помощник не найден')
+    cur.execute('''INSERT INTO dreams_log(dream_id,date,fulfilled_by_user_id,owner_id,confirmed_at,
+                   request_key,request_hash,private_thanks,external_help,source)
+                   VALUES(%s,%s,%s,%s,clock_timestamp(),%s,%s,%s,%s,'owner_confirmed') RETURNING id''',
+                (dream_id,fulfilled_on,owner_id,owner_id,str(request_key),fingerprint,private_thanks.strip() or None,external_help))
+    event_id = cur.fetchone()['id']
+    for helper in helpers:
+        cur.execute('INSERT INTO dream_fulfillment_helpers(fulfillment_id,user_id) VALUES(%s,%s)', (event_id,helper))
+    cur.execute("SELECT id FROM dreams_statuses WHERE code='done'")
+    done = cur.fetchone()['id']
+    cur.execute('UPDATE dreams SET status_id=%s,updated_at=clock_timestamp() WHERE id=%s', (done,dream_id))
+    return {'fulfillment_id': event_id, 'count': confirmed_count(cur,dream_id), 'already': False}
+
+
+def snapshot_photo(cur, post_id, dream_id, stored_path):
+    # A publication owns its existing snapshot. Replacing the dream photo
+    # later, or deleting the dream, must not replace the historical image.
+    cur.execute('SELECT media_snapshot FROM feed_posts WHERE id=%s',(post_id,))
+    post=cur.fetchone()
+    existing=(post['media_snapshot'] or {}).get(str(dream_id)) if post else None
+    if existing and existing.startswith('feed/'):
+        saved=(ROOT/'private_media'/existing).resolve()
+        if saved.is_relative_to((ROOT/'private_media').resolve()) and saved.is_file():
+            return f'/feed/posts/{post_id}/photos/{dream_id}'
+    raw = str(stored_path or '')
+    if not raw.startswith('dreams/') or Path(raw).name != raw.split('/',1)[1]:
+        return None
+    source = ROOT/'private_media'/raw
+    if not source.is_file() or source.is_symlink():
+        return None
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    relative = f'feed/{digest}{source.suffix.lower()}'
+    target = ROOT/'private_media'/relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.exists():
+        shutil.copyfile(source,target)
+    cur.execute('''UPDATE feed_posts SET media_snapshot=jsonb_set(media_snapshot,ARRAY[%s],to_jsonb(%s::text))
+                   WHERE id=%s''', (str(dream_id),relative,post_id))
+    return f'/feed/posts/{post_id}/photos/{dream_id}'
+
+
+def publication_day(cur):
+    cur.execute("SELECT (clock_timestamp() AT TIME ZONE 'Europe/Moscow')::date AS day")
+    return cur.fetchone()['day']
+
+
+def publish_fulfillment(cur, event_id, owner_id):
+    """A fresh transaction: event is committed before publication is attempted.
+
+    A single advisory lock serializes actual posts across owners and midnight.
+    Recheck Moscow date after waiting. Failed INSERTs consume no quota.
+    """
+    require_writes()
+    cur.execute('SELECT pg_advisory_xact_lock(%s)', (PUBLICATION_LOCK,))
+    cur.execute('''SELECT l.*,d.dream,d.image_url,d.is_public,d.deleted_at
+                   FROM dreams_log l JOIN dreams d ON d.id=l.dream_id
+                   WHERE l.id=%s AND l.owner_id=%s AND l.source='owner_confirmed' FOR UPDATE OF d''', (event_id,owner_id))
+    event = cur.fetchone()
+    if not event:
+        raise HTTPException(404,'Исполнение не найдено')
+    cur.execute("SELECT id FROM feed_posts WHERE fulfillment_id=%s AND status='published'",(event_id,))
+    previous = cur.fetchone()
+    if previous:return {'status':'published','post_id':previous['id'],'already':True}
+    if event['deleted_at'] or event['is_public'] is not True:
+        return {'status':'not_published','reason':'private'}
+    today = publication_day(cur)
+    cur.execute("SELECT count(*) AS n FROM feed_posts WHERE post_type='fulfillment' AND status='published' AND post_date=%s",(today,))
+    if cur.fetchone()['n'] >= 3:return {'status':'not_published','reason':'limit'}
+    cur.execute("SELECT id FROM feed_posts WHERE fulfillment_dream_id=%s AND post_date=%s AND post_type='fulfillment'", (event['dream_id'],today))
+    if cur.fetchone():return {'status':'not_published','reason':'dream_day_limit'}
+    cur.execute('''SELECT u.id,u.name,u.surname,u.avatar_path FROM dream_fulfillment_helpers h
+                   JOIN users u ON u.id=h.user_id WHERE h.fulfillment_id=%s ORDER BY u.id''',(event_id,))
+    helpers = [{'id':h['id'],'name':' '.join(filter(None,[h['name'],h['surname']])),'avatar_path':h['avatar_path']} for h in cur.fetchall()]
+    payload = {'dream_id':event['dream_id'],'title':event['dream'] or 'Мечта',
+               'fulfilled_on':event['date'].isoformat(),'helpers':helpers,
+               'help_snapshot':public_help_snapshot(cur,owner_id), 'image':'/assets/ui/showcase-dream-placeholder.png'}
+    cur.execute('''INSERT INTO feed_posts(user_id,post_type,post_date,status,payload,fulfillment_id,fulfillment_dream_id,created_at)
+                   VALUES(%s,'fulfillment',%s,'published',%s,%s,%s,clock_timestamp()) RETURNING id''',
+                (owner_id,today,Json(payload),event_id,event['dream_id']))
+    post_id=cur.fetchone()['id']
+    snapshot_photo(cur,post_id,event['dream_id'],event['image_url'])
+    return {'status':'published','post_id':post_id,'already':False}
+
+
+def fail(cur,dream_id,owner_id,*,comment,cancel_future):
+    require_writes()
+    require_active_schema(cur)
+    dream=lock_dream(cur,dream_id,owner_id)
+    if dream['status_id']==3 or confirmed_count(cur,dream_id):
+        raise HTTPException(409,'Исполненную мечту нельзя перевести в «Не сбылась»')
+    cur.execute("SELECT id FROM dreams_statuses WHERE code='failed'")
+    failed=cur.fetchone()['id']
+    if dream['status_id']==failed:return {'status':'failed','already':True,'cancelled':0}
+    ids=[]
+    if cancel_future:
+        cur.execute('''UPDATE dreams_steps SET deleted=true WHERE dream_id=%s AND deadline>%s
+                       AND NOT coalesce(completed,false) AND NOT coalesce(waived,false)
+                       AND NOT coalesce(deleted,false) RETURNING id''', (dream_id,datetime.now(MOSCOW).date()))
+        ids=[r['id'] for r in cur.fetchall()]
+    cur.execute('UPDATE dreams SET status_id=%s,updated_at=clock_timestamp() WHERE id=%s',(failed,dream_id))
+    cur.execute('''INSERT INTO dream_status_events(dream_id,user_id,previous_status,next_status,comment,cancelled_step_ids)
+                   VALUES(%s,%s,%s,%s,%s,%s)''',(dream_id,owner_id,dream['status_id'],failed,comment.strip() or None,ids))
+    return {'status':'failed','already':False,'cancelled':len(ids)}
+
+
+def retain_and_delete(cur,dream,actor_id):
+    """Retain only already-public representations. Do not resurrect private posts."""
+    dream_id=dream['id']
+    if dream.get('is_public') is True:
+        cur.execute("SELECT id,post_type,payload FROM feed_posts WHERE status='published' ORDER BY id")
+        for post in cur.fetchall():
+            p=post['payload'] or {}
+            involved=(p.get('dream_id')==dream_id or any(g.get('id',g.get('dream_id'))==dream_id for g in p.get('dreams',[])))
+            if involved:
+                snapshot_photo(cur,post['id'],dream_id,dream.get('image_url'))
+                cur.execute('UPDATE feed_posts SET retained_dream_ids=array_append(retained_dream_ids,%s) WHERE id=%s AND NOT %s=ANY(retained_dream_ids)',(dream_id,post['id'],dream_id))
+    cur.execute('UPDATE dreams SET deleted_at=clock_timestamp(),is_public=false,archived=true WHERE id=%s',(dream_id,))
+    cur.execute('INSERT INTO dream_status_events(dream_id,user_id,previous_status) VALUES(%s,%s,%s)',(dream_id,actor_id,dream.get('status_id')))
+
+
+def daily_count(cur,day):
+    start=datetime.combine(day,time.min,MOSCOW)
+    cur.execute("SELECT count(DISTINCT dream_id) AS n FROM dreams_log WHERE source='owner_confirmed' AND confirmed_at>=%s AND confirmed_at<%s",(start,start+timedelta(days=1)))
+    return int(cur.fetchone()['n'])

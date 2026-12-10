@@ -1,0 +1,92 @@
+/* TZ009 approved references 009-01 / 009-04, latest PO corrections. */
+#dreams-view-toggle { visibility:hidden !important; pointer-events:none; }
+#dreams-filter { overflow:visible; gap:2px; }
+#dreams-filter .dreams-filter-btn { display:flex; flex-direction:column; align-items:center; padding:4px 7px; }
+#dreams-filter .tz-filter-count { font-size:10px; line-height:12px; opacity:.8; }
+#dreams-filter .tz-tim { width:24px; height:24px; object-fit:contain; }
+#dreams-filter .tz-failed-filter { min-width:35px; }
+.dreams-mobile-list-card .dream-list-price { min-height:26px; box-sizing:border-box; padding:5px 2px; text-align:center; }
+.dreams-mobile-list-card .tz-status { grid-area:3/1; width:100%; align-self:start; }
+.dreams-mobile-list-card .dream-list-details { grid-area:2/2/4/3; align-self:end; }
+.tz-status .status-picker-current { font-family:inherit; font-weight:600; font-size:clamp(10px,3.2vw,13px); min-height:30px; padding:4px; width:100%; min-width:0; gap:3px; border:0; border-radius:16px; background:#edf6eb; color:#25732b; white-space:nowrap; }
+.tz-status .status-picker-current[data-code=planned] { color:#52636d; background:#edf1f4; }
+.tz-status .status-picker-current[data-code=failed] { color:#666; background:#f1f1f1; }
+.tz-status .status-picker-dropdown { max-width:220px; z-index:110; }
+.tz009-overlay { z-index:1400; padding:12px; box-sizing:border-box; }
+.tz009-dialog { position:relative; width:100%; max-width:460px; max-height:calc(100dvh - 24px); padding:0; overflow:auto; background:#fff; border-radius:20px; box-sizing:border-box; font-family:inherit; color:#17211c; }
+.tz009-mountains { height:116px; background:url('/assets/ui/tz009-sunrise.webp') center center/cover; border-radius:20px 20px 0 0; }
+.tz009-close { position:absolute; top:10px; right:10px; border:0; background:rgba(255,255,255,.8); border-radius:50%; width:34px; height:34px; color:#555; font-size:25px; cursor:pointer; }
+.tz009-content { position:relative; margin-top:-18px; padding:16px; border-radius:24px 24px 20px 20px; background:#fff; }
+.tz009-content h3 { font-size:20px; line-height:1.25; margin:0 0 16px; text-align:center; }
+.tz009-dream { display:flex; gap:12px; align-items:center; margin:0 0 14px; font-size:16px; font-weight:600; }
+.tz009-dream img { width:68px; height:68px; flex-shrink:0; object-fit:contain; border-radius:12px; background:#f3f5f2; }
+.tz009-dream span { min-width:0; overflow-wrap:anywhere; }
+.tz009-help-title { margin:12px 0 8px; font-size:16px; font-weight:600; }
+.tz009-choice { display:flex; align-items:center; gap:10px; padding:9px 4px; font-size:14px; cursor:pointer; border-radius:10px; }
+.tz009-choice:has(input:checked) { background:#edf8e9; }
+.tz009-choice input { accent-color:#39a335; width:20px; height:20px; flex-shrink:0; }
+.tz009-choice button { border:0; background:none; color:inherit; font:inherit; text-align:left; padding:0; flex:1; cursor:pointer; }
+.tz009-content textarea { box-sizing:border-box; width:100%; min-height:74px; resize:vertical; border:1px solid #ddd; border-radius:10px; padding:10px; font:inherit; font-size:14px; }
+.tz009-date,.tz009-publish { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:14px 0; font-size:14px; }
+.tz009-date input { width:128px; box-sizing:border-box; font:inherit; border:1px solid #ddd; border-radius:14px; padding:7px; }
+.tz009-publish { padding-top:10px; border-top:1px solid #eee; font-weight:600; }
+.tz009-publish input { accent-color:#36a32e; width:38px; height:24px; }
+.tz009-actions { display:flex; gap:8px; margin-top:16px; }
+.tz009-actions button { flex:1; min-width:0; min-height:40px; border-radius:12px; font-size:14px; padding:8px; }
+.tz009-error { color:#a02c22; font-size:13px; margin:8px 0; }
+.tz009-picker-top { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+.tz009-picker-top h3 { flex:1; margin:0; text-align:left; font-size:18px; }
+.tz009-picker-top button { flex-shrink:0; }
+.tz009-search { width:100%; box-sizing:border-box; border-radius:18px; padding:10px 14px; border:1px solid #ddd; font:inherit; }
+.tz009-genders { display:flex; gap:8px; margin:12px 0; }
+.tz009-genders button { border-radius:16px; min-width:44px; padding:6px 14px; }
+.tz009-helper-list { max-height:45dvh; overflow:auto; }
+.tz009-helper-list .tz009-choice { gap:10px; }
+.tz009-helper-list img { width:38px; height:38px; border-radius:50%; object-fit:cover; }
+.tz009-helper-list span { overflow-wrap:anywhere; }
+.tz-help-badge { display:flex; align-items:center; gap:5px; border-radius:14px; padding:5px 8px; background:#e9f7e5; color:#23732d; font-size:11px; line-height:1.3; margin-top:5px; }
+.tz-help-badge svg { width:19px; height:19px; flex-shrink:0; }
+.feed-author.tz-help-header > .feed-avatar,.feed-author.tz-help-header > .feed-avatar-fallback { width:66px; height:66px; flex-shrink:0; }
+.feed-author.tz-help-header > div { min-width:0; }
+.tz-celebration { display:flex; flex-direction:column; }
+.tz-celebration .tz-celebration-content { display:flex; flex-direction:column; gap:10px; flex:1; min-height:0; }
+.tz-celebration-banner { text-align:center; background:url('/assets/ui/tz009-confetti.png') center/100% 100% no-repeat; margin:0; padding:9px 16px; font-size:clamp(20px,6vw,26px); }
+.tz-celebration-banner span { display:inline-block; background:#eaf8e6; border-radius:22px; padding:8px 12px; }
+.tz-celebration-title { text-align:center; font-size:18px; line-height:1.25; margin:0; max-height:3.8em; overflow:auto; }
+.tz-celebration-photo { flex:1; min-height:90px; width:100%; object-fit:contain; background:#f1f5ef; border-radius:14px; }
+.tz-celebration-helpers { background:#edf8e9; padding:10px; border-radius:14px; max-height:110px; overflow:auto; font-size:13px; }
+.tz-celebration-helpers b { display:block; margin-bottom:6px; }
+.tz-celebration-helpers > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.tz-celebration-helper { display:flex; align-items:center; gap:6px; min-width:0; overflow-wrap:anywhere; }
+.tz-celebration-helper img { width:32px; height:32px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+.tz-celebration-slogan { display:flex; align-items:center; gap:7px; font-size:14px; font-style:italic; margin:0; }
+.tz-celebration-slogan svg { color:#39a335; width:24px; height:24px; }
+.tz-celebration .feed-reactions { flex-wrap:nowrap; }
+.tz-celebration .feed-reaction { min-width:0; gap:3px; padding:7px; font-size:12px; }
+@media(max-width:360px) {
+ #dreams-filter .dreams-filter-btn { padding:4px 5px; font-size:12px; }
+ .tz009-content { padding:13px; }
+ .tz009-content h3 { font-size:18px; }
+ .tz009-mountains { height:96px; }
+ .tz009-dream img { width:56px; height:56px; }
+ .tz009-choice { padding:7px 3px; }
+ .tz009-actions { gap:5px; }
+ .tz009-actions button { font-size:13px; }
+ .tz-celebration-helpers { font-size:12px; }
+}
+
+#island-date-calendar-popover { z-index:1501; }
+
+.tz-outcome-mark { display:inline-flex; width:30px; height:30px; align-items:center; justify-content:center; border-radius:50%; background:#35a02a; color:#fff; vertical-align:middle; }
+.tz-outcome-mark.is-failed { background:#e43d32; }
+.tz009-actions { position:sticky; bottom:-1px; background:#fff; padding-top:8px; }
+.tz009-overlay .tz009-dialog { min-width:0; width:100%; margin:0; padding:0; max-height:calc(100dvh - 24px); }
+.tz009-dialog .tz009-content h3 { color:#17211c; }
+.tz009-dialog label.tz009-choice { display:flex; margin:0; color:#17211c; }
+.tz009-dialog label.tz009-date,.tz009-dialog label.tz009-publish { display:flex; }
+.tz009-dialog button.island-btn-muted { background:#e9ecef; color:#17211c; border:1px solid transparent; }
+.tz009-dialog button.island-btn-outline { background:#fff; color:var(--island-accent-dark, #2e7d32); border:1px solid var(--island-accent, #4caf50); }
+.tz009-dialog .tz009-publish input { appearance:none; position:relative; display:inline-block; flex:0 0 42px; width:42px; height:25px; margin:0; border:0; border-radius:15px; background:#bbb; padding:0; cursor:pointer; }
+.tz009-dialog .tz009-publish input:checked { background:var(--island-accent,#4caf50); }
+.tz009-dialog .tz009-publish input::after { content:''; position:absolute; top:3px; left:3px; width:19px; height:19px; background:#fff; border-radius:50%; transition:transform .12s; }
+.tz009-dialog .tz009-publish input:checked::after { transform:translateX(17px); }

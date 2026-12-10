@@ -65,6 +65,8 @@ from feed_core import (
 from feed_demo import bell_keeps, list_collective_samples, list_day_finale_samples, list_demo, set_demo_reaction
 from feed_demo_data import REACTIONS as DEMO_REACTIONS
 from support_phrases import FAVORITE_JUBILEE_PHRASES
+import fulfillment_core
+from uuid import UUID
 from resident_activity import (
     ensure_resident_activity,
     note_resident_activity,
@@ -2698,7 +2700,7 @@ def _can_edit_buddy_dream(cur, editor_id: int, dream_owner_id: int) -> bool:
 
 def _resolve_editor_and_check_dream(cur, dream_id: int, user_id: int, viewer_id: Optional[int]) -> int:
     """Возвращает user_id владельца мечты и проверяет, что текущий запросчик (editor) может её редактировать. Иначе 403/404."""
-    cur.execute("SELECT id, user_id FROM dreams WHERE id = %s", (dream_id,))
+    cur.execute("SELECT id, user_id FROM dreams WHERE id = %s AND deleted_at IS NULL", (dream_id,))
     dream = cur.fetchone()
     if not dream:
         raise HTTPException(status_code=404, detail="Мечта не найдена")
@@ -2729,7 +2731,7 @@ def _library_blocks_new_steps(dream_id, owner_id, dream):
 
 
 def _require_step_creation_allowed(cur, dream_id, owner_id, reading_step=None):
-    cur.execute("SELECT rule_code, settings FROM dreams WHERE id = %s FOR SHARE", (dream_id,))
+    cur.execute("SELECT rule_code, settings FROM dreams WHERE id = %s AND deleted_at IS NULL FOR SHARE", (dream_id,))
     dream = cur.fetchone()
     if not dream:
         raise HTTPException(status_code=404, detail="Мечта не найдена")
@@ -2829,6 +2831,7 @@ def _build_dream_item(row, steps_by_dream, books_by_dream=None, *, owner_id=None
         "settings": row.get("settings"),
         "books": books,
         "archived": bool(row.get("archived")),
+        "fulfillment_count": int(row.get("fulfillment_count") or 0),
     }
     if _is_protected_library_dream(dream_id, owner_id):
         item["library_protected"] = True
@@ -2894,7 +2897,7 @@ def get_dream_photo(dream_id: int, request: Request):
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                "SELECT user_id, is_public, image_url FROM dreams WHERE id = %s",
+                "SELECT user_id, is_public, image_url FROM dreams WHERE id = %s AND deleted_at IS NULL",
                 (dream_id,),
             )
             dream = cur.fetchone()
@@ -2938,7 +2941,7 @@ def upload_dream_photo(
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("SELECT user_id, image_url FROM dreams WHERE id = %s", (dream_id,))
+            cur.execute("SELECT user_id, image_url FROM dreams WHERE id = %s AND deleted_at IS NULL", (dream_id,))
             dream = cur.fetchone()
             if not dream:
                 raise HTTPException(status_code=404, detail="Мечта не найдена")
@@ -2990,7 +2993,7 @@ def delete_dream_photo(dream_id: int, request: Request):
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("SELECT user_id, image_url FROM dreams WHERE id = %s", (dream_id,))
+            cur.execute("SELECT user_id, image_url FROM dreams WHERE id = %s AND deleted_at IS NULL", (dream_id,))
             dream = cur.fetchone()
             if not dream:
                 raise HTTPException(status_code=404, detail="Мечта не найдена")
@@ -3027,7 +3030,7 @@ def get_dreams_showcase_counts(user_id: Optional[int] = None):
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                "SELECT COUNT(*) AS n FROM dreams WHERE COALESCE(is_public, true) = true"
+                "SELECT COUNT(*) AS n FROM dreams WHERE COALESCE(is_public, true) = true AND deleted_at IS NULL AND status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')"
             )
             count_all = cur.fetchone()["n"] or 0
             count_new = count_all
@@ -3037,14 +3040,14 @@ def get_dreams_showcase_counts(user_id: Optional[int] = None):
             if user_id:
                 cur.execute(
                     """SELECT COUNT(*) AS n FROM dreams d
-                       WHERE COALESCE(d.is_public, true) = true
+                       WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                        AND NOT EXISTS (SELECT 1 FROM user_dream_views v WHERE v.user_id = %s AND v.dream_id = d.id)""",
                     (user_id,),
                 )
                 count_new = cur.fetchone()["n"] or 0
                 cur.execute(
                     """SELECT COUNT(*) AS n FROM user_dream_help_intent h
-                       JOIN dreams d ON d.id = h.dream_id AND COALESCE(d.is_public, true) = true
+                       JOIN dreams d ON d.id = h.dream_id AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                        WHERE h.user_id = %s
                        AND NOT EXISTS (SELECT 1 FROM user_dream_helped hl WHERE hl.user_id = %s AND hl.dream_id = h.dream_id)""",
                     (user_id, user_id),
@@ -3052,21 +3055,21 @@ def get_dreams_showcase_counts(user_id: Optional[int] = None):
                 count_helping = cur.fetchone()["n"] or 0
                 cur.execute(
                     """SELECT COUNT(*) AS n FROM user_dream_helped hl
-                       JOIN dreams d ON d.id = hl.dream_id AND COALESCE(d.is_public, true) = true
+                       JOIN dreams d ON d.id = hl.dream_id AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                        WHERE hl.user_id = %s""",
                     (user_id,),
                 )
                 count_helped = cur.fetchone()["n"] or 0
                 cur.execute(
                     """SELECT COUNT(*) AS n FROM user_dream_favorites f
-                       JOIN dreams d ON d.id = f.dream_id AND COALESCE(d.is_public, true) = true
+                       JOIN dreams d ON d.id = f.dream_id AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                        WHERE f.user_id = %s""",
                     (user_id,),
                 )
                 count_favorites = cur.fetchone()["n"] or 0
                 cur.execute(
                     """SELECT COUNT(*) AS n FROM user_dream_likes l
-                       JOIN dreams d ON d.id = l.dream_id AND COALESCE(d.is_public, true) = true
+                       JOIN dreams d ON d.id = l.dream_id AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                        WHERE l.user_id = %s""",
                     (user_id,),
                 )
@@ -3076,13 +3079,13 @@ def get_dreams_showcase_counts(user_id: Optional[int] = None):
                 try:
                     cur.execute(
                         """SELECT COUNT(DISTINCT d.id) AS n FROM dreams d
-                           WHERE d.user_id = %s AND EXISTS (SELECT 1 FROM user_dream_help_intent h WHERE h.dream_id = d.id)""",
+                           WHERE d.user_id = %s AND d.deleted_at IS NULL AND EXISTS (SELECT 1 FROM user_dream_help_intent h WHERE h.dream_id = d.id)""",
                         (user_id,),
                     )
                     count_in_progress = cur.fetchone()["n"] or 0
                     cur.execute(
                         """SELECT COUNT(DISTINCT r.dream_id) AS n FROM user_dream_completion_request r
-                           JOIN dreams d ON d.id = r.dream_id WHERE d.user_id = %s""",
+                           JOIN dreams d ON d.id = r.dream_id WHERE d.user_id = %s AND d.deleted_at IS NULL""",
                         (user_id,),
                     )
                     count_pending_completion = cur.fetchone()["n"] or 0
@@ -3135,7 +3138,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                                u.name AS user_name, u.surname AS user_surname
                         FROM dreams d
                         JOIN users u ON u.id = d.user_id
-                        WHERE d.user_id = %s
+                        WHERE d.user_id = %s AND d.deleted_at IS NULL
                           AND EXISTS (SELECT 1 FROM user_dream_help_intent h WHERE h.dream_id = d.id)
                         ORDER BY d.id DESC
                     """, (user_id,))
@@ -3149,7 +3152,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                         cur.execute("""
                             SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url
                             FROM dreams d
-                            WHERE d.user_id = %s
+                            WHERE d.user_id = %s AND d.deleted_at IS NULL
                               AND EXISTS (SELECT 1 FROM user_dream_help_intent h WHERE h.dream_id = d.id)
                             ORDER BY d.id DESC
                         """, (user_id,))
@@ -3194,16 +3197,16 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                     fav_ids = []
                 if not fav_ids:
                     try:
-                        cur.execute("SELECT COUNT(*) AS n FROM dreams WHERE COALESCE(is_public, true) = true")
+                        cur.execute("SELECT COUNT(*) AS n FROM dreams WHERE COALESCE(is_public, true) = true AND deleted_at IS NULL AND status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')")
                         count_all = cur.fetchone()["n"] or 0
                         cur.execute("SELECT COUNT(*) AS n FROM user_dream_favorites WHERE user_id = %s", (user_id,))
                         count_favorites = cur.fetchone()["n"] or 0
                         cur.execute("""SELECT COUNT(*) AS n FROM user_dream_help_intent h JOIN dreams d ON d.id = h.dream_id
-                            WHERE h.user_id = %s AND COALESCE(d.is_public, true) = true
+                            WHERE h.user_id = %s AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                             AND NOT EXISTS (SELECT 1 FROM user_dream_helped hl WHERE hl.user_id = %s AND hl.dream_id = h.dream_id)""", (user_id, user_id))
                         count_helping = cur.fetchone()["n"] or 0
                         cur.execute("""SELECT COUNT(*) AS n FROM user_dream_helped hl JOIN dreams d ON d.id = hl.dream_id
-                            WHERE hl.user_id = %s AND COALESCE(d.is_public, true) = true""", (user_id,))
+                            WHERE hl.user_id = %s AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')""", (user_id,))
                         count_helped = cur.fetchone()["n"] or 0
                     except Exception:
                         count_all = count_favorites = count_helping = count_helped = 0
@@ -3218,7 +3221,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                         FROM dreams d
                         JOIN users u ON u.id = d.user_id
                         LEFT JOIN dreams_statuses s ON d.status_id = s.id
-                        WHERE d.id = ANY(%s) AND COALESCE(d.is_public, true) = true
+                        WHERE d.id = ANY(%s) AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                         ORDER BY d.date DESC NULLS LAST, d.id DESC
                     """, (fav_ids,))
                     rows = cur.fetchall()
@@ -3229,7 +3232,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                                u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
                                u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
                         FROM dreams d JOIN users u ON u.id = d.user_id
-                        WHERE d.id = ANY(%s) AND COALESCE(d.is_public, true) = true
+                        WHERE d.id = ANY(%s) AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                         ORDER BY d.date DESC NULLS LAST, d.id DESC
                     """, (fav_ids,))
                     rows = cur.fetchall()
@@ -3300,16 +3303,16 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                     }
                     result.append(item)
                 try:
-                    cur.execute("SELECT COUNT(*) AS n FROM dreams WHERE COALESCE(is_public, true) = true")
+                    cur.execute("SELECT COUNT(*) AS n FROM dreams WHERE COALESCE(is_public, true) = true AND deleted_at IS NULL AND status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')")
                     count_all = cur.fetchone()["n"] or 0
                     cur.execute("SELECT COUNT(*) AS n FROM user_dream_favorites WHERE user_id = %s", (user_id,))
                     count_favorites = cur.fetchone()["n"] or 0
                     cur.execute("""SELECT COUNT(*) AS n FROM user_dream_help_intent h JOIN dreams d ON d.id = h.dream_id
-                        WHERE h.user_id = %s AND COALESCE(d.is_public, true) = true
+                        WHERE h.user_id = %s AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                         AND NOT EXISTS (SELECT 1 FROM user_dream_helped hl WHERE hl.user_id = %s AND hl.dream_id = h.dream_id)""", (user_id, user_id))
                     count_helping = cur.fetchone()["n"] or 0
                     cur.execute("""SELECT COUNT(*) AS n FROM user_dream_helped hl JOIN dreams d ON d.id = hl.dream_id
-                        WHERE hl.user_id = %s AND COALESCE(d.is_public, true) = true""", (user_id,))
+                        WHERE hl.user_id = %s AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')""", (user_id,))
                     count_helped = cur.fetchone()["n"] or 0
                 except Exception:
                     count_all = count_favorites = count_helping = count_helped = 0
@@ -3325,7 +3328,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                     FROM dreams d
                     JOIN users u ON u.id = d.user_id
                     LEFT JOIN dreams_statuses s ON d.status_id = s.id
-                    WHERE COALESCE(d.is_public, true) = true
+                    WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                     ORDER BY d.id DESC
                 """)
                 rows = cur.fetchall()
@@ -3337,7 +3340,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                            u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
                     FROM dreams d
                     JOIN users u ON u.id = d.user_id
-                    WHERE COALESCE(d.is_public, true) = true
+                    WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                     ORDER BY d.id DESC
                 """)
                 rows = cur.fetchall()
@@ -3559,7 +3562,7 @@ def add_dream_like(dream_id: int, body: ShowcaseActionBody, request: Request):
             )
             inserted = cur.fetchone()
             if inserted:
-                cur.execute("SELECT user_id FROM dreams WHERE id = %s", (dream_id,))
+                cur.execute("SELECT user_id FROM dreams WHERE id = %s AND deleted_at IS NULL", (dream_id,))
                 owner = cur.fetchone()
                 owner_id = owner.get("user_id") if isinstance(owner, dict) else (owner[0] if owner else None)
                 if owner_id and int(owner_id) != int(actor_id):
@@ -3616,7 +3619,7 @@ def add_dream_favorite(dream_id: int, body: ShowcaseActionBody, request: Request
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             # Serialize additions and removals for this dream before reading the count.
-            cur.execute("SELECT user_id FROM dreams WHERE id = %s FOR NO KEY UPDATE", (dream_id,))
+            cur.execute("SELECT user_id FROM dreams WHERE id = %s AND deleted_at IS NULL FOR NO KEY UPDATE", (dream_id,))
             dream = cur.fetchone()
             if dream is None:
                 raise HTTPException(status_code=404, detail="Мечта не найдена")
@@ -3670,7 +3673,7 @@ def remove_dream_favorite(dream_id: int, user_id: int, request: Request):
     try:
         conn = get_db_connection()
         with conn.cursor() as cur:
-            cur.execute("SELECT id FROM dreams WHERE id = %s FOR NO KEY UPDATE", (dream_id,))
+            cur.execute("SELECT id FROM dreams WHERE id = %s AND deleted_at IS NULL FOR NO KEY UPDATE", (dream_id,))
             cur.execute("DELETE FROM user_dream_favorites WHERE user_id = %s AND dream_id = %s", (actor_id, dream_id))
         conn.commit()
         return {"ok": True}
@@ -3709,7 +3712,7 @@ def create_completion_request(dream_id: int, body: ShowcaseActionBody):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             _ensure_completion_request_table(cur)
             conn.commit()
-            cur.execute("SELECT id, user_id FROM dreams WHERE id = %s", (dream_id,))
+            cur.execute("SELECT id, user_id FROM dreams WHERE id = %s AND deleted_at IS NULL", (dream_id,))
             row = cur.fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Мечта не найдена")
@@ -3908,35 +3911,9 @@ def acknowledge_support_notices(body: SupportReadBody, request: Request):
 
 
 @app.post("/dreams/{dream_id}/accept-completion")
-def accept_completion(dream_id: int, body: AcceptCompletionBody):
-    """Владелец нажал «Принять»: все помощники получают «Помог», запись в dreams_log. move_to_done=True — мечта в завершённые (status_id=3); False — остаётся в личных (для повторяемых)."""
-    conn = None
-    try:
-        conn = get_db_connection()
-        with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("SELECT id, user_id FROM dreams WHERE id = %s", (dream_id,))
-            row = cur.fetchone()
-            if not row or row["user_id"] != body.user_id:
-                raise HTTPException(status_code=404, detail="Мечта не найдена или вы не владелец")
-            cur.execute("SELECT user_id FROM user_dream_help_intent WHERE dream_id = %s", (dream_id,))
-            helpers = [r["user_id"] for r in cur.fetchall()]
-            for h in helpers:
-                cur.execute("INSERT INTO user_dream_helped (user_id, dream_id) VALUES (%s, %s) ON CONFLICT (user_id, dream_id) DO NOTHING", (h, dream_id))
-                cur.execute("DELETE FROM user_dream_help_intent WHERE user_id = %s AND dream_id = %s", (h, dream_id))
-            cur.execute("DELETE FROM user_dream_completion_request WHERE dream_id = %s", (dream_id,))
-            if body.move_to_done is not False:
-                cur.execute("UPDATE dreams SET status_id = 3 WHERE id = %s", (dream_id,))
-            cur.execute("INSERT INTO dreams_log (dream_id, date, fulfilled_by_user_id) VALUES (%s, CURRENT_DATE, %s)", (dream_id, body.user_id))
-        conn.commit()
-        return {"ok": True}
-    except HTTPException:
-        raise
-    except Exception as e:
-        if conn:
-            conn.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
-    finally:
-        _return_conn(conn)
+def accept_completion(dream_id: int, body: AcceptCompletionBody, request: Request):
+    _require_session_user(request)
+    raise HTTPException(409, 'Подтвердите исполнение через форму «Мечта сбылась!»')
 
 
 @app.post("/dreams/{dream_id}/revision")
@@ -3946,7 +3923,7 @@ def revision_completion(dream_id: int, body: ShowcaseActionBody):
     try:
         conn = get_db_connection()
         with conn.cursor() as cur:
-            cur.execute("SELECT user_id FROM dreams WHERE id = %s", (dream_id,))
+            cur.execute("SELECT user_id FROM dreams WHERE id = %s AND deleted_at IS NULL", (dream_id,))
             row = cur.fetchone()
             if not row or row[0] != body.user_id:
                 raise HTTPException(status_code=404, detail="Мечта не найдена или вы не владелец")
@@ -3970,7 +3947,7 @@ def decline_help(dream_id: int, body: ShowcaseActionBody):
     try:
         conn = get_db_connection()
         with conn.cursor() as cur:
-            cur.execute("SELECT user_id FROM dreams WHERE id = %s", (dream_id,))
+            cur.execute("SELECT user_id FROM dreams WHERE id = %s AND deleted_at IS NULL", (dream_id,))
             row = cur.fetchone()
             if not row or row[0] != body.user_id:
                 raise HTTPException(status_code=404, detail="Мечта не найдена или вы не владелец")
@@ -3989,51 +3966,15 @@ def decline_help(dream_id: int, body: ShowcaseActionBody):
 
 
 @app.post("/dreams/{dream_id}/helped")
-def record_dream_helped(dream_id: int, body: ShowcaseActionBody):
-    """Отметить «Помог» — пользователь завершил помощь мечте. Удаляет из help_intent, добавляет в helped. (Вызывается после того, как владелец нажал «Принять».)"""
-    conn = None
-    try:
-        conn = get_db_connection()
-        with conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO user_dream_helped (user_id, dream_id) VALUES (%s, %s) ON CONFLICT (user_id, dream_id) DO NOTHING",
-                (body.user_id, dream_id),
-            )
-            cur.execute(
-                "DELETE FROM user_dream_help_intent WHERE user_id = %s AND dream_id = %s",
-                (body.user_id, dream_id),
-            )
-        conn.commit()
-        return {"ok": True}
-    except psycopg2.IntegrityError:
-        if conn:
-            conn.rollback()
-        raise HTTPException(status_code=404, detail="Мечта не найдена")
-    except Exception as e:
-        if conn:
-            conn.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
-    finally:
-        _return_conn(conn)
+def legacy_helped(dream_id: int, request: Request):
+    _require_session_user(request)
+    raise HTTPException(409,'Помощь подтверждает владелец при исполнении мечты')
 
 
 @app.delete("/dreams/{dream_id}/helped")
-def revert_dream_helped(dream_id: int, user_id: int):
-    """Вернуть — отменить помощь (удалить из helped и help_intent)."""
-    conn = None
-    try:
-        conn = get_db_connection()
-        with conn.cursor() as cur:
-            cur.execute("DELETE FROM user_dream_helped WHERE user_id = %s AND dream_id = %s", (user_id, dream_id))
-            cur.execute("DELETE FROM user_dream_help_intent WHERE user_id = %s AND dream_id = %s", (user_id, dream_id))
-        conn.commit()
-        return {"ok": True}
-    except Exception as e:
-        if conn:
-            conn.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
-    finally:
-        _return_conn(conn)
+def legacy_helped(dream_id: int, request: Request):
+    _require_session_user(request)
+    raise HTTPException(409,'Помощь подтверждает владелец при исполнении мечты')
 
 
 @app.post("/dreams/{dream_id}/help-intent")
@@ -4083,6 +4024,7 @@ def get_dreams(
             try:
                 cur.execute("""
                     SELECT d.id, d.dream, d.deadline, d.price, d.status_id, d.category_id, d.is_public, d.archived,
+                           (SELECT count(*) FROM dreams_log dl WHERE dl.dream_id=d.id AND (dl.source='owner_confirmed' OR (dl.source='legacy' AND dl.fulfilled_by_user_id=d.user_id))) AS fulfillment_count,
                            d.rule_code, d.settings, d.image_url, d.product_url,
                            d.measure_enabled, d.measure_unit, d.measure_initial, d.measure_current, d.measure_target,
                            (SELECT COUNT(*) FROM user_dream_favorites f WHERE f.dream_id = d.id) AS favorites_count,
@@ -4092,7 +4034,7 @@ def get_dreams(
                     FROM dreams d
                     LEFT JOIN dreams_statuses s ON d.status_id = s.id
                     LEFT JOIN dreams_categories c ON d.category_id = c.id
-                    WHERE d.user_id = %s ORDER BY d.id
+                    WHERE d.user_id = %s AND d.deleted_at IS NULL ORDER BY d.id
                 """, (user_id,))
                 dreams_rows = cur.fetchall()
             except psycopg2.ProgrammingError:
@@ -4143,14 +4085,9 @@ def get_dreams(
                             r["status_code"] = "planned"
                             r["status_label"] = r["category_code"] = r["category_label"] = r["status_icon"] = r["category_icon"] = None
                             r["is_public"] = True
+            helped_unique = fulfillment_core.help_totals(cur, user_id)['dreams']
             if not dreams_rows:
-                dreams_fulfilled_by_me = 0
-                try:
-                    cur.execute("SELECT COUNT(*) AS n FROM dreams_log L JOIN dreams D ON D.id = L.dream_id WHERE L.fulfilled_by_user_id = %s AND D.user_id != %s", (user_id, user_id))
-                    dreams_fulfilled_by_me = cur.fetchone().get("n") or 0
-                except (psycopg2.ProgrammingError, AttributeError):
-                    pass
-                return {"dreams": [], "dreams_fulfilled_count": 0, "dreams_fulfilled_times": 0, "dreams_fulfilled_by_me": dreams_fulfilled_by_me}
+                return {"dreams": [], "dreams_fulfilled_count": 0, "dreams_fulfilled_times": 0, "dreams_fulfilled_by_me": helped_unique}
             dream_ids = [r["id"] for r in dreams_rows]
             steps_by_dream = _load_steps(cur, dream_ids, include_deleted=bool(include_deleted))
             dream_ids_books = [r["id"] for r in dreams_rows if r.get("rule_code") == "books_reading"]
@@ -4172,13 +4109,7 @@ def get_dreams(
                 if row:
                     dreams_fulfilled_count = row.get("dreams_count") or 0
                     dreams_fulfilled_times = row.get("times_count") or 0
-                cur.execute("""
-                    SELECT COUNT(*) AS n FROM dreams_log L JOIN dreams D ON D.id = L.dream_id
-                    WHERE L.fulfilled_by_user_id = %s AND D.user_id != %s
-                """, (user_id, user_id))
-                row = cur.fetchone()
-                if row:
-                    dreams_fulfilled_by_me = row.get("n") or 0
+                dreams_fulfilled_by_me = helped_unique
             except psycopg2.ProgrammingError:
                 pass
             return {
@@ -4246,6 +4177,8 @@ def create_dream(body: DreamCreate, request: Request):
     if len(body.dream.strip()) > 500:
         raise HTTPException(status_code=400, detail="Текст мечты — не более 500 символов")
     status_id = body.status_id if body.status_id is not None else 1
+    if status_id not in (1,2):
+        raise HTTPException(409,'Сначала создайте мечту, затем подтвердите её исход')
     is_public = body.is_public if body.is_public is not None else True
     if not is_public:
         _require_session_user(request, body.user_id)
@@ -4375,7 +4308,7 @@ def update_dream_measure(dream_id: int, body: MeasureUpdate, user_id: int, viewe
             editor_id = viewer_id if viewer_id is not None else user_id
             cur.execute(
                 """SELECT measure_enabled, measure_unit, measure_initial, measure_current, measure_target
-                   FROM dreams WHERE id = %s""",
+                   FROM dreams WHERE id = %s AND deleted_at IS NULL""",
                 (dream_id,),
             )
             existing = cur.fetchone()
@@ -4633,6 +4566,89 @@ def feed_achievement(body: FeedAchievementBody, request: Request):
         _return_conn(conn)
 
 
+class DreamFulfillmentBody(BaseModel):
+    request_key: UUID
+    fulfilled_on: date
+    helper_ids: List[int] = Field(default_factory=list, max_length=100)
+    private_thanks: str = Field(default='', max_length=2000)
+    external_help: bool = False
+    publish: bool = True
+
+
+class DreamFailureBody(BaseModel):
+    comment: str = Field(default='', max_length=500)
+    cancel_future: bool
+
+
+@app.post('/dreams/{dream_id}/fulfillments')
+def confirm_dream_fulfillment(dream_id: int, body: DreamFulfillmentBody, request: Request):
+    owner_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            result = fulfillment_core.confirm(cur, dream_id, owner_id,
+                request_key=body.request_key, fulfilled_on=body.fulfilled_on,
+                helpers=body.helper_ids, private_thanks=body.private_thanks, publish=body.publish, external_help=body.external_help)
+        conn.commit()
+        # Publication failure cannot roll back the already committed event.
+        result['publication'] = {'status': 'not_published', 'reason': 'declined'}
+        if body.publish:
+            try:
+                from feed_core import real_publish_enabled
+                if real_publish_enabled():
+                    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                        result['publication'] = fulfillment_core.publish_fulfillment(cur, result['fulfillment_id'], owner_id)
+                    conn.commit()
+                else:
+                    result['publication'] = {'status':'not_published','reason':'not_launched'}
+            except Exception:
+                conn.rollback()
+                app_logger.exception('TZ009 publication failed for event %s', result['fulfillment_id'])
+                result['publication'] = {'status':'pending','reason':'retry'}
+        return result
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        _return_conn(conn)
+
+
+@app.post('/dreams/{dream_id}/failure')
+def confirm_dream_failure(dream_id: int, body: DreamFailureBody, request: Request):
+    owner_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            result = fulfillment_core.fail(cur, dream_id, owner_id,comment=body.comment,cancel_future=body.cancel_future)
+        conn.commit()
+        return result
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        _return_conn(conn)
+
+
+@app.get('/feed/posts/{post_id}/photos/{dream_id}', response_class=FileResponse)
+def retained_post_photo(post_id: int, dream_id: int):
+    conn=get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute('''SELECT f.media_snapshot,f.retained_dream_ids,d.is_public,d.deleted_at
+                           FROM feed_posts f JOIN dreams d ON d.id=%s
+                           WHERE f.id=%s AND f.status='published' ''',(dream_id,post_id))
+            row=cur.fetchone()
+            if not row or not (row['is_public'] is True or dream_id in row['retained_dream_ids']):
+                raise HTTPException(404,'Изображение не найдено')
+            relative=(row['media_snapshot'] or {}).get(str(dream_id),'')
+            path=(PRIVATE_MEDIA_DIR/relative).resolve()
+            if not relative.startswith('feed/') or not path.is_relative_to(PRIVATE_MEDIA_DIR.resolve()) or not path.is_file():
+                raise HTTPException(404,'Изображение не найдено')
+            return FileResponse(path,headers={'Cache-Control':'private, no-store'})
+    finally:
+        _return_conn(conn)
+
+
 @app.patch("/dreams/{dream_id}")
 def update_dream(
     dream_id: int,
@@ -4682,7 +4698,7 @@ def update_dream(
             if "archived" in payload:
                 payload["archived"] = bool(payload["archived"])
             if set(payload.keys()) == {"archived"}:
-                cur.execute("SELECT status_id FROM dreams WHERE id = %s", (dream_id,))
+                cur.execute("SELECT status_id FROM dreams WHERE id = %s AND deleted_at IS NULL", (dream_id,))
                 old = cur.fetchone() or {}
                 cur.execute(
                     "UPDATE dreams SET archived = %s WHERE id = %s",
@@ -4693,11 +4709,22 @@ def update_dream(
             cur.execute(
                 """SELECT status_id, measure_enabled, measure_unit, measure_initial,
                           measure_current, measure_target
-                   FROM dreams WHERE id = %s""",
+                   FROM dreams WHERE id = %s AND deleted_at IS NULL FOR UPDATE""",
                 (dream_id,),
             )
             existing = cur.fetchone() or {}
             old_status_id = existing.get("status_id")
+            if 'status_id' in payload and payload['status_id'] != old_status_id:
+                _require_session_user(request, editor_id)
+                fulfillment_core.require_writes()
+                cur.execute('SELECT code FROM dreams_statuses WHERE id=%s',(payload['status_id'],))
+                target_status=cur.fetchone()
+                if not target_status:
+                    raise HTTPException(422,'Неизвестный статус')
+                if target_status['code'] in ('done','failed'):
+                    raise HTTPException(409,'Используйте форму подтверждения исхода мечты')
+                cur.execute('INSERT INTO dream_status_events(dream_id,user_id,previous_status,next_status) VALUES(%s,%s,%s,%s)',
+                            (dream_id,editor_id,old_status_id,payload['status_id']))
 
             if "is_public" in payload:
                 actor_id = _require_session_user(request, editor_id)
@@ -4836,7 +4863,7 @@ def update_dream(
 
 
 @app.delete("/dreams/{dream_id}")
-def delete_dream(dream_id: int, user_id: int, viewer_id: Optional[int] = None):
+def delete_dream(dream_id: int, request: Request, user_id: int, viewer_id: Optional[int] = None):
     """Удалить мечту. Разрешено владельцу или бадди с buddy_trust=true (viewer_id=кто удаляет)."""
     conn = None
     photo_path = None
@@ -4846,17 +4873,13 @@ def delete_dream(dream_id: int, user_id: int, viewer_id: Optional[int] = None):
             owner_id = _resolve_editor_and_check_dream(cur, dream_id, user_id, viewer_id)
             if _is_protected_library_dream(dream_id, owner_id):
                 raise HTTPException(status_code=409, detail="Библиотеку нельзя удалить: в ней хранятся книги")
-            cur.execute("SELECT image_url FROM dreams WHERE id = %s", (dream_id,))
+            actor_id = _require_session_user(request, viewer_id if viewer_id is not None else user_id)
+            cur.execute("SELECT * FROM dreams WHERE id = %s AND deleted_at IS NULL FOR UPDATE", (dream_id,))
             dream = cur.fetchone()
-            photo_path = _dream_photo_file(dream.get("image_url")) if dream else None
-            cur.execute("DELETE FROM dreams_steps WHERE dream_id = %s", (dream_id,))
-            cur.execute("DELETE FROM dreams WHERE id = %s", (dream_id,))
+            if not dream:
+                raise HTTPException(404,'Мечта не найдена')
+            fulfillment_core.retain_and_delete(cur,dream,actor_id)
             conn.commit()
-            if photo_path:
-                try:
-                    photo_path.unlink(missing_ok=True)
-                except OSError:
-                    app_logger.warning("Не удалось удалить файл фото мечты %s", dream_id)
             return {"ok": True}
     except HTTPException:
         raise
@@ -6601,7 +6624,7 @@ def admin_delete_user(user_id: int):
         with conn.cursor() as cur:
             if user_id == LIBRARY_PILOT_OWNER_ID:
                 cur.execute(
-                    "SELECT 1 FROM dreams WHERE id = %s AND user_id = %s",
+                    "SELECT 1 FROM dreams WHERE id = %s AND deleted_at IS NULL AND user_id = %s",
                     (LIBRARY_PILOT_DREAM_ID, user_id),
                 )
                 if cur.fetchone():
