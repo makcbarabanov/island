@@ -40,7 +40,7 @@
           +'<label class="tz009-choice"><input type="checkbox" data-tz="external" '+(state.external?'checked':'')+'>Помог другой человек '+(state.external?'⌃':'⌄')+'</label>'
           +(state.external?'<label for="tz009-thanks">Напиши своими словами, кому ты благодарен</label><textarea id="tz009-thanks" maxlength="2000">'+esc(state.thanks)+'</textarea>':'')
           +'<label class="tz009-date">Дата исполнения<input id="tz009-date" type="text" class="island-date-field" placeholder="дд.мм.гг" value="'+isoToUiDate(state.date)+'"></label>'
-          +'<label class="tz009-publish">Постим?<input role="switch" type="checkbox" data-tz="publish" '+(state.publish?'checked':'')+'></label>'
+          +'<label class="tz009-publish"><span class="tz009-publish-label">Постим?</span><span class="tz009-publish-hint">необязательно</span><input role="switch" type="checkbox" data-tz="publish" '+(state.publish?'checked':'')+'></label>'
           +'<div class="tz009-error" role="status"></div><div class="tz009-actions"><button type="button" class="island-btn-muted" data-cancel>Отмена</button><button type="button" class="island-btn-primary" data-confirm>Подтвердить</button></div>');
         overlay.querySelector('[data-cancel]').onclick=close;
         overlay.querySelector('[data-confirm]').onclick=submitFulfillment;
