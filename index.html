@@ -1021,15 +1021,20 @@
         .diary-link-pick-item-sub { display: block; font-size: 11px; color: #888; margin-top: 2px; }
         #modal-diary-free textarea#diary-free-text { font-size: 15px; line-height: 1.45; }
         .diary-events-feed { margin: 0; padding: 0; list-style: none; }
+        .diary-date-group { list-style: none; margin: 14px 0 6px; padding: 0 2px; font-size: 13px; font-weight: 700; color: #667085; }
+        .diary-date-group:first-child { margin-top: 0; }
         .diary-event-row {
-            list-style: none; margin: 0 0 18px; padding: 12px 14px; border-radius: 8px;
+            list-style: none; margin: 0 0 8px; padding: 10px 12px; border: 1px solid #e3e8e3; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(23,33,28,.06);
         }
-        .diary-event-row:nth-child(even) { background: #f5f5f5; }
+        .diary-event-outcome { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; font-size: 13px; font-weight: 700; }
+        .diary-event-outcome-mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 13px; line-height: 1; }
+        .diary-event-outcome-mark.is-success { background: #39a852; }
+        .diary-event-outcome-mark.is-failed { background: #c62828; }
         .diary-event-head {
-            display: grid; grid-template-columns: 76px 1fr auto; gap: 4px 12px; align-items: start;
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: start;
         }
-        .diary-event-actions { grid-column: 3; grid-row: 1; justify-self: end; }
-        .diary-event-time { grid-column: 3; grid-row: 2; justify-self: end; font-size: 12px; color: #888; }
+        .diary-event-actions { grid-column: 2; grid-row: 1; justify-self: end; }
+        .diary-event-time { grid-column: 2; grid-row: 2; justify-self: end; font-size: 12px; color: #888; }
         .diary-event-date { font-size: 13px; font-weight: 600; color: #555; }
         .diary-event-links-wrap { min-width: 0; font-size: 12px; color: #4d5c76; line-height: 1.4; }
         .diary-event-links-text {
@@ -2647,7 +2652,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=513">
+<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=514">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3748,7 +3753,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">513</span>
+                    <span class="app-version" aria-hidden="true">514</span>
                 </div>
             </footer>
         </div>
@@ -6896,6 +6901,7 @@
             var qs = 'user_id=' + encodeURIComponent(eventsUserId) + '&limit=200';
             if (isBuddyD) qs += '&viewer_id=' + encodeURIComponent(currentUser.id);
             list.innerHTML = '';
+            loadStepDiary._lastDayKey = '';
             if (empty) empty.classList.add('hidden');
             if (err) { err.classList.add('hidden'); err.textContent = ''; }
             try {
@@ -6908,23 +6914,41 @@
                 ev.forEach(function(e) {
                     var li = document.createElement('li');
                     li.className = 'diary-event-row';
-                    var parts = formatDiaryEventDateParts(e.event_date || e.created_at);
+                    var dayParts = formatDiaryEventDateParts(e.event_date || e.created_at);
+                    var timeParts = formatDiaryEventDateParts(e.created_at);
+                    var dayKey = String(e.event_date || e.created_at || '').slice(0, 10);
+                    if (dayKey && dayKey !== loadStepDiary._lastDayKey) {
+                        var group = document.createElement('li');
+                        group.className = 'diary-date-group';
+                        group.textContent = dayParts.date || '—';
+                        list.appendChild(group);
+                        loadStepDiary._lastDayKey = dayKey;
+                    }
                     var linkLabels = getDiaryEventLinkLabels(e);
                     var linkPreview = linkLabels.join(', ');
                     var needMore = linkLabels.length > 2 || linkPreview.length > 72;
                     var head = document.createElement('div');
                     head.className = 'diary-event-head';
-                    var dateEl = document.createElement('div');
-                    dateEl.className = 'diary-event-date';
-                    dateEl.textContent = parts.date || '—';
                     var timeEl = document.createElement('div');
                     timeEl.className = 'diary-event-time';
-                    timeEl.textContent = parts.time || '';
+                    timeEl.textContent = timeParts.time || '';
                     var linksWrap = document.createElement('div');
                     linksWrap.className = 'diary-event-links-wrap';
                     var linksText = document.createElement('div');
                     linksText.className = 'diary-event-links-text';
                     linksText.textContent = linkPreview;
+                    if (e.event_type === 'dream_fulfilled' || e.event_type === 'dream_failed') {
+                        var outcome = document.createElement('div');
+                        outcome.className = 'diary-event-outcome';
+                        var mark = document.createElement('span');
+                        mark.className = 'diary-event-outcome-mark ' + (e.event_type === 'dream_fulfilled' ? 'is-success' : 'is-failed');
+                        mark.textContent = e.event_type === 'dream_fulfilled' ? '✓' : '×';
+                        var outcomeText = document.createElement('span');
+                        outcomeText.textContent = e.event_type === 'dream_fulfilled' ? 'Мечта сбылась' : 'Мечта не сбылась';
+                        outcome.appendChild(mark);
+                        outcome.appendChild(outcomeText);
+                        linksWrap.appendChild(outcome);
+                    }
                     linksWrap.appendChild(linksText);
                     if (needMore) {
                         var moreBtn = document.createElement('button');
@@ -6943,7 +6967,6 @@
                         });
                         linksWrap.appendChild(moreBtn);
                     }
-                    head.appendChild(dateEl);
                     head.appendChild(linksWrap);
                     head.appendChild(timeEl);
                     if (!isBuddyD && !e.readonly) {
@@ -15288,6 +15311,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=513"></script>
+<script src="/assets/ui/fulfillment.js?v=514"></script>
 </body>
 </html>
