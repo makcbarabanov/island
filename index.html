@@ -2646,7 +2646,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=507">
+<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=508">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3747,7 +3747,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">507</span>
+                    <span class="app-version" aria-hidden="true">508</span>
                 </div>
             </footer>
         </div>
@@ -9150,9 +9150,13 @@
                 btn.classList.remove('steps-filter-needs-attention');
                 return;
             }
-            var n = stepsFlatCacheNonDeleted().filter(stepIsOverdueUtc).length;
+            var n = stepsFlatCacheNonDeleted().filter(stepIsActiveDebt).length;
             if (n > 0) btn.classList.add('steps-filter-needs-attention');
             else btn.classList.remove('steps-filter-needs-attention');
+        }
+        /** I-34: старые долги сохраняются в истории, но исключаются из активного фильтра. */
+        function stepIsActiveDebt(step) {
+            return !!step && String(step.deadline || '').slice(0, 10) >= '2026-12-01' && stepIsOverdueUtc(step);
         }
         /** Отфильтрованный и отсортированный список шагов расписания (как в `renderStepsList`, без «удалённых»). */
         function getScheduleFilteredStepsSorted(activeFilters, isBuddy) {
@@ -9166,7 +9170,7 @@
                 if (filters.indexOf('all') !== -1) return true;
                 var dl = (s.deadline || '').toString().slice(0, 10);
                 var isCurrent = dl && dl >= todayStr && dl <= in7DaysStr && !s.completed && !s.waived;
-                var isOverdue = stepIsOverdueUtc(s);
+                var isOverdue = stepIsActiveDebt(s);
                 var isCompleted = s.completed;
                 var isWaived = !!s.waived;
                 if (filters.indexOf('current') !== -1 && isCurrent) return true;
@@ -15250,6 +15254,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=507"></script>
+<script src="/assets/ui/fulfillment.js?v=508"></script>
 </body>
 </html>
