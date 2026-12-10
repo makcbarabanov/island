@@ -1928,10 +1928,10 @@
         /* One cabinet submenu grid. Selection changes paint, never slot geometry. */
         .dreams-title-row.cabinet-submenu { position: relative; height: 26px; min-height: 26px; max-height: 26px; box-sizing: border-box; padding-right: 32px; overflow: visible; }
         .cabinet-submenu #dreams-filter, .cabinet-submenu #steps-filter { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); flex: 1 1 0; gap: 2px; min-width: 0; min-height: 0; height: 100%; margin: 0; padding: 0; overflow: visible; align-self: stretch; }
-        .cabinet-submenu #dreams-filter .dreams-filter-btn, .cabinet-submenu #steps-filter .dreams-filter-btn { align-items: flex-start; width: 100%; min-width: 0; max-width: none; height: 100%; padding: 1px 0; border: 1px solid transparent; box-sizing: border-box; transition: background-color .2s, color .2s, opacity .2s; }
+        .cabinet-submenu #dreams-filter .dreams-filter-btn, .cabinet-submenu #steps-filter .dreams-filter-btn { align-items: center; width: 100%; min-width: 0; max-width: none; height: 100%; padding: 1px 0; border: 1px solid transparent; box-sizing: border-box; transition: background-color .2s, color .2s, opacity .2s; }
         .cabinet-submenu .dreams-filter-btn.active { border: 1px solid transparent; font-weight: 600; }
         .cabinet-submenu .dreams-filter-bg { bottom: 10px; }
-        .cabinet-submenu .filter-count { top: auto; left: auto; right: 2px; bottom: 1px; font-size: 9px; line-height: 10px; pointer-events: none; }
+        .cabinet-submenu .filter-count { top: auto; left: auto; right: 2px; bottom: -1px; font-size: 9px; line-height: 7px; pointer-events: none; }
         .cabinet-submenu #dreams-view-toggle { position: absolute; top: 0; right: 0; width: 30px; height: 26px; overflow: hidden; }
         #tz009-filter-title { margin: 0 0 10px; }
         .app-content { min-height: 120px; padding-bottom: 60px; }
@@ -2646,7 +2646,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=506">
+<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=507">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3747,7 +3747,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">506</span>
+                    <span class="app-version" aria-hidden="true">507</span>
                 </div>
             </footer>
         </div>
@@ -15250,6 +15250,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=506"></script>
+<script src="/assets/ui/fulfillment.js?v=507"></script>
 </body>
 </html>

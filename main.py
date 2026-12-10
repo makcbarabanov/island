@@ -1343,7 +1343,7 @@ def _schedule_items_standard(cur, user_id: int, date_from: str, date_to: str, *,
                           to_jsonb(s)->>'start_time' AS start_time, to_jsonb(s)->>'end_time' AS end_time
                FROM dreams d
                JOIN dreams_steps s ON s.dream_id = d.id
-               WHERE d.user_id = %s AND s.deadline IS NOT NULL
+               WHERE d.user_id = %s AND d.deleted_at IS NULL AND s.deadline IS NOT NULL
                  AND s.deadline >= %s AND s.deadline <= %s
                  AND COALESCE(s.deleted, false) = false
                  AND COALESCE(s.waived, false) = false
@@ -1355,7 +1355,7 @@ def _schedule_items_standard(cur, user_id: int, date_from: str, date_to: str, *,
                           to_jsonb(s)->>'start_time' AS start_time, to_jsonb(s)->>'end_time' AS end_time
                FROM dreams d
                JOIN dreams_steps s ON s.dream_id = d.id
-               WHERE d.user_id = %s AND s.deadline IS NOT NULL
+               WHERE d.user_id = %s AND d.deleted_at IS NULL AND s.deadline IS NOT NULL
                  AND s.deadline >= %s AND s.deadline <= %s
                  AND COALESCE(s.deleted, false) = false
                ORDER BY s.deadline, s.id"""
