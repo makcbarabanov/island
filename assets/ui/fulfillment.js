@@ -26,9 +26,8 @@
     }
     function form() {
         if(state.mode==='failed') {
-            shell('<h3><span class="tz-outcome-mark is-failed">×</span> Мечта не сбылась</h3>'+dreamHead()+'<p>Очень жаль. Бывает и так. В следующий раз обязательно может получиться лучше.</p><p>Мечта перейдёт в «Увы». Что делать с последующими запланированными шагами?</p><label for="tz009-comment">Хочешь что-то сказать об этом?</label><textarea id="tz009-comment" maxlength="500" placeholder="Напиши, что чувствуешь или что пошло не так…"></textarea><div class="tz009-error" role="status"></div><div class="tz009-actions"><button type="button" class="island-btn-muted" data-cancel>Отмена</button><button type="button" class="island-btn-outline" data-keep>Оставляем</button><button type="button" class="island-btn-primary" data-fail>Окей</button></div>');
+            shell('<h3><span class="tz-outcome-mark is-failed">×</span> Мечта не сбылась</h3>'+dreamHead()+'<p>Очень жаль. Бывает и так. В следующий раз обязательно может получиться лучше.</p><p>Мечта перейдёт в «Увы». Будущие запланированные шаги будут отменены</p><label for="tz009-comment">Хочешь что-то сказать об этом?</label><textarea id="tz009-comment" maxlength="500" placeholder="Напиши, что чувствуешь или что пошло не так…"></textarea><div class="tz009-error" role="status"></div><div class="tz009-actions"><button type="button" class="island-btn-muted" data-cancel>Отмена</button><button type="button" class="island-btn-primary" data-fail>Окей</button></div>');
             overlay.querySelector('[data-cancel]').onclick=close;
-            overlay.querySelector('[data-keep]').onclick=function(){submitFailure(false);};
             overlay.querySelector('[data-fail]').onclick=function(){submitFailure(true);};
             return;
         }

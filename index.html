@@ -1792,6 +1792,7 @@
         .dream-measure-fields label { display: block; font-size: 11px; color: #667085; margin-bottom: 4px; }
         .dream-measure-fields input[type="text"],
         .dream-measure-fields input[type="number"] { width: 100%; min-width: 0; margin: 0; box-sizing: border-box; padding: 8px; }
+        .dream-measure-fields input.is-invalid { border: 1px solid #c62828; }
         .dream-initial-fix { display: inline-block; margin-top: 7px; font-size: 12px; color: #2e7d32; }
         .dream-photo-hero { position: relative; height: 210px; margin: -16px -16px 14px; overflow: hidden; background: #edf0ec; border-radius: 14px 14px 0 0; }
         .dream-photo-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
@@ -2646,7 +2647,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=511">
+<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=512">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3747,7 +3748,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">511</span>
+                    <span class="app-version" aria-hidden="true">512</span>
                 </div>
             </footer>
         </div>
@@ -11372,12 +11373,25 @@
             var img = document.querySelector('#' + prefix + '-dream-photo-preview img');
             if (img) img.addEventListener('load', function() { URL.revokeObjectURL(url); }, { once: true });
         }
+        function markDreamMeasureValidity(prefix) {
+            var enabled = !!document.getElementById(prefix + '-dream-measure-enabled').checked;
+            var unitEl = document.getElementById(prefix + '-dream-measure-unit');
+            var currentEl = document.getElementById(prefix + '-dream-measure-current');
+            var targetEl = document.getElementById(prefix + '-dream-measure-target');
+            var unit = (unitEl.value || '').trim();
+            var currentRaw = currentEl.value;
+            var targetRaw = targetEl.value;
+            [unitEl, currentEl, targetEl].forEach(function(el, index) {
+                el.classList.toggle('is-invalid', enabled && ![unit, currentRaw, targetRaw][index]);
+            });
+            return !enabled || (!!unit && currentRaw !== '' && targetRaw !== '');
+        }
         function dreamMeasurePayload(prefix) {
             var enabled = !!document.getElementById(prefix + '-dream-measure-enabled').checked;
             var unit = (document.getElementById(prefix + '-dream-measure-unit').value || '').trim();
             var currentRaw = document.getElementById(prefix + '-dream-measure-current').value;
             var targetRaw = document.getElementById(prefix + '-dream-measure-target').value;
-            if (enabled && (!unit || currentRaw === '' || targetRaw === '')) {
+            if (!markDreamMeasureValidity(prefix)) {
                 throw new Error('Для измеримого результата заполните «Ед. изм.», «Сейчас» и «Хочу».');
             }
             return {
@@ -11396,6 +11410,19 @@
         ['new', 'edit'].forEach(function(prefix) {
             var checkbox = document.getElementById(prefix + '-dream-measure-enabled');
             if (checkbox) checkbox.addEventListener('change', function() { setDreamMeasureFields(prefix, checkbox.checked); });
+            ['unit', 'current', 'target'].forEach(function(kind) {
+                var input = document.getElementById(prefix + '-dream-measure-' + kind);
+                if (input) input.addEventListener('input', function() {
+                    if (markDreamMeasureValidity(prefix)) {
+                        var error = document.getElementById(prefix + '-dream-error');
+                        if (error && error.dataset.measureError === '1') {
+                            error.textContent = '';
+                            error.classList.add('hidden');
+                            delete error.dataset.measureError;
+                        }
+                    }
+                });
+            });
             var photoInput = document.getElementById(prefix + '-dream-photo');
             if (photoInput) photoInput.addEventListener('change', function() {
                 var file = photoInput.files && photoInput.files[0];
@@ -11685,6 +11712,7 @@
             } catch (e) {
                 errDiv.textContent = e.message || 'Ошибка сети';
                 errDiv.classList.remove('hidden');
+                if (e && e.message === 'Для измеримого результата заполните «Ед. изм.», «Сейчас» и «Хочу».') errDiv.dataset.measureError = '1';
                 if (btn) btn.disabled = false;
             }
         }
@@ -11789,6 +11817,7 @@
             } catch (e) {
                 errDiv.textContent = e.name === 'AbortError' ? 'Таймаут. Проверьте соединение с сервером.' : (e.message || 'Ошибка сети');
                 errDiv.classList.remove('hidden');
+                if (e && e.message === 'Для измеримого результата заполните «Ед. изм.», «Сейчас» и «Хочу».') errDiv.dataset.measureError = '1';
                 if (btn) { btn.disabled = false; btn.textContent = 'Добавить'; }
             }
         }
@@ -15254,6 +15283,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=511"></script>
+<script src="/assets/ui/fulfillment.js?v=512"></script>
 </body>
 </html>
