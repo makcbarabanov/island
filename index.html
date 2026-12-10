@@ -2652,7 +2652,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=514">
+<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=515">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3753,7 +3753,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">514</span>
+                    <span class="app-version" aria-hidden="true">515</span>
                 </div>
             </footer>
         </div>
@@ -7036,6 +7036,13 @@
                     if (deletedEmptyEl) deletedEmptyEl.classList.add('hidden');
                     renderStepsDeletedList();
                 }
+                // Deleted steps are rendered in their dedicated list. Do not
+                // run the regular (non-deleted) empty-state branch below.
+                emptyEl.classList.add('hidden');
+                syncStepsFilterOverdueAttention(isBuddy);
+                syncStepReportUnmarkedModalAfterStepsRender();
+                if (!isBuddy) syncReportsMenuIndicator();
+                return;
             } else {
                 deletedWrap.classList.add('hidden');
             }
@@ -15311,6 +15318,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=514"></script>
+<script src="/assets/ui/fulfillment.js?v=515"></script>
 </body>
 </html>
