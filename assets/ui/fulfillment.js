@@ -40,7 +40,7 @@
           +'<label class="tz009-choice"><input type="checkbox" data-tz="external" '+(state.external?'checked':'')+'>Помог другой человек '+(state.external?'⌃':'⌄')+'</label>'
           +(state.external?'<label for="tz009-thanks">Напиши своими словами, кому ты благодарен</label><textarea id="tz009-thanks" maxlength="2000">'+esc(state.thanks)+'</textarea>':'')
           +'<label class="tz009-date">Дата исполнения<input id="tz009-date" type="text" class="island-date-field" placeholder="дд.мм.гг" value="'+isoToUiDate(state.date)+'"></label>'
-          +'<label class="tz009-publish"><span class="tz009-publish-label">Постим?</span><span class="tz009-publish-hint">необязательно</span><input role="switch" type="checkbox" data-tz="publish" '+(state.publish?'checked':'')+'></label>'
+          +'<label class="tz009-publish"><span class="tz009-publish-label">Постим?</span>'+(state.publishHint?'<span class="tz009-publish-hint">'+esc(state.publishHint)+'</span>':'')+'<input role="switch" type="checkbox" data-tz="publish" '+(state.publish?'checked':'')+(state.publishAvailable===false?' disabled':'')+'></label>'
           +'<div class="tz009-error" role="status"></div><div class="tz009-actions"><button type="button" class="island-btn-muted" data-cancel>Отмена</button><button type="button" class="island-btn-primary" data-confirm>Подтвердить</button></div>');
         overlay.querySelector('[data-cancel]').onclick=close;
         overlay.querySelector('[data-confirm]').onclick=submitFulfillment;
@@ -88,7 +88,7 @@
         try {var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/failure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});var answer=await r.json();if(!r.ok)throw Error(answer.detail||'Не удалось сохранить');busy(false);close();closeEditDreamModal();await refreshAfterDreamChange();showToast('Мечта перенесена в «Увы».');}
         catch(e){if(!state)return;busy(false);overlay.querySelector('.tz009-error').textContent=e.message;}
     }
-    function open(id,mode) { var d=dreamById(id);if(!d)return;state={dream:d,mode:mode,key:crypto.randomUUID(),helpers:[],self:true,registered:false,external:false,thanks:'',date:today(),publish:true,busy:false};form(); }
+    function open(id,mode) { var d=dreamById(id);if(!d)return;state={dream:d,mode:mode,key:crypto.randomUUID(),helpers:[],self:true,registered:false,external:false,thanks:'',date:today(),publish:true,publishAvailable:true,publishHint:'',busy:false};form();fetch(API_BASE_URL+'/dreams/'+id+'/fulfillment-publication-availability',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(a){if(!state||state.dream.id!==id||!a)return;state.publishAvailable=a.available!==false;state.publishHint=a.hint||'';if(!state.publishAvailable)state.publish=false;form();}).catch(function(){}); }
     var oldEditor=submitEditDream;
     submitEditDream=async function() {
         var id=Number(document.getElementById('edit-dream-id').value);

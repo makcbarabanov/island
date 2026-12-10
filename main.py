@@ -4613,6 +4613,32 @@ def confirm_dream_fulfillment(dream_id: int, body: DreamFulfillmentBody, request
         _return_conn(conn)
 
 
+@app.get('/dreams/{dream_id}/fulfillment-publication-availability')
+def fulfillment_publication_availability(dream_id: int, request: Request):
+    """Read-only preview of the same publication limits enforced on publish."""
+    owner_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT id, user_id, is_public, deleted_at FROM dreams WHERE id=%s", (dream_id,))
+            dream = cur.fetchone()
+            if not dream or dream['user_id'] != owner_id:
+                raise HTTPException(status_code=404, detail='Мечта не найдена')
+            if dream['deleted_at'] or dream['is_public'] is not True:
+                return {'available': False, 'reason': 'private', 'hint': 'Публикация недоступна'}
+            cur.execute("SELECT (clock_timestamp() AT TIME ZONE 'Europe/Moscow')::date AS day")
+            day = cur.fetchone()['day']
+            cur.execute("SELECT 1 FROM feed_posts WHERE fulfillment_dream_id=%s AND post_date=%s AND post_type='fulfillment' AND status='published' LIMIT 1", (dream_id, day))
+            if cur.fetchone():
+                return {'available': False, 'reason': 'dream_day_limit', 'hint': 'Уже поделился сегодня'}
+            cur.execute("SELECT count(*) AS n FROM feed_posts WHERE post_type='fulfillment' AND post_date=%s AND status='published'", (day,))
+            if cur.fetchone()['n'] >= 3:
+                return {'available': False, 'reason': 'limit', 'hint': 'Следующий пост — завтра'}
+            return {'available': True, 'reason': None, 'hint': None}
+    finally:
+        _return_conn(conn)
+
+
 @app.post('/dreams/{dream_id}/failure')
 def confirm_dream_failure(dream_id: int, body: DreamFailureBody, request: Request):
     owner_id = _require_session_user(request)
