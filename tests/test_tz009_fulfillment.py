@@ -16,7 +16,7 @@ import main
 import feed_core
 import fulfillment_core as core
 
-assert os.getenv('DB_NAME')=='island_tz009'
+assert os.getenv('DB_NAME') in {'island_tz009','island_tz009_mobilefix_20261210'}
 
 
 def sql(text,args=(),all_rows=False):

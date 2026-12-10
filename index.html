@@ -1920,7 +1920,11 @@
             outline-offset: 4px;
             border-radius: 2px;
         }
-        .steps-filter .dreams-filter-btn { width: auto; margin: 0; }
+        #dreams-filter, #steps-filter { min-height: 26px; }
+        #dreams-filter .dreams-filter-btn, #steps-filter .dreams-filter-btn { display: inline-flex; align-items: center; justify-content: center; width: auto; margin: 0; }
+        .dreams-filter.has-counts { padding-bottom: 12px; }
+        .dreams-filter .filter-count { position: absolute; top: 100%; left: 0; right: 0; font-size: 10px; line-height: 12px; text-align: center; opacity: .8; }
+        .dreams-filter .filter-icon { display: block; width: 1lh; height: 1lh; object-fit: contain; }
         .app-content { min-height: 120px; padding-bottom: 60px; }
         .buddy-title { display: none; }
         .buddy-placeholder { padding: 24px; text-align: center; color: #888; font-size: 1.1em; }
@@ -2633,7 +2637,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=504">
+<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=505">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -2811,7 +2815,7 @@
                     <button type="button" class="dreams-filter-btn" data-filter="all" title="Все"><span class="dreams-filter-bg">📋</span><span class="dreams-filter-text">Все</span></button>
                     <button type="button" class="dreams-filter-btn active" data-filter="in_progress" title="В работе"><span class="dreams-filter-bg">☭</span><span class="dreams-filter-text">Сейчас</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="planned" title="В плане"><span class="dreams-filter-bg">💡</span><span class="dreams-filter-text">План</span></button>
-                    <button type="button" class="dreams-filter-btn" data-filter="done" title="Готово"><span class="dreams-filter-bg">✅</span><span class="dreams-filter-text">Готово</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="done" title="Сбылись"><span class="dreams-filter-bg">✅</span><span class="dreams-filter-text">Сбылись</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="archive" title="Архив"><span class="dreams-filter-bg">📦</span><span class="dreams-filter-text">Архив</span></button>
                 </div>
                 <div id="dreams-view-toggle" class="dreams-view-toggle hidden" role="group" aria-label="Вид мечт">
@@ -3734,7 +3738,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">504</span>
+                    <span class="app-version" aria-hidden="true">505</span>
                 </div>
             </footer>
         </div>
@@ -4763,7 +4767,7 @@
             errEl.classList.add('hidden');
             try {
                 const [stRes, catRes, dreamsRes] = await Promise.all([
-                    fetch(API_BASE_URL + '/dreams_statuses', { cache: 'force-cache' }),
+                    fetch(API_BASE_URL + '/dreams_statuses', { cache: 'no-store' }),
                     fetch(API_BASE_URL + '/dreams_categories', { cache: 'force-cache' }),
                     fetch(API_BASE_URL + '/dreams?user_id=' + currentUser.id, { cache: 'no-store' })
                 ]);
@@ -15237,6 +15241,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=504"></script>
+<script src="/assets/ui/fulfillment.js?v=505"></script>
 </body>
 </html>

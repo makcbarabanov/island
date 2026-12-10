@@ -1,10 +1,5 @@
 /* TZ009 approved references 009-01 / 009-04, latest PO corrections. */
 #dreams-view-toggle { visibility:hidden !important; pointer-events:none; }
-#dreams-filter { overflow:visible; gap:2px; }
-#dreams-filter .dreams-filter-btn { display:flex; flex-direction:column; align-items:center; padding:4px 7px; }
-#dreams-filter .tz-filter-count { font-size:10px; line-height:12px; opacity:.8; }
-#dreams-filter .tz-tim { width:24px; height:24px; object-fit:contain; }
-#dreams-filter .tz-failed-filter { min-width:35px; }
 .dreams-mobile-list-card .dream-list-price { min-height:26px; box-sizing:border-box; padding:5px 2px; text-align:center; }
 .dreams-mobile-list-card .tz-status { grid-area:3/1; width:100%; align-self:start; }
 .dreams-mobile-list-card .dream-list-details { grid-area:2/2/4/3; align-self:end; }
@@ -64,7 +59,6 @@
 .tz-celebration .feed-reactions { flex-wrap:nowrap; }
 .tz-celebration .feed-reaction { min-width:0; gap:3px; padding:7px; font-size:12px; }
 @media(max-width:360px) {
- #dreams-filter .dreams-filter-btn { padding:4px 5px; font-size:12px; }
  .tz009-content { padding:13px; }
  .tz009-content h3 { font-size:18px; }
  .tz009-mountains { height:96px; }
