@@ -4749,6 +4749,8 @@ def update_dream(
                     raise HTTPException(422,'Неизвестный статус')
                 if target_status['code'] in ('done','failed'):
                     raise HTTPException(409,'Используйте форму подтверждения исхода мечты')
+                if target_status['code'] in ('planned','in_progress') and fulfillment_core.confirmed_count(cur, dream_id) > 0:
+                    raise HTTPException(409,'Исполненную мечту можно подтвердить только ещё раз')
                 cur.execute('INSERT INTO dream_status_events(dream_id,user_id,previous_status,next_status) VALUES(%s,%s,%s,%s)',
                             (dream_id,editor_id,old_status_id,payload['status_id']))
 
