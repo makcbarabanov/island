@@ -5681,6 +5681,33 @@ def list_step_events(user_id: int, request: Request, limit: int = 100, viewer_id
                     rows = cur.fetchall()
                 except psycopg2.ProgrammingError:
                     return {"events": []}
+            # Fulfillments and failed outcomes are authoritative history in their
+            # own tables. Expose them in the same diary feed without duplicating
+            # rows or creating synthetic step records.
+            try:
+                cur.execute(
+                    """SELECT (-l.id) AS id, NULL::bigint AS step_id, l.dream_id,
+                              'dream_fulfilled' AS event_type, 'Мечта сбылась' AS message,
+                              l.confirmed_at AS created_at, l.date AS event_date
+                       FROM dreams_log l JOIN dreams d ON d.id = l.dream_id
+                       WHERE l.owner_id = %s AND l.source = 'owner_confirmed'
+                    UNION ALL
+                    SELECT (-1000000000000 - e.id) AS id, NULL::bigint AS step_id, e.dream_id,
+                              'dream_failed' AS event_type,
+                              COALESCE(NULLIF(TRIM(e.comment), ''), 'Мечта не сбылась') AS message,
+                              e.created_at, (e.created_at AT TIME ZONE 'Europe/Moscow')::date AS event_date
+                       FROM dream_status_events e
+                       JOIN dreams_statuses s ON s.id = e.next_status
+                       WHERE e.user_id = %s AND s.code = 'failed'
+                       ORDER BY created_at DESC
+                       LIMIT %s""",
+                    (user_id, user_id, lim),
+                )
+                rows.extend(cur.fetchall())
+            except psycopg2.ProgrammingError:
+                cur.connection.rollback()
+            rows.sort(key=lambda r: r.get("created_at") or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+            rows = rows[:lim]
             out = []
             for r in rows:
                 ld = r.get("linked_dream_ids")
@@ -5707,8 +5734,10 @@ def list_step_events(user_id: int, request: Request, limit: int = 100, viewer_id
                         "event_type": r["event_type"],
                         "message": r["message"],
                         "created_at": r["created_at"].isoformat() if r.get("created_at") else None,
+                        "event_date": str(r["event_date"]) if r.get("event_date") else None,
                         "step_title": (r.get("step_title") or "").strip(),
-                        "linked_dream_ids": [int(x) for x in (ld or []) if x],
+                        "readonly": r["event_type"] in ("dream_fulfilled", "dream_failed"),
+                        "linked_dream_ids": ([int(r["dream_id"])] if r["event_type"] in ("dream_fulfilled", "dream_failed") and r.get("dream_id") else [int(x) for x in (ld or []) if x]),
                         "linked_step_ids": [int(x) for x in (ls or []) if x],
                     }
                 )

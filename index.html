@@ -2647,7 +2647,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=512">
+<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=513">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3748,7 +3748,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">512</span>
+                    <span class="app-version" aria-hidden="true">513</span>
                 </div>
             </footer>
         </div>
@@ -6908,7 +6908,7 @@
                 ev.forEach(function(e) {
                     var li = document.createElement('li');
                     li.className = 'diary-event-row';
-                    var parts = formatDiaryEventDateParts(e.created_at);
+                    var parts = formatDiaryEventDateParts(e.event_date || e.created_at);
                     var linkLabels = getDiaryEventLinkLabels(e);
                     var linkPreview = linkLabels.join(', ');
                     var needMore = linkLabels.length > 2 || linkPreview.length > 72;
@@ -6946,7 +6946,7 @@
                     head.appendChild(dateEl);
                     head.appendChild(linksWrap);
                     head.appendChild(timeEl);
-                    if (!isBuddyD) {
+                    if (!isBuddyD && !e.readonly) {
                         var actions = document.createElement('div');
                         actions.className = 'diary-event-actions';
                         var editBtn = document.createElement('button');
@@ -7239,6 +7239,11 @@
         }
         function getDiaryEventLinkLabels(e) {
             if (!e) return [];
+            if (e.event_type === 'dream_fulfilled' || e.event_type === 'dream_failed') {
+                return (e.linked_dream_titles || []).map(function(t, i) {
+                    return (t || '').trim() || ('Мечта #' + ((e.linked_dream_ids || [])[i] || ''));
+                });
+            }
             if (e.event_type === 'journal') {
                 var labels = [];
                 (e.linked_dream_titles || []).forEach(function(t, i) {
@@ -15283,6 +15288,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=512"></script>
+<script src="/assets/ui/fulfillment.js?v=513"></script>
 </body>
 </html>
