@@ -1925,6 +1925,15 @@
         .dreams-filter.has-counts { padding-bottom: 12px; }
         .dreams-filter .filter-count { position: absolute; top: 100%; left: 0; right: 0; font-size: 10px; line-height: 12px; text-align: center; opacity: .8; }
         .dreams-filter .filter-icon { display: block; width: 1lh; height: 1lh; object-fit: contain; }
+        /* One cabinet submenu grid. Selection changes paint, never slot geometry. */
+        .dreams-title-row.cabinet-submenu { position: relative; height: 26px; min-height: 26px; max-height: 26px; box-sizing: border-box; padding-right: 32px; overflow: visible; }
+        .cabinet-submenu #dreams-filter, .cabinet-submenu #steps-filter { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); flex: 1 1 0; gap: 2px; min-width: 0; min-height: 0; height: 100%; margin: 0; padding: 0; overflow: visible; align-self: stretch; }
+        .cabinet-submenu #dreams-filter .dreams-filter-btn, .cabinet-submenu #steps-filter .dreams-filter-btn { align-items: flex-start; width: 100%; min-width: 0; max-width: none; height: 100%; padding: 1px 0; border: 1px solid transparent; box-sizing: border-box; transition: background-color .2s, color .2s, opacity .2s; }
+        .cabinet-submenu .dreams-filter-btn.active { border: 1px solid transparent; font-weight: 600; }
+        .cabinet-submenu .dreams-filter-bg { bottom: 10px; }
+        .cabinet-submenu .filter-count { top: auto; left: auto; right: 2px; bottom: 1px; font-size: 9px; line-height: 10px; pointer-events: none; }
+        .cabinet-submenu #dreams-view-toggle { position: absolute; top: 0; right: 0; width: 30px; height: 26px; overflow: hidden; }
+        #tz009-filter-title { margin: 0 0 10px; }
         .app-content { min-height: 120px; padding-bottom: 60px; }
         .buddy-title { display: none; }
         .buddy-placeholder { padding: 24px; text-align: center; color: #888; font-size: 1.1em; }
@@ -2637,7 +2646,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=505">
+<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=506">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -2825,9 +2834,9 @@
                 <div class="steps-filter dreams-filter hidden" id="steps-filter" aria-label="Фильтр шагов">
                     <button type="button" class="dreams-filter-btn" data-filter="all" title="Все"><span class="dreams-filter-bg">📋</span><span class="dreams-filter-text">Все</span></button>
                     <button type="button" class="dreams-filter-btn active" data-filter="current" title="Текущие (7 дней)"><span class="dreams-filter-bg">☭</span><span class="dreams-filter-text">Сейчас</span></button>
-                    <button type="button" class="dreams-filter-btn" data-filter="overdue" title="Дела без отметки после дня дедлайна (нужно решение: ✓ или −)"><span class="dreams-filter-bg">⏰</span><span class="dreams-filter-text">Долги</span></button>
-                    <button type="button" class="dreams-filter-btn" data-filter="waived" title="Не выполнены"><span class="dreams-filter-bg">−</span><span class="dreams-filter-text">Не вып.</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="completed" title="Выполненные"><span class="dreams-filter-bg">✅</span><span class="dreams-filter-text">Готово</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="waived" title="Не выполнены"><span class="dreams-filter-bg">−</span><span class="dreams-filter-text">Не вып.</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="overdue" title="Дела без отметки после дня дедлайна (нужно решение: ✓ или −)"><span class="dreams-filter-bg">⏰</span><span class="dreams-filter-text">Долги</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="deleted" title="Удалённые"><span class="dreams-filter-bg">🗑️</span><span class="dreams-filter-text">Удал.</span></button>
                 </div>
                 <div class="dreams-filter hidden" id="reports-filter-top" aria-label="Фильтр отчётов">
@@ -3738,7 +3747,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">505</span>
+                    <span class="app-version" aria-hidden="true">506</span>
                 </div>
             </footer>
         </div>
@@ -15241,6 +15250,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=505"></script>
+<script src="/assets/ui/fulfillment.js?v=506"></script>
 </body>
 </html>
