@@ -6885,6 +6885,18 @@
                         textEl.textContent = body;
                     }
                     li.appendChild(textEl);
+                    if (e.event_type === 'dream_fulfilled' && Array.isArray(e.fulfillment_manual_helpers) && e.fulfillment_manual_helpers.length) {
+                        var manualEl = document.createElement('div');
+                        manualEl.className = 'diary-fulfillment-helpers';
+                        manualEl.textContent = 'Помогли вручную: ' + e.fulfillment_manual_helpers.join(', ');
+                        li.appendChild(manualEl);
+                    }
+                    if (e.event_type === 'dream_fulfilled' && e.fulfillment_thanks) {
+                        var thanksEl = document.createElement('div');
+                        thanksEl.className = 'diary-fulfillment-thanks';
+                        thanksEl.textContent = e.fulfillment_thanks;
+                        li.appendChild(thanksEl);
+                    }
                     list.appendChild(li);
                 });
             } catch (e) {

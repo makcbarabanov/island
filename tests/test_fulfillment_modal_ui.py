@@ -1,0 +1,51 @@
+"""Static regression checks for the TZ009 fulfillment modal UX."""
+from pathlib import Path
+
+
+ROOT = Path(__file__).parents[1]
+JS = (ROOT / "assets/ui/fulfillment.js").read_text(encoding="utf-8")
+CSS = (ROOT / "assets/ui/fulfillment.css").read_text(encoding="utf-8")
+
+
+def test_modal_uses_compact_two_button_helper_flow_without_decorative_header():
+    assert 'data-help-self' in JS
+    assert 'data-helped' in JS
+    assert 'Сделал сам' in JS and 'Мне помогли' in JS
+    assert 'tz009-mountains' not in JS
+    assert 'data-picker' not in JS
+
+
+def test_helper_picker_supports_search_multi_select_and_manual_people():
+    assert 'Поиск по имени или фамилии' in JS
+    assert 'data-helper' in JS
+    assert 'Добавить человека вручную' in JS
+    assert 'data-add-manual' in JS
+    assert 'data-remove-manual' in JS
+    assert 'manualHelpers' in JS
+    assert 'helper_ids:state.helpers' in JS
+
+
+def test_photo_slot_is_fixed_and_preserves_single_preview():
+    assert 'tz009-photo-preview' in CSS
+    assert 'width:84px; height:64px' in CSS
+    assert 'object-fit:contain' in CSS
+    assert 'photo_data:state.photoData||null' in JS
+
+
+def test_close_control_is_red_without_circle_and_thanks_is_capped():
+    assert 'background:transparent' in CSS
+    assert 'border-radius:0' in CSS
+    assert 'color:#c62828' in CSS
+    assert 'maxlength="300"' in JS
+    assert "slice(0,300)" in JS
+
+
+def test_external_helpers_are_separate_from_private_thanks_without_json_encoding():
+    core = (ROOT / "fulfillment_core.py").read_text(encoding="utf-8")
+    main = (ROOT / "main.py").read_text(encoding="utf-8")
+    migration = (ROOT / "_sql/mig_tz009_external_helpers.sql").read_text(encoding="utf-8")
+    assert "external_helpers:state.manualHelpers" in JS
+    assert "external_helpers" in core and "external_helpers" in main
+    assert "private_thanks:state.thanks.trim().slice(0,300)" in JS
+    assert "ADD COLUMN IF NOT EXISTS external_helpers text[]" in migration
+    assert "JSON.stringify(value)" not in JS
