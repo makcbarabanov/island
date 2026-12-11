@@ -129,10 +129,46 @@ def _photo(dream_id, image_url):
     return None
 
 
+def _progress_percent(row):
+    """Процент для шкалы в профиле: мера мечты или шаги. Без выдуманных значений."""
+    try:
+        if row.get("measure_enabled"):
+            initial = float(row.get("measure_initial") or 0)
+            current = float(row.get("measure_current") or 0)
+            target = float(row.get("measure_target") or 0)
+            span = target - initial
+            if span == 0:
+                return 100 if current == target else 0
+            pct = 100.0 * (current - initial) / span
+            if span < 0:
+                pct = 100.0 * (initial - current) / (initial - target)
+            return int(max(0, min(100, round(pct))))
+    except (TypeError, ValueError, ZeroDivisionError):
+        pass
+    try:
+        total = int(row.get("steps_total") or 0)
+        done = int(row.get("steps_done") or 0)
+        if total > 0:
+            return int(max(0, min(100, round(100.0 * done / total))))
+    except (TypeError, ValueError, ZeroDivisionError):
+        pass
+    return None
+
+
 def current_dreams(cur, user_id):
     cur.execute(
         f"""
-        SELECT d.id, d.dream AS title, d.image_url
+        SELECT d.id, d.dream AS title, d.image_url,
+               d.measure_enabled, d.measure_initial, d.measure_current, d.measure_target,
+               (
+                 SELECT count(*) FROM dreams_steps st
+                 WHERE st.dream_id = d.id AND COALESCE(st.deleted, false) = false
+               ) AS steps_total,
+               (
+                 SELECT count(*) FROM dreams_steps st
+                 WHERE st.dream_id = d.id AND COALESCE(st.deleted, false) = false
+                   AND COALESCE(st.completed, false) = true
+               ) AS steps_done
         FROM dreams d
         JOIN dreams_statuses s ON s.id = d.status_id
         WHERE d.user_id = %s AND {PUBLIC_DREAM} AND s.code = 'in_progress'
@@ -140,10 +176,18 @@ def current_dreams(cur, user_id):
         """,
         (user_id,),
     )
-    return [
-        {"id": row["id"], "title": row["title"] or "Мечта", "photo_url": _photo(row["id"], row["image_url"])}
-        for row in cur.fetchall()
-    ]
+    items = []
+    for row in cur.fetchall():
+        item = {
+            "id": row["id"],
+            "title": row["title"] or "Мечта",
+            "photo_url": _photo(row["id"], row["image_url"]),
+        }
+        pct = _progress_percent(row)
+        if pct is not None:
+            item["progress_percent"] = pct
+        items.append(item)
+    return items
 
 
 def fulfilled_dreams(cur, user_id):
@@ -215,10 +259,19 @@ def finished_books(cur, user_id):
 
 
 def profile_header(cur, user_id):
-    cur.execute(
-        "SELECT id, name, surname, avatar_path, created_at, gender FROM users WHERE id = %s",
-        (user_id,),
-    )
+    try:
+        cur.execute(
+            "SELECT id, name, surname, avatar_path, created_at, gender, city FROM users WHERE id = %s",
+            (user_id,),
+        )
+    except Exception as exc:
+        if getattr(exc, "pgcode", None) != "42703":
+            raise
+        cur.connection.rollback()
+        cur.execute(
+            "SELECT id, name, surname, avatar_path, created_at, gender FROM users WHERE id = %s",
+            (user_id,),
+        )
     user = cur.fetchone()
     if not user:
         return None
@@ -230,13 +283,17 @@ def profile_header(cur, user_id):
     avatar = user.get("avatar_path")
     gender = user.get("gender")
     status = resident_status_payload(cur, user_id)
+    city = (user.get("city") or "").strip()
     payload = {
         "id": user["id"],
         "name": (user.get("name") or "").strip(),
         "surname": (user.get("surname") or "").strip(),
         "avatar_url": ("/public-media/" + str(avatar).lstrip("/") + "?view=avatar") if avatar else None,
         "since": month_year_label(user.get("created_at")),
+        "city": city or None,
         "status": status,
+        # public_contacts: только после решения Кодекса о публичности; пустой список = ряд скрыт
+        "public_contacts": [],
         "counts": {
             "current": len(current),
             "fulfilled": len(fulfilled),
