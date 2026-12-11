@@ -1,4 +1,29 @@
 /* Общая отрисовка карточек ленты для кабинета и публичной публикации. */
+function islandRememberProfileReturn() {
+    try {
+        sessionStorage.setItem('island_profile_return', JSON.stringify({
+            href: location.pathname + location.search + location.hash,
+            scroll: window.scrollY || document.documentElement.scrollTop || 0
+        }));
+    } catch (e) {}
+}
+function islandRestoreProfileScroll() {
+    try {
+        var raw = sessionStorage.getItem('island_profile_restore_scroll');
+        if (raw == null) return;
+        sessionStorage.removeItem('island_profile_restore_scroll');
+        var y = Number(raw);
+        if (!isFinite(y)) return;
+        requestAnimationFrame(function () {
+            window.scrollTo(0, y);
+            var feed = document.getElementById('island-feed') || document.getElementById('public-island-feed');
+            if (feed && typeof feed.scrollTop === 'number' && feed.scrollHeight > feed.clientHeight) {
+                feed.scrollTop = y;
+            }
+        });
+    } catch (e) {}
+}
+islandRestoreProfileScroll();
 function feedMediaBase() {
     try {
         if (typeof API_BASE_URL === 'string' && API_BASE_URL) return API_BASE_URL;
@@ -60,9 +85,9 @@ function formatShowcasePrice(price) {
             var mark = payload.demo_label ? '<span class="feed-demo-badge is-inline">' + escapeHtml(payload.demo_label) + '</span>' : '';
             var name = escapeHtml(post.author || payload.author || '');
             if (post.author_id) {
-                name = '<a href="/island/resident/' + encodeURIComponent(post.author_id) + '">' + name + '</a>';
+                name = '<a href="/island/resident/' + encodeURIComponent(post.author_id) + '" onclick="islandRememberProfileReturn()">' + name + '</a>';
                 if (!(post.type === 'news' && !carousel)) {
-                    avatar = '<a href="/island/resident/' + encodeURIComponent(post.author_id) + '">' + avatar + '</a>';
+                    avatar = '<a href="/island/resident/' + encodeURIComponent(post.author_id) + '" onclick="islandRememberProfileReturn()">' + avatar + '</a>';
                 }
             }
             var share = !demo && !post.demo && /^[1-9]\d*$/.test(String(post.id))
@@ -180,8 +205,12 @@ function formatShowcasePrice(price) {
             var fulfilled = collective.fulfilled_dreams;
             if (Number.isInteger(fulfilled) && fulfilled > 0) {
                 var fulfilledWord = dreamCountWord(fulfilled);
-                var fulfilledVerb = fulfilledWord === 'мечта' ? 'исполнилась' : (fulfilledWord === 'мечты' ? 'исполнились' : 'исполнилось');
-                html = html.replace('</h3>', '</h3><p class="feed-collective-count">Сегодня ' + fulfilledVerb + ' ' + fulfilled + ' ' + fulfilledWord + '</p>');
+                var fulfilledTotal = collective.fulfilled_dreams_total;
+                var lines = '<p class="feed-collective-count">Исполнилось ещё ' + fulfilled + ' ' + fulfilledWord + '.</p>';
+                if (Number.isInteger(fulfilledTotal) && fulfilledTotal >= fulfilled) {
+                    lines += '<p class="feed-collective-count">А всего уже ' + fulfilledTotal + ' из 1 млн :)</p>';
+                }
+                html = html.replace('</h3>', '</h3>' + lines);
             }
             return html;
         }

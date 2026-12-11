@@ -7,8 +7,9 @@
     <title>Личный кабинет ОСТРОВ</title>
     {{PRELOAD}}
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏝️</text></svg>">
-    <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=527">
-    <link rel="stylesheet" href="/assets/ui/public-post.css?v=527">
+    <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=538">
+    <link rel="stylesheet" href="/assets/ui/public-post.css?v=538">
+    <link rel="stylesheet" href="/assets/ui/guest-chrome.css?v=538">
 </head>
 <body data-page-state="{{PAGE_STATE}}" data-post-id="{{POST_ID}}">
     <section id="public-island">
@@ -17,8 +18,15 @@
             <a class="public-post-auth" href="/?stay=1&amp;login=1">Войти</a>
             <a class="public-post-auth" href="/?stay=1&amp;register=1">Регистрация</a>
         </header>
-        <div id="public-island-feed" class="island-feed"></div>
-        <footer class="modal-actions"><a class="public-post-create" href="/?stay=1&amp;register=1&amp;create=1">Создать свою мечту</a></footer>
+        <nav class="island-guest-nav" aria-label="Разделы Острова">
+            <button type="button" data-guest-tab="feed" class="is-on">Остров</button>
+            <button type="button" data-guest-tab="vitrine">Витрина</button>
+        </nav>
+        <div class="island-guest-panels">
+            <div id="public-island-feed" class="island-feed" data-guest-panel="feed"></div>
+            <div id="public-island-vitrine" data-guest-panel="vitrine" hidden></div>
+        </div>
+        <footer class="modal-actions"><button type="button" class="public-post-create" id="public-island-create">+ Мечта</button></footer>
     </section>
     <div id="public-photo-view" hidden>
         <button type="button" id="public-photo-close" aria-label="Закрыть">×</button>
@@ -26,7 +34,9 @@
     </div>
     <p id="public-post-status" class="visually-hidden" role="status"></p>
     <script type="application/json" id="public-post-data">{{POST_JSON}}</script>
-    <script src="/assets/ui/feed-cards.js?v=531"></script>
-    <script src="/assets/ui/public-post.js?v=527"></script>
+    <script src="/assets/ui/feed-cards.js?v=538"></script>
+    <script src="/assets/ui/guest-invite.js?v=538"></script>
+    <script src="/assets/ui/guest-vitrine.js?v=538"></script>
+    <script src="/assets/ui/public-post.js?v=538"></script>
 </body>
 </html>

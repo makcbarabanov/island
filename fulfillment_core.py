@@ -21,6 +21,7 @@ from psycopg2.extras import Json
 
 MOSCOW = ZoneInfo('Europe/Moscow')
 PUBLICATION_LOCK = 9009009
+CONFIRMED_HELP = "l.source = 'owner_confirmed'"
 ROOT = Path(__file__).resolve().parent
 
 # The fulfillment photo is deliberately request-scoped.  It is never written
@@ -100,12 +101,12 @@ def confirmed_count(cur, dream_id):
 
 
 def help_totals(cur, user_id):
-    cur.execute('''SELECT count(DISTINCT l.dream_id) AS dreams,
+    cur.execute(f'''SELECT count(DISTINCT l.dream_id) AS dreams,
                          count(DISTINCT l.owner_id) AS residents,
                          count(*) AS cases
                   FROM dream_fulfillment_helpers h
                   JOIN dreams_log l ON l.id=h.fulfillment_id
-                  WHERE h.user_id=%s AND l.source='owner_confirmed' ''', (user_id,))
+                  WHERE h.user_id=%s AND {CONFIRMED_HELP}''', (user_id,))
     row = cur.fetchone()
     return {key: int(row[key]) for key in ('dreams', 'residents', 'cases')}
 
@@ -297,4 +298,23 @@ def retain_and_delete(cur,dream,actor_id):
 def daily_count(cur,day):
     start=datetime.combine(day,time.min,MOSCOW)
     cur.execute("SELECT count(DISTINCT dream_id) AS n FROM dreams_log WHERE source='owner_confirmed' AND confirmed_at>=%s AND confirmed_at<%s",(start,start+timedelta(days=1)))
+    return int(cur.fetchone()['n'])
+
+
+def total_unique_count(cur, day=None):
+    """Накопительное число подтверждённых исполнений без повторных (DISTINCT dream_id).
+
+    Если day задан — считаем подтверждения строго до конца этого московского дня.
+    """
+    if day is None:
+        cur.execute(
+            "SELECT count(DISTINCT dream_id) AS n FROM dreams_log WHERE source='owner_confirmed'"
+        )
+    else:
+        end = datetime.combine(day, time.min, MOSCOW) + timedelta(days=1)
+        cur.execute(
+            "SELECT count(DISTINCT dream_id) AS n FROM dreams_log "
+            "WHERE source='owner_confirmed' AND confirmed_at < %s",
+            (end,),
+        )
     return int(cur.fetchone()['n'])

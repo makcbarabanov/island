@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import os
 import copy
-import fulfillment_core
 from random import choice
 from datetime import date, datetime
 from pathlib import Path
@@ -18,6 +17,13 @@ from psycopg2.extras import Json
 from support_phrases import SUPPORT_PHRASES
 
 MOSCOW = ZoneInfo("Europe/Moscow")
+
+
+def _fulfillment_core():
+    """Ленивый импорт: ночной cron на host-venv не должен требовать FastAPI."""
+    import fulfillment_core
+
+    return fulfillment_core
 
 
 def real_publish_enabled() -> bool:
@@ -273,7 +279,7 @@ def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comm
     payload = {"dreams": payload_groups}
     if publish:
         if hasattr(cur, 'connection'):
-            payload['help_snapshot'] = fulfillment_core.public_help_snapshot(cur,user_id)
+            payload['help_snapshot'] = _fulfillment_core().public_help_snapshot(cur,user_id)
         journey_number = journey_day_number(cur, user_id, day, groups)
         if journey_number is not None:
             payload["journey_day_number"] = journey_number
@@ -294,7 +300,7 @@ def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comm
         for group in groups:
             cur.execute('SELECT image_url FROM dreams WHERE id=%s',(group['id'],))
             source=cur.fetchone()
-            if source: fulfillment_core.snapshot_photo(cur,row['id'],group['id'],source['image_url'])
+            if source: _fulfillment_core().snapshot_photo(cur,row['id'],group['id'],source['image_url'])
     return {"ok": True, "already": False, "status": row["status"], "id": row["id"]}
 
 
@@ -467,7 +473,13 @@ def publish_collective_day(cur, day=None) -> str:
                     subtitle=PARTIAL_SUBTITLE,
                     image=PARTIAL_IMAGE,
                 )
-        summary['fulfilled_dreams'] = fulfillment_core.daily_count(cur,day) if hasattr(cur,'connection') else 0
+        if hasattr(cur, 'connection'):
+            fulfillment = _fulfillment_core()
+            summary['fulfilled_dreams'] = fulfillment.daily_count(cur, day)
+            summary['fulfilled_dreams_total'] = fulfillment.total_unique_count(cur, day)
+        else:
+            summary['fulfilled_dreams'] = 0
+            summary['fulfilled_dreams_total'] = 0
         slug = collective_slug(day)
         cur.execute(
             """
@@ -722,7 +734,7 @@ def redact_post(post_type: str, payload: dict, public_ids: set):
                 "steps_done": int(collective.get("steps_done") or 0),
                 "steps_total": int(collective.get("steps_total") or 0),
             }
-            for key in ("residents_total", "residents_new_24h", "dreams_total", "fulfilled_dreams"):
+            for key in ("residents_total", "residents_new_24h", "dreams_total", "fulfilled_dreams", "fulfilled_dreams_total"):
                 if type(collective.get(key)) is int and collective[key] >= 0:
                     visible["collective"][key] = collective[key]
             if "dreams_total" in visible["collective"] and type(collective.get("dreams_delta")) is int:

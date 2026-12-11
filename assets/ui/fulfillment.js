@@ -319,7 +319,7 @@
     var previousNav=updateCabinetNavActive;
     updateCabinetNavActive=function(section) {
         previousNav(section);
-        document.getElementById('dreams-title-row').classList.toggle('cabinet-submenu',['dreams','steps','diary','reports'].includes(section));
+        document.getElementById('dreams-title-row').classList.toggle('cabinet-submenu',['dreams','buddy','steps','diary','reports'].includes(section));
         document.getElementById('app-section-title').style.display=['dreams','steps'].includes(section)?'none':'';
         var heading=document.getElementById('tz009-filter-title');
         if(heading)heading.classList.toggle('hidden',section!=='dreams'||dreamsFilter!=='failed');

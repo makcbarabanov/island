@@ -15,10 +15,10 @@ def test_registration_line_uses_month_and_year_and_skips_missing_date():
 
 
 def test_help_and_books_headings_agree_with_numbers():
-    assert resident_profile.help_heading(1, 1) == "Помог 1 человеку исполнить 1 мечту"
-    assert resident_profile.help_heading(2, 3) == "Помог 2 людям исполнить 3 мечты"
-    assert resident_profile.books_heading(1) == "Прочитал 1 книгу"
-    assert resident_profile.books_heading(5) == "Прочитал 5 книг"
+    assert resident_profile.help_heading(1, 1, "m") == "Помог 1 человеку исполнить 1 мечту"
+    assert resident_profile.help_heading(2, 3, "f") == "Помогла 2 людям исполнить 3 мечты"
+    assert resident_profile.books_heading(1, "m") == "Прочитал 1 книгу"
+    assert resident_profile.books_heading(5) == "Прочитал/Прочитала 5 книг"
 
 
 def test_profile_page_is_light_and_help_stays_a_stub():
@@ -28,14 +28,21 @@ def test_profile_page_is_light_and_help_stays_a_stub():
     cards = (ROOT / "assets/ui/feed-cards.js").read_text(encoding="utf-8")
     cabinet = (ROOT / "index.html").read_text(encoding="utf-8")
     assert "public-profile.js" in html
+    assert "{{AUTH_LINKS}}" in html
+    assert 'data-signed-in="{{SIGNED_IN}}"' in html
     assert "index.html" not in html
     assert "Ведутся технические работы. Скоро эта функция будет доступна" in script
     assert "return _public_profile_invite_html(request, resident_id)" in source
     assert "return _public_profile_html(request, resident_id)" in source
+    assert "_public_auth_links_html" in source
     assert "_require_session_user(request)" in source.split("def public_island_resident_section", 1)[1].split("def public_island_resident(", 1)[0]
+    assert "_require_session_user(request)" in source.split("def public_island_resident(", 1)[1].split("\n@app.", 1)[0]
     assert "avatar = '<a href=\"/island/resident/'" in cards
     assert "Отображать список моих книг в профиле" in cabinet
     assert "profile_books_visible" in (ROOT / "_sql/mig_users_profile_books_visible.sql").read_text(encoding="utf-8")
+    assert "_showcase_contact_fields" in source
+    assert "IslandGuestInvite" in (ROOT / "assets/ui/guest-invite.js").read_text(encoding="utf-8")
+    assert 'data-guest-tab="vitrine"' in cabinet
 
 
 def test_guest_sees_registration_invite_and_can_continue_to_feed():

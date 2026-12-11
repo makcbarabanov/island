@@ -1981,12 +1981,25 @@ def public_island_post_page(post_id: int, request: Request):
     return _public_post_light_html(request, post_id)
 
 
+def _public_auth_links_html(*, signed_in: bool) -> str:
+    """Гостю — Войти/Регистрация; вошедшему жителю эти кнопки не показываем."""
+    if signed_in:
+        return ""
+    return (
+        '<a class="public-post-auth" href="/?stay=1&amp;login=1">Войти</a>'
+        '<a class="public-post-auth" href="/?stay=1&amp;register=1">Регистрация</a>'
+    )
+
+
 def _render_public_profile_page(request: Request, resident_id: int, *, page_state: str, payload: dict, status: int = 200) -> HTMLResponse:
     html = (Path(__file__).parent / "assets" / "ui" / "public-profile.html").read_text(encoding="utf-8")
+    signed_in = bool(payload.get("signed_in"))
     encoded = json.dumps(payload, ensure_ascii=False, default=str).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     html = (
         html.replace("{{RESIDENT_ID}}", str(int(resident_id)))
         .replace("{{PAGE_STATE}}", page_state)
+        .replace("{{SIGNED_IN}}", "1" if signed_in else "0")
+        .replace("{{AUTH_LINKS}}", _public_auth_links_html(signed_in=signed_in))
         .replace("{{PROFILE_JSON}}", encoded)
     )
     return HTMLResponse(
@@ -3526,6 +3539,17 @@ def _showcase_photo_fields(row, dream_id: int) -> dict:
     return {"has_photo": True, "image_url": f"/dreams/{dream_id}/photo"}
 
 
+def _showcase_contact_fields(row, *, include_contacts: bool) -> dict:
+    """Контакты Витрины только вошедшему жителю; гостю не отдаём."""
+    if not include_contacts:
+        return {}
+    return {
+        "telegram": (row.get("user_telegram") or "").strip() or None,
+        "vk": (row.get("user_vk") or "").strip() or None,
+        "phone": row.get("user_phone"),
+    }
+
+
 @app.get("/dreams/showcase")
 def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcase_filter: Optional[str] = None):
     """Витрина мечт: публичные мечты. user_id — для флагов. showcase_filter: new, all, favorites, likes, viewed."""
@@ -3533,6 +3557,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
         if showcase_filter == "in_progress" and user_id:
             _require_session_user(request, user_id)
         return {"dreams": [], "counts": {"helping": 0, "helped": 0, "in_progress": 0, "pending_completion": 0}}
+    include_contacts = _session_user_id(request, required=False) is not None
     conn = None
     try:
         conn = get_db_connection()
@@ -3620,9 +3645,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                         "city": (r.get("user_city") or "").strip() or None,
                         "status": r.get("status_code") or "planned",
                         "status_label": r.get("status_label") or "Запланировано",
-                        "telegram": (r.get("user_telegram") or "").strip() or None,
-                        "vk": (r.get("user_vk") or "").strip() or None,
-                        "phone": r.get("user_phone"),
+                        **_showcase_contact_fields(r, include_contacts=include_contacts),
                         **_showcase_photo_fields(r, did),
                         "is_viewed": did in viewed,
                         "is_favorite": True,
@@ -3736,9 +3759,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                     "city": (r.get("user_city") or "").strip() or None,
                     "status": r.get("status_code") or "planned",
                     "status_label": r.get("status_label") or "Запланировано",
-                    "telegram": (r.get("user_telegram") or "").strip() or None,
-                    "vk": (r.get("user_vk") or "").strip() or None,
-                    "phone": r.get("user_phone"),
+                    **_showcase_contact_fields(r, include_contacts=include_contacts),
                     **_showcase_photo_fields(r, did),
                     "is_viewed": did in viewed,
                     "is_favorite": did in favorites,
@@ -4295,7 +4316,7 @@ def get_helped_fulfillments(request: Request):
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("""
+            cur.execute(f"""
                 SELECT l.id AS fulfillment_id, l.dream_id, l.date AS fulfilled_on,
                        l.confirmed_at, d.dream AS title, d.image_url,
                        u.id AS owner_id, u.name AS owner_name, u.surname AS owner_surname
@@ -4303,7 +4324,7 @@ def get_helped_fulfillments(request: Request):
                 JOIN dreams_log l ON l.id = h.fulfillment_id
                 JOIN dreams d ON d.id = l.dream_id
                 JOIN users u ON u.id = d.user_id
-                WHERE h.user_id = %s AND l.source = 'owner_confirmed'
+                WHERE h.user_id = %s AND {fulfillment_core.CONFIRMED_HELP}
                 ORDER BY l.date DESC, l.id DESC
             """, (user_id,))
             rows = []
@@ -4638,28 +4659,17 @@ def public_island_resident_section(resident_id: int, section: str, request: Requ
 
 @app.get("/api/public/island/residents/{resident_id}")
 def public_island_resident(resident_id: int, request: Request, response: Response):
+    """Профиль по API — только для вошедшего жителя (как страница /island/resident)."""
     with_public_headers(response)
+    _require_session_user(request)
     conn = get_db_connection()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("""
-                SELECT u.name, u.surname, u.avatar_path, d.id, d.dream AS title
-                FROM users u JOIN dreams d ON d.user_id = u.id
-                WHERE u.id = %s AND d.is_public IS TRUE
-                  AND COALESCE(d.archived, false) = false
-                  AND d.rule_code IS DISTINCT FROM 'diary_journal'
-                ORDER BY d.id DESC
-            """, (resident_id,))
-            dreams = cur.fetchall()
-        if not dreams:
-            raise HTTPException(status_code=404, detail="Профиль недоступен", headers={"Cache-Control": "no-store"})
-        author = dreams[0]
-        return {
-            "name": " ".join(filter(None, (author["name"], author["surname"]))),
-            "avatar_path": author["avatar_path"],
-            "dreams": [{"id": dream["id"], "title": dream["title"]} for dream in dreams],
-            "signed_in": _session_user_id(request, required=False) is not None,
-        }
+            payload = resident_profile.profile_header(cur, resident_id)
+            if not payload:
+                raise HTTPException(status_code=404, detail="Профиль недоступен", headers={"Cache-Control": "no-store"})
+            payload["signed_in"] = True
+            return payload
     finally:
         conn.rollback()
         _return_conn(conn)
