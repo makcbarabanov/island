@@ -2514,6 +2514,7 @@
         }
     </style>
 <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=527">
+<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=544">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
 <link rel="stylesheet" href="/assets/ui/contact-channels.css?v=542">
 </head>
@@ -3630,13 +3631,14 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">543</span>
+                    <span class="app-version" aria-hidden="true">544</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=540"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=544"></script>
     <script src="/assets/ui/contact-channels.js?v=542"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
@@ -13742,22 +13744,20 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 if (card) card.append(button);
                 button.onclick = function() { shareIslandPost(button.dataset.islandShare); };
             });
-            if (publicFeed) {
-                host.querySelectorAll('a[href^="/island/resident/"]').forEach(function(link) {
-                    link.addEventListener('click', function(event) {
-                        if (typeof islandRememberProfileReturn === 'function') islandRememberProfileReturn();
-                        if (publicIslandSignedIn) return;
+            host.querySelectorAll('a[href^="/island/resident/"]').forEach(function(link) {
+                link.addEventListener('click', function(event) {
+                    if (publicFeed && !publicIslandSignedIn) {
                         event.preventDefault();
                         invitePublicIsland('profile');
-                    });
+                        return;
+                    }
+                    var match = (link.getAttribute('href') || '').match(/^\/island\/resident\/(\d+)/);
+                    if (match && window.IslandResidentProfile) {
+                        event.preventDefault();
+                        IslandResidentProfile.open(match[1]);
+                    }
                 });
-            } else {
-                host.querySelectorAll('a[href^="/island/resident/"]').forEach(function(link) {
-                    link.addEventListener('click', function() {
-                        if (typeof islandRememberProfileReturn === 'function') islandRememberProfileReturn();
-                    });
-                });
-            }
+            });
             host.querySelectorAll('.feed-reaction').forEach(function(button) {
                 var pending = pendingFeedReactions.get(feedReactionKey(button));
                 if (pending && !demo && !button.dataset.demo) paintFeedReaction(button, pending, true);

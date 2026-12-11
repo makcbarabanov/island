@@ -130,10 +130,16 @@
         });
         root.querySelectorAll('a[href^="/island/resident/"]').forEach(function (link) {
             link.addEventListener('click', function (event) {
-                if (typeof islandRememberProfileReturn === 'function') islandRememberProfileReturn();
-                if (data.signed_in) return;
-                event.preventDefault();
-                invite('profile');
+                if (!data.signed_in) {
+                    event.preventDefault();
+                    invite('profile');
+                    return;
+                }
+                var match = (link.getAttribute('href') || '').match(/^\/island\/resident\/(\d+)/);
+                if (match && window.IslandResidentProfile) {
+                    event.preventDefault();
+                    IslandResidentProfile.open(match[1]);
+                }
             });
         });
         root.querySelectorAll('.feed-carousel').forEach(function (scroller) {
