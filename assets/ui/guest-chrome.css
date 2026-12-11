@@ -1,0 +1,186 @@
+/* Гостевая шапка и вкладки Остров / Витрина — токены Острова */
+.island-guest-nav {
+    display: flex;
+    gap: 8px;
+    padding: 0 10px 8px;
+    border-bottom: 1px solid #e0ddd8;
+}
+.island-guest-nav button {
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 8px 4px 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: #546e7a;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.island-guest-nav button.is-on {
+    color: #e65100;
+    border-bottom-color: #FF6D00;
+}
+.island-guest-panels { min-height: 0; display: grid; }
+.island-guest-panel[hidden],
+.island-guest-panels > [hidden] { display: none !important; }
+#public-island-vitrine {
+    padding: 10px;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    height: var(--public-feed-height, calc(100dvh - 160px));
+    box-sizing: border-box;
+}
+.island-guest-vitrine-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 12px;
+}
+.island-guest-vitrine-filters button {
+    width: auto;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid #4CAF50;
+    border-radius: 999px;
+    background: #fff;
+    color: #2e7d32;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.island-guest-vitrine-filters button.is-on {
+    background: #4CAF50;
+    color: #fff;
+}
+.island-guest-vitrine-list { display: grid; gap: 10px; }
+.island-guest-dream {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    gap: 10px;
+    padding: 10px;
+    background: #fff;
+    border: 1px solid #e4e4e4;
+    border-radius: 8px;
+}
+.island-guest-dream-photo {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+    background: #f3f3f3;
+    border-radius: 6px;
+}
+.island-guest-dream-photo.is-empty {
+    display: grid;
+    place-items: center;
+    color: #888;
+    font-size: 22px;
+}
+.island-guest-dream-main { min-width: 0; }
+.island-guest-dream-author {
+    margin: 0 0 4px;
+    font-size: 13px;
+    color: #546e7a;
+}
+.island-guest-dream-title {
+    margin: 0 0 8px;
+    font-size: 14px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.island-guest-dream-price {
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #e65100;
+}
+.island-guest-dream-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+.island-guest-dream-actions button {
+    width: auto;
+    margin: 0;
+    padding: 6px 8px;
+    border: 0;
+    background: transparent;
+    color: #333;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.island-guest-dream-actions .island-guest-help {
+    color: #2e7d32;
+}
+.island-guest-empty, .island-guest-error {
+    margin: 16px 4px;
+    color: #546e7a;
+    font-size: 14px;
+}
+#island-guest-invite {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(23, 33, 28, 0.45);
+    box-sizing: border-box;
+}
+#island-guest-invite[hidden] { display: none; }
+.island-guest-invite-card {
+    width: min(420px, 100%);
+    padding: 18px 16px;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+.island-guest-invite-card h2 {
+    margin: 0 0 10px;
+    font-size: 18px;
+    color: #2e7d32;
+}
+.island-guest-invite-text {
+    margin: 0 0 16px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #333;
+}
+.island-guest-invite-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.island-guest-invite-primary,
+.island-guest-invite-secondary,
+.island-guest-invite-continue {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: 100%;
+    padding: 10px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    border: 0;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.island-guest-invite-primary { background: #4CAF50; color: #fff; }
+.island-guest-invite-secondary {
+    background: rgba(76, 175, 80, 0.08);
+    color: #2e7d32;
+    border: 1px solid #4CAF50;
+}
+.island-guest-invite-continue {
+    background: transparent;
+    color: #546e7a;
+    font-weight: 500;
+    padding-left: 0;
+}
+body.island-guest-invite-open { overflow: hidden; }
