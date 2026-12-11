@@ -23,7 +23,7 @@ from psycopg2 import pool
 from psycopg2.extras import RealDictCursor, Json, execute_values
 from fastapi import FastAPI, HTTPException, File, UploadFile, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, JSONResponse, PlainTextResponse, Response, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 from typing import Optional, List, Literal, Tuple
@@ -74,6 +74,9 @@ from resident_activity import (
     series_done_kind,
     step_mark_kind,
 )
+from html import escape as html_escape
+from public_media import light_file
+from starlette.middleware.gzip import GZipMiddleware
 
 # bcrypt принимает пароль не длиннее 72 байт; длинные обрезаем, чтобы не было 500 при входе/регистрации
 def _step_title_series_key(title: Optional[str]) -> str:
@@ -478,6 +481,28 @@ app.add_middleware(
     allow_methods=["*"], # Разрешить любые методы
     allow_headers=["*"], # Разрешить любые заголовки
 )
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
+
+@app.middleware("http")
+async def public_resource_headers(request: Request, call_next):
+    view = request.query_params.get("view")
+    if request.method == "GET" and request.url.path.startswith("/media/derived/"):
+        return PlainTextResponse("Not Found", status_code=404)
+    if request.method == "GET" and view in ("card", "avatar"):
+        prepared = _public_image_file(request, view)
+        if prepared is not None:
+            return prepared
+    response = await call_next(request)
+    path = request.url.path
+    if (
+        response.status_code == 200
+        and "cache-control" not in response.headers
+        and path.endswith((".css", ".js", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico"))
+        and path.startswith(("/assets/ui/", "/assets/icons/", "/media/", "/tim/", "/examples/"))
+    ):
+        response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
 # -------------------------------
 
 # Пул соединений с БД (Connection Pool) — переиспользуем соединения вместо создания нового на каждый запрос
@@ -1580,10 +1605,244 @@ def _to_bool_flag(value: Optional[bool], default: bool) -> bool:
         return default
     return bool(value)
 
-@app.get("/", response_class=FileResponse)
-def root_page():
+def _share_origin(request: Request) -> str:
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or "islanddream.ru"
+    proto = request.headers.get("x-forwarded-proto") or "https"
+    return f"{proto}://{host.split(',')[0].strip()}"
+
+
+def _share_abs(request: Request, path: str) -> str:
+    if path.startswith("http://") or path.startswith("https://"):
+        return path
+    if not path.startswith("/"):
+        path = "/" + path
+    return _share_origin(request) + path
+
+
+def _share_clip(text: str, limit: int = 180) -> str:
+    clean = " ".join(str(text or "").split())
+    if len(clean) <= limit:
+        return clean
+    return clean[: limit - 1].rstrip() + "…"
+
+
+def _share_default(request: Request) -> dict:
+    return {
+        "title": "Остров исполнения желаний",
+        "description": "Социальная сеть, где мечты превращаются в шаги и поддержку жителей Острова.",
+        "image": _share_abs(request, "/assets/icons/icon-512.png"),
+        "url": _share_abs(request, request.url.path),
+        "type": "website",
+    }
+
+
+def _share_post_image(post: dict) -> str:
+    payload = post.get("payload") or {}
+    for key in ("image", "photo_url", "single_image"):
+        value = payload.get(key)
+        if isinstance(value, str) and value.startswith("/"):
+            return value
+    for dream in payload.get("dreams") or []:
+        value = dream.get("photo_url") if isinstance(dream, dict) else None
+        if isinstance(value, str) and value.startswith("/"):
+            return value
+    avatar = post.get("avatar_path")
+    if avatar:
+        return "/media/" + str(avatar).lstrip("/")
+    return "/assets/icons/icon-512.png"
+
+
+def _share_meta(request: Request, kind: str, item_id: Optional[int]) -> dict:
+    meta = _share_default(request)
+    if kind == "feed":
+        meta["title"] = "Лента Острова"
+        meta["description"] = "Открытые публикации жителей Острова: мечты, шаги и поддержка."
+        return meta
+    if kind not in ("post", "resident") or not item_id:
+        return meta
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            if kind == "post":
+                posts, _ = list_visible_posts(cur, None, public=True, post_id=item_id)
+                if not posts:
+                    return meta
+                post = posts[0]
+                payload = post.get("payload") or {}
+                author = post.get("author") or "Житель Острова"
+                title = payload.get("title") or payload.get("kind") or payload.get("author")
+                if not title and payload.get("dreams"):
+                    title = (payload["dreams"][0] or {}).get("title")
+                meta["title"] = _share_clip(f"{author}: {title}" if title else str(author), 90)
+                if post.get("type") == "fulfillment" and payload.get("title"):
+                    meta["description"] = _share_clip("Мечта сбылась. " + str(payload.get("title")))
+                elif payload.get("text"):
+                    meta["description"] = _share_clip(payload.get("text"))
+                else:
+                    meta["description"] = _share_clip(f"Публикация {author} на Острове.")
+                image = _share_post_image(post)
+                sep = "&" if "?" in image else "?"
+                meta["image"] = _share_abs(request, image + sep + "view=card")
+                meta["type"] = "article"
+            else:
+                cur.execute(
+                    """
+                    SELECT u.name, u.surname, u.avatar_path
+                    FROM users u
+                    WHERE u.id = %s
+                      AND EXISTS (
+                        SELECT 1 FROM dreams d
+                        WHERE d.user_id = u.id AND d.is_public IS TRUE
+                          AND COALESCE(d.archived, false) = false
+                          AND d.rule_code IS DISTINCT FROM 'diary_journal'
+                      )
+                    """,
+                    (item_id,),
+                )
+                author = cur.fetchone()
+                if not author:
+                    return meta
+                name = " ".join(filter(None, (author.get("name"), author.get("surname")))) or "Житель Острова"
+                meta["title"] = _share_clip(name, 90)
+                meta["description"] = _share_clip(f"Открытые мечты жителя Острова: {name}.")
+                if author.get("avatar_path"):
+                    meta["image"] = _share_abs(
+                        request,
+                        "/media/" + str(author["avatar_path"]).lstrip("/") + "?view=card",
+                    )
+                meta["type"] = "profile"
+        conn.rollback()
+    except Exception:
+        if conn is not None:
+            conn.rollback()
+        return _share_default(request)
+    finally:
+        if conn is not None:
+            _return_conn(conn)
+    return meta
+
+
+def _inject_share_meta(html: str, meta: dict) -> str:
+    title = html_escape(meta["title"])
+    description = html_escape(meta["description"])
+    image = html_escape(meta["image"])
+    url = html_escape(meta["url"])
+    kind = html_escape(meta.get("type") or "website")
+    tags = (
+        f"<title>{title}</title>\n"
+        f'    <meta name="description" content="{description}">\n'
+        f'    <meta property="og:site_name" content="Остров">\n'
+        f'    <meta property="og:type" content="{kind}">\n'
+        f'    <meta property="og:title" content="{title}">\n'
+        f'    <meta property="og:description" content="{description}">\n'
+        f'    <meta property="og:image" content="{image}">\n'
+        f'    <meta property="og:url" content="{url}">\n'
+        f'    <meta name="twitter:card" content="summary_large_image">\n'
+        f'    <meta name="twitter:title" content="{title}">\n'
+        f'    <meta name="twitter:description" content="{description}">\n'
+        f'    <meta name="twitter:image" content="{image}">\n'
+    )
+    html = html.replace("<title>Личный кабинет ОСТРОВ</title>", tags, 1)
+    noscript = (
+        f'<noscript><h1>{title}</h1><p>{description}</p>'
+        f'<img src="{image}" alt="{title}"></noscript>'
+    )
+    return html.replace("<body>", "<body>\n    " + noscript, 1)
+
+
+def _share_html(request: Request, kind: str = "home", item_id: Optional[int] = None) -> HTMLResponse:
+    html = (Path(__file__).parent / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(_inject_share_meta(html, _share_meta(request, kind, item_id)), headers=_HTML_NO_CACHE)
+
+
+def _public_image_file(request: Request, view: str):
+    path = request.url.path
+    source = None
+    cache = "private, max-age=300"
+    conn = None
+    try:
+        if path.startswith("/media/avatars/") and "/" not in path[len("/media/avatars/"):]:
+            source = (MEDIA_DIR / path[len("/media/"):]).resolve()
+            if not source.is_relative_to((MEDIA_DIR / "avatars").resolve()) or not source.is_file():
+                return None
+            cache = "public, max-age=300"
+        elif path.startswith("/media/") and path.count("/") >= 2:
+            source = (MEDIA_DIR / path[len("/media/"):]).resolve()
+            if not source.is_relative_to(MEDIA_DIR.resolve()) or not source.is_file():
+                return None
+            cache = "public, max-age=86400"
+        elif path.startswith("/assets/ui/") and path.count("/") == 3:
+            source = (ASSETS_UI_DIR / path[len("/assets/ui/"):]).resolve()
+            if not source.is_relative_to(ASSETS_UI_DIR.resolve()) or not source.is_file():
+                return None
+            cache = "public, max-age=86400"
+        elif path.startswith("/assets/icons/") and path.count("/") == 3:
+            source = (ASSETS_ICONS_DIR / path[len("/assets/icons/"):]).resolve()
+            if not source.is_relative_to(ASSETS_ICONS_DIR.resolve()) or not source.is_file():
+                return None
+            cache = "public, max-age=86400"
+        elif path.startswith("/dreams/") and path.endswith("/photo"):
+            parts = path.strip("/").split("/")
+            if len(parts) != 3 or not parts[1].isdigit():
+                return None
+            dream_id = int(parts[1])
+            conn = get_db_connection()
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    "SELECT user_id, is_public, image_url FROM dreams WHERE id = %s AND deleted_at IS NULL",
+                    (dream_id,),
+                )
+                dream = cur.fetchone()
+                if not dream or not dream.get("image_url"):
+                    return None
+                is_public = dream.get("is_public") is not False
+                if not is_public:
+                    actor_id = _session_user_id(request, required=False)
+                    if not actor_id or not _can_view_lk(cur, int(actor_id), int(dream["user_id"])):
+                        return None
+                    cache = "private, no-store, max-age=0"
+                source = _dream_photo_file(dream.get("image_url"))
+                if source is None or not source.is_file():
+                    return None
+        elif path.startswith("/feed/posts/") and "/photos/" in path:
+            parts = path.strip("/").split("/")
+            if len(parts) != 5 or not parts[2].isdigit() or not parts[4].isdigit():
+                return None
+            post_id, dream_id = int(parts[2]), int(parts[4])
+            conn = get_db_connection()
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """SELECT f.media_snapshot, f.retained_dream_ids, d.is_public
+                       FROM feed_posts f JOIN dreams d ON d.id = %s
+                       WHERE f.id = %s AND f.status = 'published'""",
+                    (dream_id, post_id),
+                )
+                row = cur.fetchone()
+                if not row or not (row["is_public"] is True or dream_id in (row["retained_dream_ids"] or [])):
+                    return None
+                relative = (row["media_snapshot"] or {}).get(str(dream_id), "")
+                source = (PRIVATE_MEDIA_DIR / relative).resolve()
+                if not relative.startswith("feed/") or not source.is_relative_to(PRIVATE_MEDIA_DIR.resolve()) or not source.is_file():
+                    return None
+        else:
+            return None
+        derived = light_file(PRIVATE_MEDIA_DIR / "derived", Path(source), view)
+        media = "image/webp" if derived.suffix == ".webp" else None
+        return FileResponse(derived, media_type=media, headers={"Cache-Control": cache})
+    except HTTPException:
+        return None
+    except Exception:
+        return None
+    finally:
+        if conn is not None:
+            _return_conn(conn)
+
+
+@app.get("/", response_class=HTMLResponse)
+def root_page(request: Request):
     """Корень — личный кабинет"""
-    return FileResponse(Path(__file__).parent / "index.html", headers=_HTML_NO_CACHE)
+    return _share_html(request, "home")
 
 
 @app.get("/dreams.html", response_class=FileResponse)
@@ -1600,17 +1859,25 @@ def admin_page():
 def admin_page_html():
     return FileResponse(Path(__file__).parent / "admin.html", headers=_HTML_NO_CACHE)
 
-@app.get("/index.html", response_class=FileResponse)
-def index_page():
+@app.get("/index.html", response_class=HTMLResponse)
+def index_page(request: Request):
     """Личный кабинет (вход и регистрация)"""
-    return FileResponse(Path(__file__).parent / "index.html", headers=_HTML_NO_CACHE)
+    return _share_html(request, "home")
 
 
 @app.get("/island/feed", include_in_schema=False)
+def public_island_feed_page(request: Request):
+    return _share_html(request, "feed")
+
+
 @app.get("/island/post/{post_id}", include_in_schema=False)
+def public_island_post_page(post_id: int, request: Request):
+    return _share_html(request, "post", post_id)
+
+
 @app.get("/island/resident/{resident_id}", include_in_schema=False)
-def public_island_page():
-    return root_page()
+def public_island_resident_page(resident_id: int, request: Request):
+    return _share_html(request, "resident", resident_id)
 
 
 @app.get("/manifest.webmanifest", response_class=FileResponse)
@@ -2913,7 +3180,11 @@ def get_dream_photo(dream_id: int, request: Request):
                 raise HTTPException(status_code=404, detail="Фото не найдено")
             # Один и тот же URL может стать закрытым; не оставляем публичную копию
             # в браузере/прокси после смены видимости.
-            headers = {"Cache-Control": "private, no-store, max-age=0"}
+            headers = {
+                "Cache-Control": "private, no-store, max-age=0"
+                if not is_public
+                else "private, max-age=120"
+            }
             return FileResponse(path, headers=headers)
     finally:
         _return_conn(conn)
@@ -4719,7 +4990,8 @@ def retained_post_photo(post_id: int, dream_id: int):
             path=(PRIVATE_MEDIA_DIR/relative).resolve()
             if not relative.startswith('feed/') or not path.is_relative_to(PRIVATE_MEDIA_DIR.resolve()) or not path.is_file():
                 raise HTTPException(404,'Изображение не найдено')
-            return FileResponse(path,headers={'Cache-Control':'private, no-store'})
+            cache = "private, max-age=120" if row["is_public"] is True else "private, no-store"
+            return FileResponse(path, headers={"Cache-Control": cache})
     finally:
         _return_conn(conn)
 
