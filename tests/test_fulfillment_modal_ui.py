@@ -38,3 +38,14 @@ def test_close_control_is_red_without_circle_and_thanks_is_capped():
     assert 'color:#c62828' in CSS
     assert 'maxlength="300"' in JS
     assert "slice(0,300)" in JS
+
+
+def test_external_helpers_are_separate_from_private_thanks_without_json_encoding():
+    core = (ROOT / "fulfillment_core.py").read_text(encoding="utf-8")
+    main = (ROOT / "main.py").read_text(encoding="utf-8")
+    migration = (ROOT / "_sql/mig_tz009_external_helpers.sql").read_text(encoding="utf-8")
+    assert "external_helpers:state.manualHelpers" in JS
+    assert "external_helpers" in core and "external_helpers" in main
+    assert "private_thanks:state.thanks.trim().slice(0,300)" in JS
+    assert "ADD COLUMN IF NOT EXISTS external_helpers text[]" in migration
+    assert "JSON.stringify(value)" not in JS

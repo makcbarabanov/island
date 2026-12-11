@@ -123,16 +123,22 @@ def public_help_snapshot(cur, user_id):
     return {key:totals[key] for key in ('dreams','residents')}
 
 
-def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, private_thanks, publish, external_help=False):
+def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, external_helpers=None, private_thanks, publish, external_help=False):
     require_writes()
     require_active_schema(cur)
     if fulfilled_on > datetime.now(MOSCOW).date():
         raise HTTPException(422, 'Дата исполнения не может быть в будущем')
     helpers = sorted(set(helpers))
+    external_helpers = [str(name or '').strip() for name in (external_helpers or []) if str(name or '').strip()]
+    if len(external_helpers) > 20 or any(len(name) > 120 for name in external_helpers):
+        raise HTTPException(422, 'Слишком много внешних помощников или слишком длинное имя')
+    # Manual names are deliberately stored as text only. Never resolve them
+    # against users: registered helpers use helper_ids exclusively.
     external_help = bool(external_help or private_thanks.strip())
     if owner_id in helpers:
         raise HTTPException(422, 'Владелец не может быть собственным помощником')
     values = {'dream_id': dream_id, 'date': fulfilled_on.isoformat(), 'helpers': helpers,
+              'external_helpers': external_helpers,
               'thanks': private_thanks.strip(), 'external_help': external_help, 'publish': bool(publish)}
     fingerprint = hashlib.sha256(json.dumps(values, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     # The same UUID can arrive concurrently even with a different dream_id.
@@ -151,9 +157,9 @@ def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, priv
         if {r['id'] for r in cur.fetchall()} != set(helpers):
             raise HTTPException(422, 'Помощник не найден')
     cur.execute('''INSERT INTO dreams_log(dream_id,date,fulfilled_by_user_id,owner_id,confirmed_at,
-                   request_key,request_hash,private_thanks,external_help,source)
-                   VALUES(%s,%s,%s,%s,clock_timestamp(),%s,%s,%s,%s,'owner_confirmed') RETURNING id''',
-                (dream_id,fulfilled_on,owner_id,owner_id,str(request_key),fingerprint,private_thanks.strip() or None,external_help))
+               request_key,request_hash,private_thanks,external_help,external_helpers,source)
+               VALUES(%s,%s,%s,%s,clock_timestamp(),%s,%s,%s,%s,%s,'owner_confirmed') RETURNING id''',
+            (dream_id,fulfilled_on,owner_id,owner_id,str(request_key),fingerprint,private_thanks.strip() or None,external_help,external_helpers or None))
     event_id = cur.fetchone()['id']
     for helper in helpers:
         cur.execute('INSERT INTO dream_fulfillment_helpers(fulfillment_id,user_id) VALUES(%s,%s)', (event_id,helper))

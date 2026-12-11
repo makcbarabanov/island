@@ -4895,6 +4895,7 @@ class DreamFulfillmentBody(BaseModel):
     request_key: UUID
     fulfilled_on: date
     helper_ids: List[int] = Field(default_factory=list, max_length=100)
+    external_helpers: List[str] = Field(default_factory=list, max_length=20)
     private_thanks: str = Field(default='', max_length=300)
     external_help: bool = False
     publish: bool = True
@@ -4920,7 +4921,8 @@ def confirm_dream_fulfillment(dream_id: int, body: DreamFulfillmentBody, request
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             result = fulfillment_core.confirm(cur, dream_id, owner_id,
                 request_key=body.request_key, fulfilled_on=body.fulfilled_on,
-                helpers=body.helper_ids, private_thanks=body.private_thanks, publish=body.publish, external_help=body.external_help)
+                helpers=body.helper_ids, external_helpers=body.external_helpers,
+                private_thanks=body.private_thanks, publish=body.publish, external_help=body.external_help)
         conn.commit()
         # Publication failure cannot roll back the already committed event.
         result['publication'] = {'status': 'not_published', 'reason': 'declined'}
@@ -6023,14 +6025,16 @@ def list_step_events(user_id: int, request: Request, limit: int = 100, viewer_id
                 cur.execute(
                     """SELECT (-l.id) AS id, NULL::bigint AS step_id, l.dream_id,
                               'dream_fulfilled' AS event_type, 'Мечта сбылась' AS message,
-                              l.confirmed_at AS created_at, l.date AS event_date
+                              l.confirmed_at AS created_at, l.date AS event_date,
+                              l.external_helpers, l.private_thanks
                        FROM dreams_log l JOIN dreams d ON d.id = l.dream_id
                        WHERE l.owner_id = %s AND l.source = 'owner_confirmed'
                     UNION ALL
                     SELECT (-1000000000000 - e.id) AS id, NULL::bigint AS step_id, e.dream_id,
                               'dream_failed' AS event_type,
                               COALESCE(NULLIF(TRIM(e.comment), ''), 'Мечта не сбылась') AS message,
-                              e.created_at, (e.created_at AT TIME ZONE 'Europe/Moscow')::date AS event_date
+                              e.created_at, (e.created_at AT TIME ZONE 'Europe/Moscow')::date AS event_date,
+                              NULL::text[] AS external_helpers, NULL::text AS private_thanks
                        FROM dream_status_events e
                        JOIN dreams_statuses s ON s.id = e.next_status
                        WHERE e.user_id = %s AND s.code = 'failed'
@@ -6076,6 +6080,11 @@ def list_step_events(user_id: int, request: Request, limit: int = 100, viewer_id
                         "linked_step_ids": [int(x) for x in (ls or []) if x],
                     }
                 )
+                # Private helper names and gratitude are only visible in the
+                # owner's diary. Buddy/public views receive neither field.
+                if r["event_type"] == "dream_fulfilled" and viewer_id == user_id:
+                    out[-1]["fulfillment_manual_helpers"] = [str(x) for x in (r.get("external_helpers") or []) if str(x).strip()]
+                    out[-1]["fulfillment_thanks"] = str(r.get("private_thanks") or "")
             out = _enrich_event_link_titles(cur, out)
             return {"events": out}
     except HTTPException:

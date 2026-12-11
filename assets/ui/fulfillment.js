@@ -101,9 +101,7 @@
         state.registered=state.helpers.length>0; state.external=state.manualHelpers.length>0||state.thanks.trim().length>0;
         if(!state.self&&!state.registered&&!state.external){err.textContent='Укажи, кто помог исполнить мечту.';return;}
         if(!state.date || state.date>today()){err.textContent='Проверь дату исполнения.';return;}
-        var manualThanks=state.manualHelpers.length?'Помогли: '+state.manualHelpers.join(', '):'';
-        var allThanks=[manualThanks,state.thanks.trim()].filter(Boolean).join('\n').slice(0,300);
-        var payload=state.pendingPayload||{request_key:state.key,fulfilled_on:state.date,helper_ids:state.helpers,private_thanks:allThanks,external_help:state.external,publish:state.publish,photo_data:state.photoData||null};
+        var payload=state.pendingPayload||{request_key:state.key,fulfilled_on:state.date,helper_ids:state.helpers,external_helpers:state.manualHelpers,private_thanks:state.thanks.trim().slice(0,300),external_help:state.external,publish:state.publish,photo_data:state.photoData||null};
         state.pendingPayload=payload;busy(true);
         try {
             var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/fulfillments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
