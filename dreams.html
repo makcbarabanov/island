@@ -92,25 +92,6 @@
             padding: 30px; position: relative; box-shadow: 0 20px 40px rgba(0,0,0,0.25);
         }
         .modal-close { position: absolute; top: 15px; right: 15px; border: none; background: transparent; font-size: 1.6em; cursor: pointer; color: #667eea; }
-        .modal-title { font-size: 1.6em; color: #667eea; margin-bottom: 10px; }
-        .modal-section { margin-top: 20px; }
-        .modal-section h4 { font-size: 1.05em; color: #4f46e5; margin-bottom: 8px; }
-        .modal-author-line { color: #111827; font-weight: 600; line-height: 1.4; }
-        .modal-author-line strong { color: #4338ca; }
-        .modal input[type="text"], .modal textarea {
-            width: 100%; border: 1.5px solid rgba(102, 126, 234, 0.35); border-radius: 10px; padding: 10px 12px;
-            font-family: inherit; font-size: 1em; background: rgba(102, 126, 234, 0.05); transition: border 0.2s ease;
-        }
-        .modal textarea { min-height: 90px; resize: vertical; }
-        .modal input:focus, .modal textarea:focus { outline: none; border-color: #667eea; background: rgba(102, 126, 234, 0.12); }
-        .modal-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
-        .copy-btn {
-            padding: 10px 16px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;
-            border: none; border-radius: 10px; cursor: pointer; font-weight: 600; transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .copy-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(102, 126, 234, 0.4); }
-        .copy-feedback { color: #059669; font-size: 0.9em; opacity: 0; transition: opacity 0.2s ease; }
-        .copy-feedback.visible { opacity: 1; }
         .modal-contact-note { margin-top: 12px; font-size: 0.95em; color: #6b7280; }
         .modal-contact-note a { color: #667eea; font-weight: 600; }
         @media (max-width: 768px) {
@@ -130,7 +111,6 @@
             .help-btn { min-height: 48px; padding: 14px; }
             .modal { padding: 24px 20px; max-height: 85vh; margin: 10px; }
             .modal-close { min-width: 44px; min-height: 44px; padding: 8px; }
-            .copy-btn { min-height: 44px; padding: 12px 20px; }
         }
         @media (max-width: 480px) {
             body { padding: 12px 10px; }
@@ -164,31 +144,9 @@
     </div>
 
     <div class="modal-overlay" id="helpModal">
-        <div class="modal" role="dialog" aria-modal="true">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpNotice">
             <button class="modal-close" id="modalCloseBtn" type="button" aria-label="Закрыть">×</button>
-            <h3 class="modal-title">Как помочь мечте</h3>
-            <div class="modal-section">
-                <div class="modal-author-line" id="modalAuthorLine">Автор</div>
-            </div>
-            <div class="modal-section">
-                <h4>Описание мечты</h4>
-                <p id="modalDreamDescription">—</p>
-            </div>
-            <div class="modal-section">
-                <h4>Твоё имя</h4>
-                <input type="text" id="helperNameInput" placeholder="Например, Максим">
-            </div>
-            <div class="modal-section">
-                <h4>Готовое сообщение</h4>
-                <textarea id="modalMessage" readonly></textarea>
-                <div class="modal-actions">
-                    <button class="copy-btn" id="copyMessageBtn" type="button">Скопировать</button>
-                    <span class="copy-feedback" id="copyMessageFeedback"></span>
-                </div>
-            </div>
-            <div class="modal-section">
-                <p class="modal-contact-note" id="modalContactNote">Войдите в <a href="/index.html">личный кабинет</a>, чтобы связаться с участниками.</p>
-            </div>
+            <p class="modal-contact-note" id="helpNotice">Ведутся технические работы. Скоро эта функция будет доступна</p>
         </div>
     </div>
 
@@ -203,10 +161,6 @@
         })();
         var allDreams = [];
         var currentFilter = 'all';
-        var dreamMap = new Map();
-        var currentModalDream = null;
-        var helperNameStorageKey = 'dreamsHelperName_v1';
-
         function formatShortRuDate(s) {
             var raw = (s || '').toString().trim();
             if (!raw || raw === '—') return '';
@@ -215,81 +169,25 @@
             return raw;
         }
 
-        var modalElements = {
-            overlay: document.getElementById('helpModal'),
-            authorLine: document.getElementById('modalAuthorLine'),
-            dreamDescription: document.getElementById('modalDreamDescription'),
-            helperNameInput: document.getElementById('helperNameInput'),
-            message: document.getElementById('modalMessage'),
-            closeBtn: document.getElementById('modalCloseBtn'),
-            copyBtn: document.getElementById('copyMessageBtn'),
-            copyFeedback: document.getElementById('copyMessageFeedback')
-        };
+        var helpNotice = document.getElementById('helpModal');
+        var closeHelpNotice = document.getElementById('modalCloseBtn');
 
-        function setupModal() {
-            var savedName = '';
-            try { savedName = localStorage.getItem(helperNameStorageKey) || ''; } catch (e) {}
-            if (modalElements.helperNameInput) {
-                modalElements.helperNameInput.value = savedName;
-                modalElements.helperNameInput.addEventListener('input', function() {
-                    try { localStorage.setItem(helperNameStorageKey, modalElements.helperNameInput.value.trim()); } catch (e) {}
-                    updateModalMessage();
-                });
-            }
-            modalElements.closeBtn.addEventListener('click', closeModal);
-            modalElements.overlay.addEventListener('click', function(e) { if (e.target === modalElements.overlay) closeModal(); });
-            modalElements.copyBtn.addEventListener('click', function() {
-                if (!modalElements.message) return;
-                try {
-                    navigator.clipboard.writeText(modalElements.message.value);
-                    if (modalElements.copyFeedback) {
-                        modalElements.copyFeedback.textContent = 'Скопировано!';
-                        modalElements.copyFeedback.classList.add('visible');
-                        setTimeout(function() { modalElements.copyFeedback.classList.remove('visible'); }, 2000);
-                    }
-                } catch (err) {
-                    modalElements.message.select();
-                    document.execCommand('copy');
-                    if (modalElements.copyFeedback) {
-                        modalElements.copyFeedback.textContent = 'Скопировано!';
-                        modalElements.copyFeedback.classList.add('visible');
-                        setTimeout(function() { modalElements.copyFeedback.classList.remove('visible'); }, 2000);
-                    }
-                }
-            });
-            document.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape' && modalElements.overlay.classList.contains('open')) closeModal();
-            });
-        }
-
-        function openHelpModal(dreamId) {
-            var dream = dreamMap.get(Number(dreamId));
-            if (!dream || !modalElements.overlay) return;
-            currentModalDream = dream;
-            var cityPart = dream.city ? ', ' + dream.city : '';
-            modalElements.authorLine.innerHTML = '<div>' + (dream.user_name || 'Участник') + cityPart + '</div>';
-            modalElements.dreamDescription.textContent = dream.dream || 'Нет описания';
-            if (dream.deadline) {
-                var dlStr = formatShortRuDate(String(dream.deadline).slice(0, 10));
-                modalElements.dreamDescription.textContent += '\n\nДедлайн: до ' + dlStr;
-            }
-            updateModalMessage();
-            if (modalElements.copyFeedback) { modalElements.copyFeedback.textContent = ''; modalElements.copyFeedback.classList.remove('visible'); }
-            modalElements.overlay.classList.add('open');
-            document.body.classList.add('modal-open');
-        }
-
-        function closeModal() {
-            modalElements.overlay.classList.remove('open');
+        function hideHelpNotice() {
+            helpNotice.classList.remove('open');
             document.body.classList.remove('modal-open');
-            currentModalDream = null;
         }
+        closeHelpNotice.addEventListener('click', hideHelpNotice);
+        helpNotice.addEventListener('click', function(e) {
+            if (e.target === helpNotice) hideHelpNotice();
+        });
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && helpNotice.classList.contains('open')) hideHelpNotice();
+        });
 
-        function updateModalMessage() {
-            if (!currentModalDream || !modalElements.message) return;
-            var helperName = (modalElements.helperNameInput && modalElements.helperNameInput.value.trim()) || '...';
-            var authorName = currentModalDream.user_name || 'тебя';
-            modalElements.message.value = 'Привет ' + authorName + '. Меня зовут ' + helperName + '. Я хочу помочь тебе в осуществлении мечты: «' + (currentModalDream.dream || '') + '», которую я увидел в «Завтраке исполняющем желания».';
+        function openHelpNotice() {
+            helpNotice.classList.add('open');
+            document.body.classList.add('modal-open');
+            closeHelpNotice.focus();
         }
 
         function showSkeletons(count) {
@@ -336,7 +234,6 @@
             var statusText = { planned: 'ждёт', in_progress: 'В процессе', done: 'Выполнена' };
             var statusClass = { planned: 'planned', in_progress: 'in-progress', done: 'done' };
             grid.innerHTML = filtered.map(function(dream) {
-                dreamMap.set(dream.id, dream);
                 var st = dream.status || 'planned';
                 var label = statusText[st] || dream.status_label || 'Неизвестно';
                 var cls = statusClass[st] || 'planned';
@@ -348,7 +245,7 @@
                     '<div class="author">👤 ' + (dream.user_name || 'Участник') + (dateStr ? ' · ' + dateStr : '') + '</div>' +
                     '<div class="dream-text">' + (dream.dream || '').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div>' +
                     priceHtml + '</div>' +
-                    '<button type="button" class="help-btn" data-dream-id="' + dream.id + '">🤝 Хочу помочь!</button></div>';
+                    '<button type="button" class="help-btn" data-dream-id="' + dream.id + '">Помочь</button></div>';
             }).join('');
             setTimeout(function() {
                 var cards = grid.querySelectorAll('.dream-card');
@@ -357,7 +254,7 @@
                 });
             }, 50);
             grid.querySelectorAll('.help-btn').forEach(function(btn) {
-                btn.addEventListener('click', function() { openHelpModal(btn.getAttribute('data-dream-id')); });
+                btn.addEventListener('click', openHelpNotice);
             });
         }
 
@@ -390,7 +287,6 @@
             });
         });
 
-        setupModal();
         loadData();
     </script>
 </body>

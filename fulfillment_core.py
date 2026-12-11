@@ -100,22 +100,14 @@ def confirmed_count(cur, dream_id):
 
 
 def help_totals(cur, user_id):
-    # New assistance comes only from explicit event/helper relations. Keep
-    # legacy aggregates without turning their rows into new confirmed cases.
-    cur.execute('''SELECT count(DISTINCT x.dream_id) AS dreams,
-                         count(DISTINCT x.owner_id) AS residents
-                  FROM (
-                    SELECT l.dream_id,l.owner_id FROM dream_fulfillment_helpers h
-                    JOIN dreams_log l ON l.id=h.fulfillment_id WHERE h.user_id=%s
-                    UNION SELECT h.dream_id,d.user_id FROM user_dream_helped h
-                    JOIN dreams d ON d.id=h.dream_id WHERE h.user_id=%s AND d.user_id<>%s
-                    UNION SELECT l.dream_id,d.user_id FROM dreams_log l
-                    JOIN dreams d ON d.id=l.dream_id WHERE l.source='legacy'
-                    AND l.fulfilled_by_user_id=%s AND d.user_id<>%s
-                  ) x''', (user_id, user_id, user_id, user_id, user_id))
+    cur.execute('''SELECT count(DISTINCT l.dream_id) AS dreams,
+                         count(DISTINCT l.owner_id) AS residents,
+                         count(*) AS cases
+                  FROM dream_fulfillment_helpers h
+                  JOIN dreams_log l ON l.id=h.fulfillment_id
+                  WHERE h.user_id=%s AND l.source='owner_confirmed' ''', (user_id,))
     row = cur.fetchone()
-    cur.execute('SELECT count(*) AS n FROM dream_fulfillment_helpers WHERE user_id=%s', (user_id,))
-    return {'dreams': int(row['dreams']), 'residents': int(row['residents']), 'cases': int(cur.fetchone()['n'])}
+    return {key: int(row[key]) for key in ('dreams', 'residents', 'cases')}
 
 
 def public_help_snapshot(cur, user_id):

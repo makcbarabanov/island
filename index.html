@@ -2733,11 +2733,6 @@
                 <a href="#" class="showcase-filter-link" data-filter="likes" title="Лайки">❤️ <span class="showcase-count showcase-filter-num" data-count="likes">0</span></a>
                 <span class="showcase-sep">·</span>
                 <a href="#" class="showcase-filter-link" data-filter="favorites" title="Избранное">⭐ <span class="showcase-count showcase-filter-num" data-count="favorites">0</span></a>
-                <span class="showcase-legacy-filters" hidden>
-                <a href="#" class="showcase-filter-link" data-filter="helped"><span class="showcase-p">П</span>омог(<span class="showcase-count" data-count="helped">0</span>)</a>
-                <a href="#" class="showcase-filter-link" data-filter="helping"><span class="showcase-p">П</span>омогаю(<span class="showcase-count" data-count="helping">0</span>)</a>
-                <a href="#" class="showcase-filter-link" data-filter="in_progress"><span class="showcase-p">П</span>омогают(<span class="showcase-count" data-count="in_progress">0</span>)</a>
-                </span>
             </div>
             </div>
                 </div>
@@ -5886,26 +5881,6 @@
                         dreamP.style.marginBottom = '10px';
                         dreamP.textContent = (n.dream || '').slice(0, 150) + ((n.dream || '').length > 150 ? '…' : '');
                         card.appendChild(dreamP);
-                        if (n.type !== 'favorite') {
-                            var btnWrap = document.createElement('div');
-                            btnWrap.style.display = 'flex';
-                            btnWrap.style.gap = '8px';
-                            btnWrap.style.flexWrap = 'wrap';
-                            var acceptBtn = document.createElement('button');
-                            acceptBtn.type = 'button';
-                            acceptBtn.className = 'showcase-help-btn';
-                            acceptBtn.textContent = 'Принять';
-                            acceptBtn.addEventListener('click', function() { openAcceptCompletionModal(n.dream_id); });
-                            var revisionBtn = document.createElement('button');
-                            revisionBtn.type = 'button';
-                            revisionBtn.className = 'showcase-revert-btn';
-                            revisionBtn.style.background = '#f5f5f5'; revisionBtn.style.color = '#666'; revisionBtn.style.border = '1px solid #ccc';
-                            revisionBtn.textContent = 'На доработку';
-                            revisionBtn.addEventListener('click', function() { revisionCompletion(n.dream_id); });
-                            btnWrap.appendChild(acceptBtn);
-                            btnWrap.appendChild(revisionBtn);
-                            card.appendChild(btnWrap);
-                        }
                         list.appendChild(card);
                     });
                     if (shownUnread.length || shownFavorites.length) requestAnimationFrame(function() {
@@ -5929,10 +5904,6 @@
                         var key = el.dataset.count;
                         if (data[key] != null) el.textContent = data[key];
                     });
-                    if (data.helped != null) {
-                        myHeaderStats.helped = data.helped;
-                        updateHelpedStat(data.helped);
-                    }
                     syncHeaderBellDot(data);
                 })
                 .catch(function() {});
@@ -5973,10 +5944,6 @@
                     var key = el.dataset.count;
                     el.textContent = counts[key] != null ? counts[key] : 0;
                 });
-                if (counts.helped != null) {
-                    myHeaderStats.helped = counts.helped;
-                    updateHelpedStat(counts.helped);
-                }
                 syncHeaderBellDot(counts);
                 showcaseDreamsCache = data.dreams || [];
                 var curFilter = showcaseFilter || 'all';
@@ -6089,41 +6056,14 @@
                 actions.appendChild(showcaseMoneySlot(d));
                 var actionsEnd = document.createElement('div');
                 actionsEnd.className = 'showcase-actions-end';
-                if (d.is_helping || d.is_helped) {
-                    if (d.is_helping) {
-                        if (d.pending_completion_request) {
-                            var sentBtn = document.createElement('button');
-                            sentBtn.type = 'button';
-                            sentBtn.className = 'showcase-sent-btn';
-                            sentBtn.textContent = 'Отправлено';
-                            sentBtn.disabled = true;
-                            actionsEnd.appendChild(sentBtn);
-                        } else {
-                            var readyBtn = document.createElement('button');
-                            readyBtn.type = 'button';
-                            readyBtn.className = 'showcase-help-btn';
-                            readyBtn.textContent = 'Готово!';
-                            readyBtn.addEventListener('click', function() { requestCompletion(d); });
-                            actionsEnd.appendChild(readyBtn);
-                        }
-                    }
-                    var revertBtn = document.createElement('button');
-                    revertBtn.type = 'button';
-                    revertBtn.className = 'showcase-revert-btn';
-                    revertBtn.textContent = '↩ Вернуть';
-                    revertBtn.style.background = '#f5f5f5';
-                    revertBtn.style.color = '#666';
-                    revertBtn.style.border = '1px solid #ccc';
-                    revertBtn.addEventListener('click', function() { revertHelp(d.id); });
-                    actionsEnd.appendChild(revertBtn);
-                } else {
-                    var helpBtn = document.createElement('button');
-                    helpBtn.type = 'button';
-                    helpBtn.className = 'showcase-help-link';
-                    helpBtn.textContent = 'Помочь';
-                    helpBtn.addEventListener('click', function() { openHelpModal(d); });
-                    actionsEnd.appendChild(helpBtn);
-                }
+                var helpBtn = document.createElement('button');
+                helpBtn.type = 'button';
+                helpBtn.className = 'showcase-help-link';
+                helpBtn.textContent = 'Помочь';
+                helpBtn.addEventListener('click', function() {
+                    showToast('Ведутся технические работы. Скоро эта функция будет доступна');
+                });
+                actionsEnd.appendChild(helpBtn);
                 actions.appendChild(actionsEnd);
                 card.appendChild(actions);
                 grid.appendChild(card);
