@@ -27,8 +27,9 @@ def test_helper_picker_supports_search_multi_select_and_manual_people():
 
 def test_photo_slot_is_fixed_and_preserves_single_preview():
     assert 'tz009-photo-preview' in CSS
-    assert 'width:84px; height:64px' in CSS
-    assert 'object-fit:contain' in CSS
+    assert 'width:var(--tz009-photo-size); height:var(--tz009-photo-size)' in CSS
+    assert 'grid-template-rows:repeat(2,minmax(0,1fr))' in CSS
+    assert 'data-photo-select' in JS and 'data-photo-remove' in JS
     assert 'photo_data:state.photoData||null' in JS
 
 

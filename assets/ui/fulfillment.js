@@ -97,14 +97,19 @@
         var thanks=overlay.querySelector('#tz009-thanks');if(thanks)state.thanks=thanks.value;
     }
     function photoMarkup() {
-        if (!state.photoData) {
-            return '<div class="tz009-photo-picker"><label class="tz009-photo-add" for="tz009-photo-input"><span class="tz009-photo-clip" aria-hidden="true">📎</span><span>Добавить фото</span></label><input id="tz009-photo-input" class="tz009-photo-input" type="file" accept="image/jpeg,image/png,image/webp"></div>';
-        }
-        return '<div class="tz009-photo-picker tz009-photo-preview-wrap"><img class="tz009-photo-preview" alt="Предпросмотр фото исполнения" src="'+esc(state.photoData)+'"><div class="tz009-photo-actions"><label class="tz009-photo-replace" for="tz009-photo-input">Заменить фото</label><button type="button" class="tz009-photo-remove" data-photo-remove>Удалить</button></div><input id="tz009-photo-input" class="tz009-photo-input" type="file" accept="image/jpeg,image/png,image/webp"></div>';
+        var photo = state.photoData
+            ? '<button type="button" class="tz009-photo-tile" data-photo-select aria-label="Заменить фото"><img class="tz009-photo-preview" alt="" src="'+esc(state.photoData)+'"></button>'
+              +'<button type="button" class="tz009-photo-remove" data-photo-remove aria-label="Удалить фото">×</button>'
+            : '<button type="button" class="tz009-photo-tile tz009-photo-add" data-photo-select>'
+              +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.3"/></svg>'
+              +'<span>Добавить фото</span></button>';
+        return '<div class="tz009-photo-picker">'+photo
+            +'<input id="tz009-photo-input" class="tz009-photo-input" type="file" tabindex="-1" accept="image/jpeg,image/png,image/webp"></div>';
     }
     function bindPhotoPicker() {
         var input=overlay.querySelector('#tz009-photo-input');
         if(!input) return;
+        overlay.querySelector('[data-photo-select]').onclick = function() { input.click(); };
         input.onchange=function(){
             var file=input.files&&input.files[0];
             if(!file) return;
@@ -122,7 +127,7 @@
             reader.readAsDataURL(file);
         };
         var remove=overlay.querySelector('[data-photo-remove]');
-        if(remove)remove.onclick=function(){state.photoData='';state.photoName='';form();};
+        if(remove)remove.onclick=function(){saveDraft();state.photoData='';state.photoName='';form();};
     }
     function form() {
         if(state.mode==='failed') {
@@ -134,11 +139,12 @@
         var selected=state.helpers.map(function(id){var u=residents.find(function(x){return x.id===id;});return u? [u.name,u.surname].filter(Boolean).join(' '):'';}).filter(Boolean);
         var helped=state.helpers.length>0||state.manualHelpers.length>0||state.thanks.trim().length>0;
         var selectedText=selected.concat(state.manualHelpers.map(function(x){return x+' (вручную)';})).join(', ');
-        shell('<div class="tz009-fields"><h3><span class="tz-outcome-mark">✓</span> Мечта сбылась!</h3>'+dreamHead()+'<div class="tz009-help-title">Кто помог исполнить?</div>'
-          +'<div class="tz009-help-buttons"><button type="button" class="tz009-help-button '+(state.self?'is-active':'')+'" data-help-self>Сделал сам</button><button type="button" class="tz009-help-button '+(helped?'is-active':'')+'" data-helped>Мне помогли</button></div>'
+        shell('<div class="tz009-fields"><h3><span class="tz-outcome-mark">✓</span> Мечта сбылась!</h3>'+dreamHead()
+          +'<div class="tz009-help-layout"><div class="tz009-help-title" id="tz009-help-title">Кто помог исполнить?</div>'
+          +photoMarkup()
+          +'<div class="tz009-help-buttons" role="group" aria-labelledby="tz009-help-title"><button type="button" class="tz009-help-button '+(state.self?'is-active':'')+'" aria-pressed="'+state.self+'" data-help-self>Сделал сам</button><button type="button" class="tz009-help-button '+(helped?'is-active':'')+'" aria-pressed="'+helped+'" data-helped>Мне помогли</button></div></div>'
           +(selectedText?'<div class="tz009-selected">'+esc(selectedText)+'</div>':'')
           +(helped?'<label for="tz009-thanks">Напиши своими словами, кому ты благодарен</label><textarea id="tz009-thanks" maxlength="300" placeholder="Например: спасибо семье и друзьям">'+esc(state.thanks)+'</textarea><div class="tz009-thanks-count">'+state.thanks.length+'/300</div>':'')
-          +photoMarkup()
           +'<label class="tz009-date">Дата исполнения<input id="tz009-date" type="text" class="island-date-field" placeholder="дд.мм.гг" value="'+isoToUiDate(state.date)+'"></label></div>'
           +'<div class="tz009-footer"><label class="tz009-publish"><span class="tz009-publish-label">Постим?</span><span class="tz009-publish-hint">'+esc(state.publishHint)+'</span><input role="switch" type="checkbox" data-tz="publish" '+(state.publish?'checked':'')+(state.publishAvailable===false?' disabled':'')+'></label>'
           +'<div class="tz009-error" role="status"></div><div class="tz009-actions"><button type="button" class="island-btn-muted" data-cancel>Отмена</button><button type="button" class="island-btn-primary" data-confirm>Подтвердить</button></div></div>');
@@ -179,7 +185,7 @@
         state.pendingKind=kind;
         if(kind==='publication')state.fulfillmentSaved=true;
         busy(false);
-        overlay.querySelectorAll('input,textarea,[data-help-self],[data-helped],[data-photo-remove]').forEach(function(el){el.disabled=true;});
+        overlay.querySelectorAll('input,textarea,[data-help-self],[data-helped],[data-photo-select],[data-photo-remove]').forEach(function(el){el.disabled=true;});
         var confirmButton=overlay.querySelector('[data-confirm]');
         if(confirmButton)confirmButton.textContent=kind==='publication'?'Повторить публикацию':'Повторить';
         var error=overlay.querySelector('.tz009-error');
