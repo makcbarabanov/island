@@ -38,10 +38,9 @@
 }
 
 .irp-topbar {
-    display: grid;
-    grid-template-columns: 36px 1fr 36px;
+    display: flex;
     align-items: center;
-    min-height: 24px;
+    min-height: 36px;
     margin: 0 0 4px;
 }
 .irp-back {
@@ -57,15 +56,6 @@
     place-items: center;
 }
 .irp-back svg { width: 22px; height: 22px; display: block; }
-.irp-title {
-    margin: 0;
-    text-align: center;
-    font-size: 17px;
-    font-weight: 700;
-    line-height: 1.2;
-    color: #111111;
-}
-.irp-topbar-spacer { width: 36px; height: 36px; }
 
 .irp-head {
     display: flex;
@@ -166,19 +156,20 @@
     color: #111111;
 }
 
-/* Контакты: набор Кодекса; без публичных URL — только вид, не ссылки */
+/* Контакты: только заполненные каналы, без плиток */
 .irp-contacts {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    align-items: center;
+    gap: 16px;
     margin: 0 0 16px;
 }
 .irp-contact {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 2px 8px rgba(40, 30, 20, 0.1);
+    width: 28px;
+    height: 28px;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
     display: grid;
     place-items: center;
     text-decoration: none;
@@ -368,8 +359,7 @@
 @media (max-width: 360px) {
     .irp-scroll { padding-left: 16px; padding-right: 16px; }
     .irp-head-text h2 { font-size: 16px; }
-    .irp-contacts { gap: 8px; }
-    .irp-contact { width: 44px; height: 44px; border-radius: 10px; }
+    .irp-contacts { gap: 14px; }
 }
 
 @media (max-width: 320px) {

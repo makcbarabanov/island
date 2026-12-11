@@ -258,6 +258,43 @@ def finished_books(cur, user_id):
     return [{"author": row["author"] or "", "title": row["title"] or ""} for row in cur.fetchall()]
 
 
+def _filled(value):
+    return bool(str(value or "").strip())
+
+
+def public_contact_channels(cur, user_id):
+    """Каналы с заполненным значением. Сами контакты в профиль не отдаём."""
+    channels = []
+    try:
+        cur.execute(
+            """
+            SELECT telegram, vk, contact_max, contact_whatsapp, email
+            FROM users WHERE id = %s
+            """,
+            (user_id,),
+        )
+    except Exception as exc:
+        if getattr(exc, "pgcode", None) != "42703":
+            raise
+        cur.connection.rollback()
+        return channels
+    row = cur.fetchone()
+    if not row:
+        return channels
+    mapping = (
+        ("telegram", "telegram"),
+        ("max", "contact_max"),
+        ("vk", "vk"),
+        ("whatsapp", "contact_whatsapp"),
+        ("email", "email"),
+    )
+    for channel, field in mapping:
+        value = row.get(field) if isinstance(row, dict) else None
+        if _filled(value):
+            channels.append({"channel": channel})
+    return channels
+
+
 def profile_header(cur, user_id):
     try:
         cur.execute(
@@ -292,8 +329,7 @@ def profile_header(cur, user_id):
         "since": month_year_label(user.get("created_at")),
         "city": city or None,
         "status": status,
-        # public_contacts: только после решения Кодекса о публичности; пустой список = ряд скрыт
-        "public_contacts": [],
+        "public_contacts": public_contact_channels(cur, user_id),
         "counts": {
             "current": len(current),
             "fulfilled": len(fulfilled),

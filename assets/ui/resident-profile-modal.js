@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
 
-    var ASSET_V = '544';
+    var ASSET_V = '545';
     var overlay = null;
     var bodyEl = null;
     var openResidentId = null;
@@ -114,15 +114,17 @@
     }
 
     function contactsHtml(publicContacts) {
-        var byKey = {};
+        var filled = {};
         (publicContacts || []).forEach(function (c) {
-            var key = c.channel || c.key || '';
+            var key = (c && (c.channel || c.key)) || '';
             if (key === 'contact_max') key = 'max';
             if (key === 'contact_whatsapp') key = 'whatsapp';
-            if (key) byKey[key] = c;
+            if (key) filled[key] = c;
         });
-        return '<div class="irp-contacts" role="list">' + CONTACT_META.map(function (meta) {
-            var c = byKey[meta.key] || {};
+        var items = CONTACT_META.filter(function (meta) { return filled[meta.key]; });
+        if (!items.length) return '';
+        return '<div class="irp-contacts" role="list">' + items.map(function (meta) {
+            var c = filled[meta.key] || {};
             var href = c.url || c.href || '';
             var icon = ICONS[meta.icon] || ICONS.email;
             if (href) {
@@ -218,8 +220,6 @@
         var html = ''
             + '<div class="irp-topbar">'
             + '<button type="button" class="irp-back" data-irp-close aria-label="Закрыть">' + ICONS.back + '</button>'
-            + '<h1 class="irp-title">Профиль жителя</h1>'
-            + '<span class="irp-topbar-spacer" aria-hidden="true"></span>'
             + '</div>'
             + '<div class="irp-head"><div class="irp-avatar-wrap">' + avatarInner + crownBadge + '</div>'
             + '<div class="irp-head-text"><h2>' + esc(fullName) + '</h2>' + statusHtml + cityHtml + '</div></div>';
@@ -248,8 +248,7 @@
         bodyEl.innerHTML = ''
             + '<div class="irp-topbar">'
             + '<button type="button" class="irp-back" data-irp-close aria-label="Закрыть">' + ICONS.back + '</button>'
-            + '<h1 class="irp-title">Профиль жителя</h1>'
-            + '<span class="irp-topbar-spacer" aria-hidden="true"></span></div>'
+            + '</div>'
             + '<div class="irp-invite">'
             + '<h2>Профиль жителя</h2>'
             + '<p>Профили жителей Острова доступны после регистрации. Зарегистрируйся, чтобы открывать страницы жителей, смотреть их мечты и поддерживать путь друг друга.</p>'
@@ -304,8 +303,7 @@
                 bodyEl.innerHTML = ''
                     + '<div class="irp-topbar">'
                     + '<button type="button" class="irp-back" data-irp-close aria-label="Закрыть">' + ICONS.back + '</button>'
-                    + '<h1 class="irp-title">Профиль жителя</h1>'
-                    + '<span class="irp-topbar-spacer" aria-hidden="true"></span></div>'
+                    + '</div>'
                     + '<p class="irp-empty">Профиль недоступен.</p>'
                     + '<div class="irp-ok-wrap"><button type="button" class="irp-ok" data-irp-close>Ок</button></div>';
             });

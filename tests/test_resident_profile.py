@@ -38,6 +38,8 @@ def test_profile_is_modal_and_help_stays_a_stub():
     assert "Остров" not in css or "irp-" in css
     assert ".irp-overlay" in css
     assert "padding: 8px" in css
+    assert "Профиль жителя" not in (ROOT / "assets/ui/resident-profile-modal.js").read_text(encoding="utf-8").split("function renderInvite", 1)[0]
+    assert "public_contact_channels" in (ROOT / "resident_profile.py").read_text(encoding="utf-8")
     assert "return _public_profile_invite_html(request, resident_id)" in source
     assert "return _public_profile_html(request, resident_id)" in source
     assert "_require_session_user(request)" in source.split("def public_island_resident_section", 1)[1].split("def public_island_resident(", 1)[0]
