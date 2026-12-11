@@ -13,14 +13,14 @@
     overlay.addEventListener('click',function(e) { if(e.target===overlay) close(); });
     document.addEventListener('keydown',function(e) { if(e.key==='Escape' && state) { e.stopPropagation(); close(); } });
     function shell(content) {
-        overlay.innerHTML='<div class="modal tz009-dialog"><div class="tz009-mountains"></div><button type="button" class="tz009-close" aria-label="Закрыть">×</button><div class="tz009-content">'+content+'</div></div>';
+        overlay.innerHTML='<div class="modal tz009-dialog"><button type="button" class="tz009-close" aria-label="Закрыть">×</button><div class="tz009-content">'+content+'</div></div>';
         overlay.querySelector('.tz009-close').onclick=close;
         overlay.classList.remove('hidden');
     }
     function dreamHead() { var d=state.dream; return '<div class="tz009-dream"><img alt="" src="'+esc(d.image_url || '/assets/ui/showcase-dream-placeholder.png')+'"><span>'+esc(d.title || d.dream || 'Мечта')+'</span></div>'; }
     function saveDraft() {
         if(!state || state.mode!=='fulfilled') return;
-        ['self','registered','external','publish'].forEach(function(k){var el=overlay.querySelector('[data-tz="'+k+'"]');if(el)state[k]=el.checked;});
+        var publish=overlay.querySelector('[data-tz="publish"]'); if(publish)state.publish=publish.checked;
         var date=overlay.querySelector('#tz009-date'); if(date)state.date=uiDateToIso(date.value)||'';
         var thanks=overlay.querySelector('#tz009-thanks');if(thanks)state.thanks=thanks.value;
     }
@@ -54,13 +54,13 @@
             overlay.querySelector('[data-fail]').onclick=function(){submitFailure(true);};
             return;
         }
-        var selected=state.helpers.map(function(id){var u=residents.find(function(x){return x.id===id;});return u? [u.name,u.surname].filter(Boolean).join(' '):'';}).filter(Boolean).join(', ');
+        var selected=state.helpers.map(function(id){var u=residents.find(function(x){return x.id===id;});return u? [u.name,u.surname].filter(Boolean).join(' '):'';}).filter(Boolean);
+        var helped=state.helpers.length>0||state.manualHelpers.length>0||state.thanks.trim().length>0;
+        var selectedText=selected.concat(state.manualHelpers.map(function(x){return x+' (вручную)';})).join(', ');
         shell('<h3><span class="tz-outcome-mark">✓</span> Мечта сбылась!</h3>'+dreamHead()+'<div class="tz009-help-title">Кто помог исполнить?</div>'
-          +'<label class="tz009-choice"><input type="checkbox" data-tz="self" '+(state.self?'checked':'')+'>Сделал сам</label>'
-          +'<div class="tz009-choice"><input type="checkbox" data-tz="registered" aria-label="Помог житель Острова" '+(state.registered?'checked':'')+'><button type="button" data-picker>Помог житель Острова ›</button></div>'
-          +(state.registered && selected?'<div class="tz009-selected">'+esc(selected)+'</div>':'')
-          +'<label class="tz009-choice"><input type="checkbox" data-tz="external" '+(state.external?'checked':'')+'>Помог другой человек '+(state.external?'⌃':'⌄')+'</label>'
-          +(state.external?'<label for="tz009-thanks">Напиши своими словами, кому ты благодарен</label><textarea id="tz009-thanks" maxlength="300">'+esc(state.thanks)+'</textarea>':'')
+          +'<div class="tz009-help-buttons"><button type="button" class="tz009-help-button '+(state.self?'is-active':'')+'" data-help-self>Сделал сам</button><button type="button" class="tz009-help-button '+(helped?'is-active':'')+'" data-helped>Мне помогли</button></div>'
+          +(selectedText?'<div class="tz009-selected">'+esc(selectedText)+'</div>':'')
+          +(helped?'<label for="tz009-thanks">Напиши своими словами, кому ты благодарен</label><textarea id="tz009-thanks" maxlength="300" placeholder="Например: спасибо семье и друзьям">'+esc(state.thanks)+'</textarea><div class="tz009-thanks-count">'+state.thanks.length+'/300</div>':'')
           +photoMarkup()
           +'<label class="tz009-date">Дата исполнения<input id="tz009-date" type="text" class="island-date-field" placeholder="дд.мм.гг" value="'+isoToUiDate(state.date)+'"></label>'
           +'<label class="tz009-publish"><span class="tz009-publish-label">Постим?</span>'+(state.publishHint?'<span class="tz009-publish-hint">'+esc(state.publishHint)+'</span>':'')+'<input role="switch" type="checkbox" data-tz="publish" '+(state.publish?'checked':'')+(state.publishAvailable===false?' disabled':'')+'></label>'
@@ -69,19 +69,23 @@
         overlay.querySelector('[data-confirm]').onclick=submitFulfillment;
         bindPhotoPicker();
         initIslandDateCalendar();
-        overlay.querySelector('[data-picker]').onclick=function(){saveDraft();state.self=false;state.registered=true;picker();};
-        ['self','registered','external'].forEach(function(k){overlay.querySelector('[data-tz="'+k+'"]').onchange=function(){saveDraft();if(k==='self' && state.self){state.registered=false;state.external=false;state.helpers=[];} else if(k!=='self' && state[k]) state.self=false; if(k==='registered'&&state.registered)picker();else form();};});
+        overlay.querySelector('[data-help-self]').onclick=function(){saveDraft();state.self=!state.self;form();};
+        overlay.querySelector('[data-helped]').onclick=function(){saveDraft();picker();};
+        var thanks=overlay.querySelector('#tz009-thanks'); if(thanks)thanks.oninput=function(){state.thanks=thanks.value.slice(0,300);state.external=state.manualHelpers.length>0||state.thanks.trim().length>0;var c=overlay.querySelector('.tz009-thanks-count');if(c)c.textContent=state.thanks.length+'/300';};
     }
     async function picker() {
         if(!residents.length) {
             try { var r=await fetch(API_BASE_URL+'/users/list?exclude_user_id='+currentUser.id,{cache:'no-store'}); if(!r.ok)throw Error(); var data=await r.json();residents=Array.isArray(data)?data:(data.users||[]); }
             catch(e){form();overlay.querySelector('.tz009-error').textContent='Не удалось загрузить жителей. Повтори выбор.';return;}
         }
-        shell('<div class="tz009-picker-top"><h3>Кто тебе помог?</h3><button type="button" class="island-btn-outline" data-done>Готово</button></div><input class="tz009-search" aria-label="Поиск по имени или фамилии" placeholder="Поиск по имени"><div class="tz009-genders"><button type="button" data-gender="all">Все</button><button type="button" data-gender="m">М</button><button type="button" data-gender="f">Ж</button></div><div class="tz009-helper-list"></div>');
+        var manual=state.manualHelpers.map(function(name,i){return '<span class="tz009-manual-chip">'+esc(name)+'<button type="button" data-remove-manual="'+i+'" aria-label="Удалить '+esc(name)+'">×</button></span>';}).join('');
+        shell('<div class="tz009-picker-top"><h3>Кто тебе помог?</h3><button type="button" class="island-btn-outline" data-done>Готово</button></div><input class="tz009-search" aria-label="Поиск по имени или фамилии" placeholder="Поиск по имени и фамилии"><div class="tz009-genders"><button type="button" data-gender="all">Все</button><button type="button" data-gender="m">М</button><button type="button" data-gender="f">Ж</button></div><div class="tz009-selected-list">'+(manual||'')+'</div><div class="tz009-helper-list"></div><div class="tz009-manual-add"><label for="tz009-manual-person">Добавить человека вручную</label><div><input id="tz009-manual-person" maxlength="120" placeholder="Имя и фамилия"><button type="button" class="island-btn-muted" data-add-manual>Добавить</button></div></div>');
         overlay.querySelector('[data-done]').onclick=form;
         overlay.querySelector('.tz009-search').value=search;
         overlay.querySelector('.tz009-search').oninput=function(e){search=e.target.value;helperRows();};
         overlay.querySelectorAll('[data-gender]').forEach(function(b){b.onclick=function(){gender=b.dataset.gender;helperRows();};});
+        overlay.querySelector('[data-add-manual]').onclick=function(){var input=overlay.querySelector('#tz009-manual-person'),name=(input.value||'').trim();if(!name)return;if(!state.manualHelpers.includes(name))state.manualHelpers.push(name);state.external=true;picker();};
+        overlay.querySelectorAll('[data-remove-manual]').forEach(function(b){b.onclick=function(){state.manualHelpers.splice(Number(b.dataset.removeManual),1);state.external=state.manualHelpers.length>0||state.thanks.trim().length>0;picker();};});
         helperRows();
     }
     function helperRows() {
@@ -94,10 +98,12 @@
     async function submitFulfillment() {
         if(state.busy)return;saveDraft();
         var err=overlay.querySelector('.tz009-error');
+        state.registered=state.helpers.length>0; state.external=state.manualHelpers.length>0||state.thanks.trim().length>0;
         if(!state.self&&!state.registered&&!state.external){err.textContent='Укажи, кто помог исполнить мечту.';return;}
-        if(state.registered&&!state.helpers.length){err.textContent='Выбери жителей, которые помогли.';return;}
         if(!state.date || state.date>today()){err.textContent='Проверь дату исполнения.';return;}
-        var payload=state.pendingPayload||{request_key:state.key,fulfilled_on:state.date,helper_ids:state.registered?state.helpers:[],private_thanks:state.external?state.thanks:'',external_help:state.external,publish:state.publish,photo_data:state.photoData||null};
+        var manualThanks=state.manualHelpers.length?'Помогли: '+state.manualHelpers.join(', '):'';
+        var allThanks=[manualThanks,state.thanks.trim()].filter(Boolean).join('\n').slice(0,300);
+        var payload=state.pendingPayload||{request_key:state.key,fulfilled_on:state.date,helper_ids:state.helpers,private_thanks:allThanks,external_help:state.external,publish:state.publish,photo_data:state.photoData||null};
         state.pendingPayload=payload;busy(true);
         try {
             var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/fulfillments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -112,7 +118,7 @@
         try {var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/failure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});var answer=await r.json();if(!r.ok)throw Error(answer.detail||'Не удалось сохранить');busy(false);close();closeEditDreamModal();await refreshAfterDreamChange();showToast('Мечта перенесена в «Увы».');}
         catch(e){if(!state)return;busy(false);overlay.querySelector('.tz009-error').textContent=e.message;}
     }
-    function open(id,mode) { var d=dreamById(id);if(!d)return;state={dream:d,mode:mode,key:crypto.randomUUID(),helpers:[],self:true,registered:false,external:false,thanks:'',photoData:'',photoName:'',date:today(),publish:true,publishAvailable:true,publishHint:'',busy:false};form();fetch(API_BASE_URL+'/dreams/'+id+'/fulfillment-publication-availability',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(a){if(!state||state.dream.id!==id||!a)return;state.publishAvailable=a.available!==false;state.publishHint=a.hint||'';if(!state.publishAvailable)state.publish=false;form();}).catch(function(){}); }
+    function open(id,mode) { var d=dreamById(id);if(!d)return;state={dream:d,mode:mode,key:crypto.randomUUID(),helpers:[],manualHelpers:[],self:true,registered:false,external:false,thanks:'',photoData:'',photoName:'',date:today(),publish:true,publishAvailable:true,publishHint:'',busy:false};form();fetch(API_BASE_URL+'/dreams/'+id+'/fulfillment-publication-availability',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(a){if(!state||state.dream.id!==id||!a)return;state.publishAvailable=a.available!==false;state.publishHint=a.hint||'';if(!state.publishAvailable)state.publish=false;form();}).catch(function(){}); }
     var oldEditor=submitEditDream;
     submitEditDream=async function() {
         var id=Number(document.getElementById('edit-dream-id').value);
