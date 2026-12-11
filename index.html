@@ -46,7 +46,9 @@
     <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏝️</text></svg>">
     <link rel="preload" as="image" href="/assets/ui/showcase-dream-placeholder.png">
-    <link href="https://fonts.cdnfonts.com/css/harp" rel="stylesheet">
+    <script>
+      if (/^\/island\//.test(location.pathname)) document.documentElement.classList.add('island-public');
+    </script>
     <style>
         /* Фирменные токены (см. Readme/UI-standards.md) */
         :root {
@@ -71,7 +73,8 @@
         }
         /* Шрифт ФИО в хедере: положите fonts/KudryashevHeadline.woff2 (или .woff) — тогда раскомментируйте строку ниже и поправьте расширение */
         /* @font-face { font-family: 'kudryashevheadline'; src: url('fonts/KudryashevHeadline.woff2') format('woff2'); font-display: swap; } */
-        body { font-family: Arial, sans-serif; margin: 20px; min-height: 100vh; background-color: #e8e4df; background-image: url('examples/breakfast.png'); background-size: cover; background-position: center; background-attachment: fixed; background-repeat: no-repeat; }
+        body { font-family: Arial, sans-serif; margin: 20px; min-height: 100vh; background-color: #e8e4df; background-image: url('/examples/breakfast.png'); background-size: cover; background-position: center; background-attachment: fixed; background-repeat: no-repeat; }
+        html.island-public body { background-image: none; }
         .container { max-width: min(980px, 95vw); margin: auto; background: rgba(255, 255, 255, 0.88); padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.08); box-sizing: border-box; backdrop-filter: blur(8px); }
         h1, h2 { color: #333; }
         input[type="tel"], input[type="password"], input[type="text"] {
@@ -979,19 +982,6 @@
         .app-footer-logout { font-size: 12px; color: #888; background: none; border: none; cursor: pointer; padding: 6px 10px; white-space: nowrap; flex-shrink: 0; }
         .app-footer-logout:hover { color: #666; }
         .app-version { font-size: 11px; color: #999; margin-left: auto; }
-        #public-island:not(.hidden) { max-width: 660px; margin: auto; padding: 0 12px; height: 100svh; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-        body:has(#public-island:not(.hidden)) { margin: 0; overflow: hidden; }
-        body:has(#public-island:not(.hidden)) > .container { padding-block: 0; }
-        #public-island > header, #public-island > footer { justify-content: space-between; padding: 12px 0; }
-        #public-island > footer { justify-content: center; margin: 0; }
-        #public-island-feed { display: block; overflow-y: auto; overflow-anchor: none; }
-        #public-island-feed .feed-post { height: var(--public-feed-height, 75svh); }
-        #public-island-feed .feed-post:not(:last-child) { margin-bottom: 10px; }
-        #public-island-feed > div:not(:last-child) > .feed-post:last-child { margin-bottom: 10px; }
-        #island-install { position: fixed; z-index: 101; top: 12px; right: 12px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 12px; background: white; border: 1px solid #cfd8dc; border-radius: 12px; }
-        .feed-post:has(> .feed-share-icon) { position: relative; }
-        .feed-post > .feed-share-icon { position: absolute; z-index: 3; top: 10px; right: 10px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: #546e7a; cursor: pointer; }
-        .feed-share-icon svg { width: 20px; height: 20px; }
         /* Дневник: модалка привязки и лента */
         .diary-link-section { margin: 0 0 12px; }
         .diary-link-hint { margin: 0 0 10px; font-size: 13px; color: #888; line-height: 1.4; }
@@ -1036,10 +1026,10 @@
         .diary-event-actions { grid-column: 2; grid-row: 1; justify-self: end; }
         .diary-event-time { grid-column: 2; grid-row: 2; justify-self: end; font-size: 12px; color: #888; }
         .diary-event-date { font-size: 13px; font-weight: 600; color: #555; }
-        .diary-event-links-wrap { min-width: 0; font-size: 12px; color: #4d5c76; line-height: 1.4; }
+        .diary-event-links-wrap { min-width: 0; padding: 6px 8px; border-radius: 8px; background: #f7faf7; font-size: 12px; color: #4d5c76; line-height: 1.4; }
         .diary-event-links-text {
             display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-            overflow: hidden; word-break: break-word;
+            overflow: hidden; word-break: break-word; font-weight: 700; color: #263b2b;
         }
         .diary-event-links-more {
             display: inline; margin-top: 2px; padding: 0; border: none; background: none;
@@ -1053,7 +1043,7 @@
         .diary-event-links-popover.open { display: block; }
         .diary-event-links-popover ul { margin: 0; padding-left: 18px; }
         .diary-event-divider { border: none; border-top: 1px solid #e0e0e0; margin: 10px 0; }
-        .diary-event-text { font-size: 14px; color: #333; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+        .diary-event-text { font-size: 14px; color: #333; line-height: 1.45; white-space: pre-wrap; word-break: break-word; font-style: italic; text-align: right; }
         /* Хедер: 3 строки — аватар на 1–2, имя на оси 1|2, навигация на 3 */
         .app-header {
             --header-avatar-size: 64px;
@@ -1239,161 +1229,6 @@
         }
         .cabinet-nav-island.active, .cabinet-nav-island.active:hover { box-shadow: inset 0 -2px 0 var(--island-mark); }
         #header-link-reports.cabinet-nav-reports-ready { animation: step-share-ready-pulse 1.3s ease-in-out infinite; }
-        .island-feed { display: flex; flex-direction: column; gap: 10px; }
-        .island-card { background: #fff; border: 1px solid #e6e6e6; border-radius: 12px; padding: 12px 14px; }
-        .island-card h3 { margin: 0 0 4px; font-size: 16px; color: #243028; }
-        .island-meta { color: #777; font-size: 12px; margin: 0 0 8px; }
-        .island-empty { color: #667085; margin: 8px 2px 0; line-height: 1.45; }
-        .island-dream { margin: 8px 0 0; }
-        .island-dream b { display: block; margin-bottom: 2px; }
-        .island-step { margin: 0; font-size: 14px; color: #384250; }
-        .island-demo-head { margin: 0 2px 8px; color: #667085; font-size: 13px; }
-        .feed-post { background: #fff; border-radius: 28px; box-shadow: 0 10px 28px rgba(23, 33, 28, .08); padding: 14px 12px 12px; box-sizing: border-box; height: calc(100vh - var(--feed-chrome, 180px)); height: calc(100svh - var(--feed-chrome, 180px)); display: flex; flex-direction: column; overflow: hidden; }
-        .feed-author { display: flex; align-items: center; gap: 10px; margin: 0 4px 10px; flex: 0 0 auto; }
-        .feed-avatar, .feed-avatar-fallback { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; flex: 0 0 46px; }
-        .feed-avatar-fallback { display: grid; place-items: center; background: #e7f6ec; color: #178a45; font-weight: 800; }
-        .feed-author strong { display: block; color: #17211c; font-size: 16px; line-height: 1.2; }
-        .feed-kind { display: flex; align-items: center; gap: 4px; color: #6d7580; font-size: 13px; margin-top: 2px; }
-        .feed-kind svg, .feed-reactions svg, .feed-tick svg, .feed-stat svg { width: 16px; height: 16px; flex: 0 0 16px; }
-        .feed-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-        .feed-carousel { display: flex; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-        .feed-carousel::-webkit-scrollbar { display: none; }
-        .feed-single-image-stage { flex: 0 0 auto; width: 100%; aspect-ratio: 1 / 1; background: center / contain no-repeat; border-radius: 14px; }
-        .feed-post.feed-single-image .feed-stage { padding: 0; flex: 0 0 auto; }
-        .feed-post.feed-single-image .feed-reactions { flex-wrap: nowrap; }
-        .feed-slide { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-        .feed-hero { position: relative; flex: 0 0 54%; min-height: 0; border-radius: 22px; overflow: hidden; background: linear-gradient(180deg, #f3c98a 0%, #d4844d 42%, #243044 100%); }
-        .feed-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
-        .feed-hero.is-whole .feed-hero-img { object-fit: contain; object-position: center center; }
-        .feed-hero.is-whole .feed-hero-shade { display: none; }
-        .feed-welcome-text { margin: 0; white-space: pre-wrap; color: #17211c; font-size: 15px; line-height: 1.45; }
-        .feed-hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 38%, rgba(12, 18, 16, .78) 100%); }
-        .feed-demo-badge { position: absolute; top: 12px; left: 12px; z-index: 2; padding: 3px 8px; border-radius: 999px; background: rgba(255, 243, 205, .95); color: #7a5b00; font-size: 11px; font-weight: 800; letter-spacing: .04em; }
-        .feed-dots { position: absolute; left: 0; right: 0; top: 22%; z-index: 2; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
-        .feed-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.55); }
-        .feed-dot.is-on { background: #3dce67; width: 8px; height: 8px; }
-        .feed-hero-copy { position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 2; color: #fff; }
-        .feed-hero-copy h3 { margin: 0; font-size: 26px; line-height: 1.12; font-weight: 800; }
-        .feed-beach-icon { position: absolute; right: 7px; bottom: 6px; z-index: 2; width: 24px; height: 24px; object-fit: contain; pointer-events: none; }
-        .feed-hero:has(.feed-beach-icon) .feed-hero-copy { right: 36px; }
-        .feed-hero-copy p { margin: 6px 0 0; font-size: 14px; line-height: 1.35; color: rgba(255,255,255,.92); }
-        .feed-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 12px 4px 0; }
-        .feed-body-scroll { overflow-y: auto; }
-        .feed-steps { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-        .feed-today { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .feed-today b { font-size: 22px; color: #17211c; }
-        .feed-pill { background: #e8f8ee; color: #178a45; border-radius: 999px; padding: 6px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
-        .feed-island-activity { margin: 8px 0 0; color: var(--island-text); font-size: clamp(13px, 3.4vw, 15px); line-height: 1.35; font-weight: 650; }
-        .feed-island-activity .is-up { color: var(--island-accent); font-weight: 800; }
-        .feed-island-activity .is-flat { color: var(--island-text-muted); font-weight: 700; }
-        .feed-bar { height: 8px; border-radius: 999px; background: #e6e8ec; margin: 10px 0 12px; overflow: hidden; }
-        .feed-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7be38a, #2fbe58); }
-        .feed-step { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid #eef1f4; }
-        .feed-step b { display: block; font-size: 15px; font-weight: 650; color: #1d2420; }
-        .feed-step small { display: block; color: #8b939c; font-size: 12px; margin-top: 1px; }
-        .feed-step .feed-step-comment { color: #8b8f94; font-style: italic; font-size: 12px; line-height: 1.35; margin-top: 3px; overflow-wrap: anywhere; }
-        .feed-tick { width: 22px; height: 22px; flex: 0 0 22px; margin-top: 1px; }
-        .feed-tick svg { width: 22px; height: 22px; }
-        .feed-tick.is-done { color: #2fbe58; }
-        .feed-tick.is-open { color: #c5c9d0; }
-        .feed-delta { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) minmax(0,0.9fr); gap: 8px; align-items: center; }
-        .feed-delta span, .feed-goal span { display: block; color: #8b939c; font-size: 12px; }
-        .feed-delta b, .feed-fit { display: block; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 20px; color: #17211c; line-height: 1.1; font-weight: 800; touch-action: pan-y; }
-        .feed-fit-track { display: inline-flex; gap: 1.5em; }
-        .feed-fit.is-marquee .feed-fit-track { animation: feed-marquee 9s linear infinite; }
-        .feed-fit.is-scroll { overflow-x: auto; }
-        @keyframes feed-marquee {
-            0%, 15% { transform: translateX(0); }
-            85%, 100% { transform: translateX(-50%); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .feed-fit.is-marquee .feed-fit-track { animation: none; }
-        }
-        .feed-arrow { color: #b7bdc6; font-size: 22px; }
-        .feed-diff { background: #e8f8ee; border-radius: 16px; padding: 8px 10px; }
-        .feed-diff b { color: #178a45; }
-        .feed-diff.is-flat { background: #f4f6f8; }
-        .feed-diff.is-flat b { color: #17211c; }
-        .feed-goal { display: flex; justify-content: space-between; align-items: baseline; margin-top: -4px; }
-        .feed-goal b { color: #17211c; font-size: 18px; }
-        .feed-stats { background: #fff; border: 1px solid #eef1f4; border-radius: 18px; box-shadow: 0 8px 20px rgba(23,33,28,.06); margin-top: 8px; position: relative; z-index: 1; }
-        .feed-stat { display: flex; gap: 10px; align-items: center; padding: 12px 14px; color: #1d2420; font-size: 16px; }
-        .feed-stat + .feed-stat { border-top: 1px solid #eef1f4; }
-        .feed-stat svg { color: #2fbe58; }
-        .feed-stat b { font-weight: 800; }
-        .feed-up { color: #178a45; font-weight: 800; margin-left: 6px; }
-        .feed-reactions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 12px; flex: 0 0 auto; }
-        .feed-reactions button { width: 100%; min-width: 0; margin: 0; padding: 8px 2px; display: flex; align-items: center; justify-content: center; gap: 2px; white-space: nowrap; overflow: visible; border: 0; border-radius: 999px; background: #e7f8ee; color: #173026; font-size: 11px; font-weight: 700; line-height: 1; }
-        .feed-reactions button svg { width: 13px; height: 13px; flex: 0 0 13px; }
-        @media (max-width: 390px) {
-            .feed-post { padding-left: 8px; padding-right: 8px; }
-            .feed-reactions button { font-size: 10px; letter-spacing: -0.01em; }
-        }
-        .feed-reactions button svg { color: #1f9d4e; }
-        .feed-reactions button.is-mine { background: #149144; color: #fff; }
-        .feed-reactions button.is-mine svg { color: #fff; }
-        .feed-reactions button:hover { opacity: 1; }
-        .feed-reactions.is-island { grid-template-columns: minmax(0, 1fr); }
-        .feed-reactions.is-island button { width: 100%; font-size: 14px; padding: 10px 16px; gap: 8px; }
-        .feed-post.feed-collective { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; color: #fff; background-color: #163024; background-image: var(--collective-photo); background-position: center 42%; background-size: cover; overflow: hidden; }
-        .feed-post.feed-collective > * { position: relative; z-index: 1; }
-        .feed-post.feed-collective > .feed-collective-shade { position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(0,0,0,.16) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 62%, rgba(0,0,0,.22) 100%); pointer-events: none; }
-        .feed-collective-author { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: calc(100% - 8px); padding: 4px 12px 4px 4px; border-radius: 999px; background: rgba(255,255,255,.82); color: #17211c; box-shadow: 0 6px 16px rgba(0,0,0,.12); }
-        .feed-collective-author .feed-avatar { width: 38px; height: 38px; flex-basis: 38px; }
-        .feed-collective-author strong { color: #17211c; font-size: 15px; line-height: 1.15; }
-        .feed-collective-author .feed-kind { color: #4d564f; margin-top: 0; font-size: 13px; }
-        .feed-collective-demo-row { display: flex; justify-content: flex-end; min-height: 18px; }
-        .feed-collective .feed-demo-badge { position: static; padding: 2px 7px; font-size: 10px; letter-spacing: .03em; }
-        .feed-collective-copy { align-self: stretch; padding: 8px 10px 10px; border-radius: 16px; background: rgba(12, 16, 14, .48); text-align: center; }
-        .feed-collective-title { display: block; margin: 0; color: #fff; text-shadow: none; }
-        .feed-collective-kicker, .feed-collective-line { display: block; font-size: clamp(18px, 5vw, 26px); line-height: 1.12; font-weight: 800; }
-        .feed-collective-accent { display: inline-block; margin-top: 1px; font-size: clamp(24px, 6.4vw, 34px); line-height: 1.28; font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: #7CFF4E; text-underline-offset: 0.2em; background: none; }
-        .feed-collective-sub { margin: 6px 0 0; color: rgba(255,255,255,.96); font-size: clamp(12px, 3.1vw, 15px); line-height: 1.3; font-weight: 600; }
-        .feed-collective-growth { color: #7CFF4E; }
-        .feed-collective-copy.is-compact { padding: 6px 10px; }
-        .feed-collective-count { margin: 12px 0 0; font-size: clamp(12px, 3.1vw, 15px); line-height: 1.2; font-weight: 600; white-space: nowrap; }
-        .feed-collective-count + .feed-collective-count { margin-top: 6px; }
-        .feed-collective-spacer { flex: 1 1 auto; min-height: 8px; }
-        .feed-glass-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
-        .feed-glass { box-sizing: border-box; min-height: 0; height: auto; padding: 4px 4px 3px; border-radius: 14px; border: 1px solid rgba(255,255,255,.55); background: rgba(36, 44, 38, .42); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); backdrop-filter: blur(8px); text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
-        .feed-glass svg { width: 14px; height: 14px; flex: 0 0 14px; color: #7CFF4E; }
-        .feed-glass b { display: flex; align-items: center; justify-content: center; min-height: 1.15em; margin-top: 1px; color: #fff; font-size: clamp(13px, 3.8vw, 18px); line-height: 1.1; font-weight: 800; }
-        .feed-glass span { display: block; color: rgba(255,255,255,.92); font-size: clamp(9px, 2.4vw, 11px); line-height: 1.1; font-weight: 600; }
-        .feed-glass-progress { display: flex; align-items: center; gap: 3px; width: 100%; margin-top: 2px; }
-        .feed-glass-progress .feed-bar { flex: 1 1 auto; height: 6px; margin: 0; background: rgba(255,255,255,.35); }
-        .feed-glass-progress .feed-bar i { background: #3DDC57; }
-        .feed-glass-progress em { flex: 0 0 auto; color: #fff; font-style: normal; font-size: 10px; font-weight: 800; }
-        .feed-demo-badge.is-inline { position: static; margin-left: auto; flex: 0 0 auto; }
-        .feed-slide.feed-day-finale { position: relative; box-sizing: border-box; padding: 8px 0 0; gap: 6px; overflow: hidden; border-radius: 22px; color: #fff; background: #163024 var(--day-photo) center 34% / cover no-repeat; }
-        .feed-day-copy { flex: 0 0 auto; margin: 0 2px; padding: 6px 10px; border-radius: 16px; background: rgba(12, 16, 14, .62); text-align: center; }
-        .feed-day-copy h3 { margin: 0; color: #fff; font-size: clamp(18px, 4.8vw, 22px); line-height: 1.25; font-weight: 800; text-decoration: none; }
-        .feed-day-finale .feed-glass-row { flex: 0 0 auto; width: min(100%, 228px); margin: 0 auto; }
-        .feed-day-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 2px; padding: 4px 8px; border-radius: 14px; background: rgba(8, 12, 10, .72); border: 1px solid rgba(255,255,255,.22); }
-        .feed-day-list .feed-step { gap: 10px; padding: 8px 0; border-top-color: rgba(255,255,255,.14); }
-        .feed-day-list .feed-step > div { min-width: 0; }
-        .feed-day-list .feed-step b { color: #fff; font-size: 15px; font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
-        .feed-day-list .feed-step-comment { margin: 3px 0 0; color: #d7dddd; font-size: 13px; font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; }
-        .feed-day-finale, .feed-day-list, .feed-final-swipe > .feed-author, .feed-final-swipe > .feed-reactions { touch-action: pan-y pinch-zoom; }
-        .feed-day-list .feed-tick, .feed-day-list .feed-tick svg { width: 22px; height: 22px; flex-basis: 22px; }
-        .feed-day-list .feed-tick.is-done { color: #2fbe58; }
-        .feed-day-list .feed-tick.is-skipped { color: #fff; }
-        .feed-day-list .feed-tick.is-open { color: rgba(255,255,255,.42); }
-        .feed-reactions.is-capsule { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 0; min-width: 0; width: 100%; }
-        .feed-reactions.is-capsule button { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow: visible; white-space: nowrap; border-radius: 999px; padding: 10px 12px; gap: 8px; background: linear-gradient(180deg, #ffffff 0%, #d9f5df 100%); color: #1f9d4e; font-size: 14px; font-weight: 800; box-shadow: 0 8px 18px rgba(0,0,0,.18); }
-        .feed-reactions.is-capsule button span { min-width: 0; overflow: visible; text-overflow: clip; }
-        .feed-reactions.is-capsule button svg { width: 18px; height: 18px; flex-basis: 18px; color: #1f9d4e; }
-        @media (max-width: 360px) {
-            .feed-reactions.is-capsule button { font-size: 13px; padding: 10px 8px; gap: 6px; }
-        }
-        .feed-reactions.is-capsule button.is-mine { background: linear-gradient(180deg, #8ee7a8 0%, #2ea85a 100%); color: #fff; }
-        .feed-reactions.is-capsule button.is-mine svg { color: #fff; }
-        .feed-reactions.is-capsule button:active { transform: scale(.98); }
-        @media (max-width: 390px) {
-            .feed-reactions.is-island button { font-size: 13px; letter-spacing: 0; }
-        }
-        .feed-count { display: inline-block; flex: 0 0 auto; min-width: 1.1em; text-align: left; font-variant-numeric: tabular-nums; }
-        .feed-notices { margin: 0 2px 10px; color: #3d4740; font-size: 14px; }
-        .feed-notices p { margin: 4px 0; }
         #modal-feed-post .modal {
             width: min(420px, calc(100vw - 24px));
             min-width: 0;
@@ -1934,10 +1769,31 @@
         /* One cabinet submenu grid. Selection changes paint, never slot geometry. */
         .dreams-title-row.cabinet-submenu { position: relative; height: 26px; min-height: 26px; max-height: 26px; box-sizing: border-box; padding-right: 32px; overflow: visible; }
         .cabinet-submenu #dreams-filter, .cabinet-submenu #steps-filter { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); flex: 1 1 0; gap: 2px; min-width: 0; min-height: 0; height: 100%; margin: 0; padding: 0; overflow: visible; align-self: stretch; }
+        .cabinet-submenu #dreams-filter { grid-template-columns: repeat(7, minmax(0, 1fr)); }
         .cabinet-submenu #dreams-filter .dreams-filter-btn, .cabinet-submenu #steps-filter .dreams-filter-btn { align-items: center; width: 100%; min-width: 0; max-width: none; height: 100%; padding: 1px 0; border: 1px solid transparent; box-sizing: border-box; transition: background-color .2s, color .2s, opacity .2s; }
-        .cabinet-submenu .dreams-filter-btn.active { border: 1px solid transparent; font-weight: 600; }
+        /* Unified cabinet submenu slots: same geometry as the primary cabinet buttons. */
+        .cabinet-submenu #dreams-filter .dreams-filter-btn,
+        .cabinet-submenu #steps-filter .dreams-filter-btn { border-left: 1px solid #e1e5e2; border-radius: 0; text-align: center; }
+        .cabinet-submenu #dreams-filter .dreams-filter-btn:first-child,
+        .cabinet-submenu #steps-filter .dreams-filter-btn:first-child { border-left-color: transparent; }
+        .cabinet-submenu #dreams-filter .dreams-filter-btn:has(+ .dreams-filter-btn.active),
+        .cabinet-submenu #steps-filter .dreams-filter-btn:has(+ .dreams-filter-btn.active) { border-right-color: transparent; }
+        .cabinet-submenu #dreams-filter .dreams-filter-btn.active,
+        .cabinet-submenu #steps-filter .dreams-filter-btn.active { border-color: transparent; border-radius: 4px; font-weight: 600; }
         .cabinet-submenu .dreams-filter-bg { bottom: 10px; }
-        .cabinet-submenu .filter-count { top: auto; left: auto; right: 2px; bottom: -1px; font-size: 9px; line-height: 7px; pointer-events: none; }
+        .cabinet-submenu .filter-count { top: auto; left: auto; right: 2px; bottom: -1px; font-size: 9px; line-height: 7px; font-weight: 600; color: #68736b; text-align: right; pointer-events: none; }
+        .cabinet-submenu .dreams-filter-btn.active .filter-count { color: rgba(255,255,255,.9); }
+        .cabinet-submenu #reports-filter-top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 1 1 0; gap: 2px; min-width: 0; height: 100%; margin: 0; padding: 0; align-self: stretch; }
+        .cabinet-submenu #reports-filter-top .dreams-filter-btn { width: 100%; height: 100%; padding: 1px 0; box-sizing: border-box; }
+        #helped-block { padding: 0 0 18px; }
+        #helped-block .helped-heading { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: #2f3f35; }
+        .helped-card { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; align-items: start; background: #fff; border: 1px solid #e6ebe7; border-radius: 12px; padding: 10px; margin: 0 0 8px; box-shadow: 0 3px 12px rgba(31,54,38,.07); }
+        .helped-card-photo { width: 76px; height: 76px; border-radius: 9px; object-fit: cover; background: #edf0ec; }
+        .helped-card-title { margin: 0 0 4px; font-size: 15px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+        .helped-card-meta { margin: 0; color: #666; font-size: 12px; line-height: 1.35; }
+        .helped-card-note { margin: 5px 0 0; color: #398044; font-size: 12px; }
+        .helped-empty { margin: 0; color: #666; font-size: 13px; }
+        @media (max-width: 390px) { .helped-card { grid-template-columns: 64px minmax(0, 1fr); padding: 8px; } .helped-card-photo { width: 64px; height: 64px; } .helped-card-title { font-size: 14px; } }
         .cabinet-submenu #dreams-view-toggle { position: absolute; top: 0; right: 0; width: 30px; height: 26px; overflow: hidden; }
         #tz009-filter-title { margin: 0 0 10px; }
         .app-content { min-height: 120px; padding-bottom: 60px; }
@@ -2318,6 +2174,10 @@
             #buddy-block #buddy-mobile-swipe { display: block !important; }
             #dreams-block #dreams-mobile-swipe.hidden,
             #buddy-block #buddy-mobile-swipe.hidden { display: block !important; }
+            #dreams-block.helped-mode #dreams-mobile-swipe,
+            #dreams-block.helped-mode #dreams-mobile-swipe.hidden { display: none !important; }
+            #dreams-block.helped-mode #dreams-mobile-list,
+            #dreams-block.helped-mode #dreams-mobile-list.hidden { display: none !important; }
             .dreams-mobile-viewport { overflow: hidden; width: 100%; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
             .dreams-mobile-track { display: flex; flex-wrap: nowrap; transition: transform 0.25s ease-out; will-change: transform; }
             .dreams-mobile-card { position: relative; flex: 0 0 100%; width: 100%; min-width: 100%; height: 100%; min-height: 0; max-height: none; box-sizing: border-box; padding: 16px; overflow: hidden; display: flex; flex-direction: column; background: #fff; border: 1px solid #e2e7e2; border-radius: 14px; margin: 0; box-shadow: 0 8px 24px rgba(31,54,38,0.08); }
@@ -2652,7 +2512,8 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=515">
+<link rel="stylesheet" href="/assets/ui/feed-cards.css?v=527">
+<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=531">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -2830,7 +2691,9 @@
                     <button type="button" class="dreams-filter-btn" data-filter="all" title="Все"><span class="dreams-filter-bg">📋</span><span class="dreams-filter-text">Все</span></button>
                     <button type="button" class="dreams-filter-btn active" data-filter="in_progress" title="В работе"><span class="dreams-filter-bg">☭</span><span class="dreams-filter-text">Сейчас</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="planned" title="В плане"><span class="dreams-filter-bg">💡</span><span class="dreams-filter-text">План</span></button>
-                    <button type="button" class="dreams-filter-btn" data-filter="done" title="Сбылись"><span class="dreams-filter-bg">✅</span><span class="dreams-filter-text">Сбылись</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="done" title="Сбылись"><span class="dreams-filter-bg">✅</span><span class="dreams-filter-text">Успех</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="helped" title="Мечты, которым ты помог исполниться"><span class="dreams-filter-text">Помог</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="failed" title="Мечты, которые не сбылись"><span class="dreams-filter-text">Увы</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="archive" title="Архив"><span class="dreams-filter-bg">📦</span><span class="dreams-filter-text">Архив</span></button>
                 </div>
                 <div id="dreams-view-toggle" class="dreams-view-toggle hidden" role="group" aria-label="Вид мечт">
@@ -2912,6 +2775,12 @@
                         </div>
                     </div>
                     <div id="dreams-mobile-list" class="dreams-mobile-list" aria-hidden="true"></div>
+                    <div id="helped-block" class="hidden" aria-live="polite">
+                        <h2 id="helped-heading" class="helped-heading">Ты уже осуществил 0 мечт</h2>
+                        <div id="helped-list"></div>
+                        <p id="helped-empty" class="helped-empty hidden">Пока нет исполнений, которым ты помог.</p>
+                        <p id="helped-error" class="error hidden"></p>
+                    </div>
                 </div>
                 <div id="buddy-block" class="hidden">
                     <p id="buddy-title" class="buddy-title" style="margin-bottom:10px;font-size:13px;font-weight:600;color:#333;"></p>
@@ -3610,7 +3479,7 @@
                                 <button type="button" class="modal-add-step-repeat-btn" id="modal-add-step-scope-one" data-scope="single">1 шаг</button>
                                 <button type="button" class="modal-add-step-repeat-btn" id="modal-add-step-scope-all" data-scope="all_series">12 шагов</button>
                             </div>
-                            <button type="button" class="modal-add-step-finish-all-btn hidden hidden--step-ui" id="modal-add-step-finish-all-series" title="Удалить все шаги серии с даты открытого шага включительно" aria-hidden="true" hidden><img src="/assets/ui/step-finish-all-calendar.png" alt="" class="modal-add-step-finish-all-btn__icon" width="23" height="20" decoding="async" aria-hidden="true"><span>Завершить все</span></button>
+                            <button type="button" class="modal-add-step-finish-all-btn hidden hidden--step-ui" id="modal-add-step-finish-all-series" title="Удалить все шаги серии с даты открытого шага включительно" aria-hidden="true" hidden><img data-late-src="/assets/ui/step-finish-all-calendar.png" alt="" class="modal-add-step-finish-all-btn__icon" width="23" height="20" decoding="async" aria-hidden="true"><span>Завершить все</span></button>
                         </div>
                     </div>
                     <div class="modal-add-step-repeat-row" id="modal-add-step-repeat-row">
@@ -3739,7 +3608,7 @@
                             Написать в Telegram
                         </a>
                         <a class="app-footer-support-item" href="https://max.ru/u/f9LHodD0cOKGtoc3cXgJJkH3LMnR4FxOeUlU8vfruRaoVWk70PTA7GgJB60" target="_blank" rel="noopener noreferrer">
-                            <img src="/assets/icons/max-support.png" width="20" height="20" alt="">
+                            <img data-late-src="/assets/icons/max-support.png" width="20" height="20" alt="">
                             Написать в MAX
                         </a>
                     </div>
@@ -3753,12 +3622,13 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">515</span>
+                    <span class="app-version" aria-hidden="true">531</span>
                 </div>
             </footer>
         </div>
     </div>
 
+    <script src="/assets/ui/feed-cards.js?v=527"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -4241,7 +4111,13 @@
                     try { localStorage.setItem('island_registered', '1'); } catch (e) {}
                     try { localStorage.removeItem('tim_onboarding_v1'); } catch (e) {}
                     if (isPublicIsland()) await finishPublicIslandLogin();
-                    else showProfile();
+                    else {
+                        await showProfile();
+                        if (sessionStorage.getItem('island_public_create') === '1') {
+                            sessionStorage.removeItem('island_public_create');
+                            openNewDreamModal();
+                        }
+                    }
                 } catch (error) {
                     errorDiv.innerText = 'Не удалось подключиться к серверу.';
                     errorDiv.classList.remove('hidden');
@@ -6233,13 +6109,36 @@
                 }
             });
         }
+        var showcaseViewRecorded = {};
+        var showcaseViewQueue = [];
+        var showcaseViewActive = 0;
+        var SHOWCASE_VIEW_LIMIT = 3;
+        function pumpShowcaseViews() {
+            while (showcaseViewActive < SHOWCASE_VIEW_LIMIT && showcaseViewQueue.length) {
+                (function(item) {
+                    showcaseViewActive++;
+                    fetch(API_BASE_URL + '/dreams/' + item.dreamId + '/view', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ user_id: item.userId })
+                    }).then(function(r) {
+                        if (!r.ok) delete showcaseViewRecorded[item.key];
+                    }).catch(function() {
+                        delete showcaseViewRecorded[item.key];
+                    }).then(function() {
+                        showcaseViewActive--;
+                        pumpShowcaseViews();
+                    });
+                })(showcaseViewQueue.shift());
+            }
+        }
         function recordDreamView(dreamId) {
             if (!currentUser || !currentUser.id) return;
-            fetch(API_BASE_URL + '/dreams/' + dreamId + '/view', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ user_id: currentUser.id })
-            }).catch(function() {});
+            var key = String(currentUser.id) + ':' + String(dreamId);
+            if (showcaseViewRecorded[key]) return;
+            showcaseViewRecorded[key] = true;
+            showcaseViewQueue.push({ dreamId: dreamId, userId: currentUser.id, key: key });
+            pumpShowcaseViews();
         }
         function showcaseReactionCounts(d) {
             var line = document.createElement('div');
@@ -6348,10 +6247,30 @@
             }
             apply(!on);
             var opts = { credentials: 'same-origin' };
-            var req = on
-                ? fetch(url + '?user_id=' + currentUser.id, Object.assign({ method: 'DELETE' }, opts))
-                : fetch(url, Object.assign({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: currentUser.id }) }, opts));
-            req.then(function(r) { if (!r.ok) throw new Error(r.statusText); })
+            var reqUrl = on ? (url + '?user_id=' + currentUser.id) : url;
+            var reqOpts = on
+                ? Object.assign({ method: 'DELETE' }, opts)
+                : Object.assign({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: currentUser.id }) }, opts);
+            function showcaseReactionRequest(attempt) {
+                return fetch(reqUrl, reqOpts).then(function(r) {
+                    if (r.ok) return r;
+                    var retryable = r.status === 408 || r.status === 429 || r.status >= 500;
+                    if (retryable && attempt < 2) {
+                        return new Promise(function(resolve) { setTimeout(resolve, 250 * (attempt + 1)); }).then(function() {
+                            return showcaseReactionRequest(attempt + 1);
+                        });
+                    }
+                    throw new Error(r.statusText);
+                }, function(err) {
+                    if (attempt < 2) {
+                        return new Promise(function(resolve) { setTimeout(resolve, 250 * (attempt + 1)); }).then(function() {
+                            return showcaseReactionRequest(attempt + 1);
+                        });
+                    }
+                    throw err;
+                });
+            }
+            showcaseReactionRequest(0)
                 .catch(function() {
                     apply(on);
                     showToast(liked ? 'Не удалось изменить лайк.' : 'Не удалось изменить избранное.');
@@ -6900,15 +6819,14 @@
             var eventsUserId = isBuddyD ? l.userId : currentUser.id;
             var qs = 'user_id=' + encodeURIComponent(eventsUserId) + '&limit=200';
             if (isBuddyD) qs += '&viewer_id=' + encodeURIComponent(currentUser.id);
-            list.innerHTML = '';
-            loadStepDiary._lastDayKey = '';
-            if (empty) empty.classList.add('hidden');
             if (err) { err.classList.add('hidden'); err.textContent = ''; }
             try {
                 var res = await fetch(API_BASE_URL + '/steps/events?' + qs, { cache: 'no-store' });
                 if (!res.ok) throw new Error('bad');
                 var data = await res.json();
                 var ev = data.events || [];
+                var nextList = document.createDocumentFragment();
+                var lastDayKey = '';
                 setStepDiaryEventsCache(eventsUserId, ev);
                 if (empty) empty.classList.toggle('hidden', ev.length > 0);
                 ev.forEach(function(e) {
@@ -6917,12 +6835,12 @@
                     var dayParts = formatDiaryEventDateParts(e.event_date || e.created_at);
                     var timeParts = formatDiaryEventDateParts(e.created_at);
                     var dayKey = String(e.event_date || e.created_at || '').slice(0, 10);
-                    if (dayKey && dayKey !== loadStepDiary._lastDayKey) {
+                    if (dayKey && dayKey !== lastDayKey) {
                         var group = document.createElement('li');
                         group.className = 'diary-date-group';
                         group.textContent = dayParts.date || '—';
-                        list.appendChild(group);
-                        loadStepDiary._lastDayKey = dayKey;
+                        nextList.appendChild(group);
+                        lastDayKey = dayKey;
                     }
                     var linkLabels = getDiaryEventLinkLabels(e);
                     var linkPreview = linkLabels.join(', ');
@@ -7009,10 +6927,24 @@
                         textEl.textContent = body;
                     }
                     li.appendChild(textEl);
-                    list.appendChild(li);
+                    if (e.event_type === 'dream_fulfilled' && Array.isArray(e.fulfillment_manual_helpers) && e.fulfillment_manual_helpers.length) {
+                        var manualEl = document.createElement('div');
+                        manualEl.className = 'diary-fulfillment-helpers';
+                        manualEl.textContent = 'Помогли вручную: ' + e.fulfillment_manual_helpers.join(', ');
+                        li.appendChild(manualEl);
+                    }
+                    if (e.event_type === 'dream_fulfilled' && e.fulfillment_thanks) {
+                        var thanksEl = document.createElement('div');
+                        thanksEl.className = 'diary-fulfillment-thanks';
+                        thanksEl.textContent = e.fulfillment_thanks;
+                        li.appendChild(thanksEl);
+                    }
+                    nextList.appendChild(li);
                 });
+                list.replaceChildren(nextList);
+                loadStepDiary._lastDayKey = lastDayKey;
             } catch (e) {
-                if (err) { err.textContent = 'Не удалось загрузить дневник.'; err.classList.remove('hidden'); }
+                if (err) { err.textContent = 'Не удалось обновить дневник. Уже показанные записи сохранены.'; err.classList.remove('hidden'); }
             }
         }
         function renderStepsList(activeFilters, isBuddy) {
@@ -13787,145 +13719,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var text = Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
             return (n > 0 ? '+' : '') + text;
         }
-        function feedAuthorHtml(post, demo) {
-            var payload = post.payload || {};
-            var personal = post.type === 'event' || post.type === 'achievement';
-            var carousel = post.type === 'news' && (payload.carousel || payload.single_personal);
-            var kind = personal ? 'Событие' : (carousel ? 'Мечта' : (post.type === 'news' ? (payload.kind || 'Новость Острова') : 'День в пути'));
-            var icon = personal ? 'calendar' : (carousel ? 'target' : (post.type === 'news' ? 'flag' : 'path'));
-            var when = (!demo && post.type === 'news' && post.created_at) ? formatFeedWhen(post.created_at) : demoDateLabel(post.date);
-            var avatar = post.type === 'news' && !carousel
-                ? '<img class="feed-avatar" alt="" src="/assets/ui/island-palm.png">'
-                : (post.avatar_path
-                    ? '<img class="feed-avatar" alt="" src="' + escapeHtml(buildMediaUrl(post.avatar_path, '')) + '">'
-                    : '<span class="feed-avatar-fallback">' + escapeHtml((post.author || 'О').slice(0, 1)) + '</span>');
-            var mark = payload.demo_label ? '<span class="feed-demo-badge is-inline">' + escapeHtml(payload.demo_label) + '</span>' : '';
-            var name = escapeHtml(post.author || payload.author || '');
-            if (post.author_id) name = '<a href="/island/resident/' + encodeURIComponent(post.author_id) + '">' + name + '</a>';
-            var share = !demo && !post.demo && /^[1-9]\d*$/.test(String(post.id))
-                ? '<button class="feed-share-icon" type="button" data-island-share="' + escapeHtml(String(post.id)) + '" aria-label="Поделиться публикацией" title="Поделиться"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v10h16V11h-2"/></svg></button>' : '';
-            return '<header class="feed-author">' + avatar + '<div><strong>' + name + '</strong><div class="feed-kind">' + demoIcon(icon) + escapeHtml(kind) + (when ? ' · ' + escapeHtml(when) : '') + '</div></div>' + mark + share + '</header>';
-        }
-        function feedReactionHtml(post) {
-            var selected = Array.isArray(post.my_reactions) ? post.my_reactions : (post.my_reaction ? [post.my_reaction] : []);
-            if (post.payload && post.payload.single_personal) {
-                var personalHtml = ['proud', 'believe', 'with_you'].map(function(key) {
-                    var label = key === 'proud' ? 'Горжусь' : (key === 'believe' ? 'Верю в тебя' : 'Я с тобой');
-                    var glyph = key === 'proud' ? 'heart' : (key === 'believe' ? 'flame' : 'hands');
-                    var n = (post.reactions && post.reactions[key]) || 0;
-                    var mine = selected.indexOf(key) >= 0 ? ' is-mine' : '';
-                    return '<button type="button" class="feed-reaction' + mine + '" data-post="' + post.id + '" data-reaction="' + key + '">' + demoIcon(glyph) + '<span>' + label + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
-                }).join('');
-                return { className: 'feed-reactions', html: personalHtml };
-            }
-            if (post.type === 'news') {
-                var together = (post.reactions && post.reactions.together) || 0;
-                var togetherOn = selected.indexOf('together') >= 0 ? ' is-mine' : '';
-                var togetherLabel = (post.payload && post.payload.collective) ? 'Мечты реальнее вместе!' : 'Мечты реальнее вместе';
-                var togetherClass = (post.payload && post.payload.collective) ? 'feed-reactions is-capsule' : 'feed-reactions is-island';
-                var demoAttr = post.demo ? ' data-demo="1"' : '';
-                return { className: togetherClass, html: '<button type="button" class="feed-reaction' + togetherOn + '"' + demoAttr + ' data-post="' + post.id + '" data-reaction="together">' + demoIcon('heart-handshake') + '<span>' + togetherLabel + '</span><span class="feed-count"' + (together ? '' : ' style="opacity:0"') + '>' + (together || 0) + '</span></button>' };
-            }
-            var personalDemo = post.demo ? ' data-demo="1"' : '';
-            var html = ['proud', 'believe', 'with_you'].map(function(key) {
-                var label = key === 'proud' ? 'Горжусь' : (key === 'believe' ? 'Верю в тебя' : 'Я с тобой');
-                var glyph = key === 'proud' ? 'heart' : (key === 'believe' ? 'flame' : 'hands');
-                var n = (post.reactions && post.reactions[key]) || 0;
-                var mine = selected.indexOf(key) >= 0 ? ' is-mine' : '';
-                return '<button type="button" class="feed-reaction' + mine + '"' + personalDemo + ' data-post="' + post.id + '" data-reaction="' + key + '">' + demoIcon(glyph) + '<span>' + label + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
-            }).join('');
-            return { className: 'feed-reactions', html: html };
-        }
-        function residentFormAfterIz(count) {
-            var number = Math.abs(Number(count) || 0);
-            if (number % 10 === 1 && number % 100 !== 11) return 'жителя';
-            return 'жителей';
-        }
-        function markedDayVerb(count) {
-            var number = Math.abs(Number(count) || 0);
-            if (number % 10 === 1 && number % 100 !== 11) return 'отметил';
-            return 'отметили';
-        }
-        function renderCollectiveCard(post, demo) {
-            var payload = post.payload || {};
-            var collective = payload.collective || {};
-            var reactions = feedReactionHtml(post);
-            var fact = Number(collective.participants_done) || 0;
-            var plan = Number(collective.participants_total) || 0;
-            var dreams = Number(collective.dreams) || 0;
-            var done = Number(collective.steps_done) || 0;
-            var total = Number(collective.steps_total) || 0;
-            var percent = total ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
-            var photo = payload.image || (collective.mode === 'victory' ? '/assets/ui/feed-day-victory.png' : '/assets/ui/feed-day-partial.png');
-            var residents = residentFormAfterIz(plan);
-            var marked = markedDayVerb(fact);
-            var accent = collective.mode === 'victory'
-                ? '<span class="feed-collective-kicker">Сегодня на Острове</span><span class="feed-collective-accent">праздник!</span>'
-                : '<span class="feed-collective-kicker">Сегодня ' + fact + ' из ' + plan + ' ' + residents + '</span><span class="feed-collective-line">' + marked + '</span><span class="feed-collective-accent">свой день!</span>';
-            var subtitle = collective.mode === 'victory'
-                ? '<p class="feed-collective-sub">Все жители отметили свои запланированные открытые шаги. Это наша общая победа!</p>'
-                : (collective.mode === 'partial' && collective.subtitle
-                    ? '<p class="feed-collective-sub">' + escapeHtml(collective.subtitle) + '</p>' : '');
-            var residentCount = Number.isInteger(collective.residents_total)
-                ? '<p class="feed-collective-sub">А всего нас ' + collective.residents_total
-                    + (Number.isInteger(collective.residents_new_24h) && collective.residents_new_24h > 0
-                        ? ' <span class="feed-collective-growth">(+' + collective.residents_new_24h + ')</span>' : '')
-                    + '</p>'
-                : '';
-            var compact = Number.isInteger(collective.dreams_total);
-            if (compact) {
-                if (collective.mode !== 'victory') {
-                    accent = '<span class="feed-collective-kicker">Сегодня свой день ' + marked + '</span>'
-                        + '<span class="feed-collective-kicker">' + fact + ' из ' + plan + ' ' + residents + '!</span>';
-                }
-                function countLine(prefix, count, delta, word) {
-                    if (!Number.isInteger(count)) return '';
-                    var change = !Number.isInteger(delta) || delta === 0 ? ''
-                        : delta > 0 ? ' <span class="feed-collective-growth">(+' + delta + ')</span>'
-                        : ' (−' + Math.abs(delta) + ')';
-                    return '<p class="feed-collective-count">' + prefix + count + change + ' ' + word + '!</p>';
-                }
-                var residentWord = { 'мечта': 'житель', 'мечты': 'жителя', 'мечт': 'жителей' }[dreamCountWord(collective.residents_total)];
-                residentCount = countLine('Нас уже ', collective.residents_total, collective.residents_new_24h, residentWord)
-                    + countLine('И ', collective.dreams_total, collective.dreams_delta, dreamCountWord(collective.dreams_total));
-                subtitle = '';
-            }
-            var when = demoDateLabel(post.date);
-            var badge = (demo || post.demo) ? '<div class="feed-collective-demo-row"><span class="feed-demo-badge">ДЕМО</span></div>' : '<div class="feed-collective-demo-row"></div>';
-            return '<article class="feed-post feed-collective' + (collective.mode === 'victory' ? ' is-victory' : ' is-partial') + '" style="--collective-photo:url(\'' + escapeHtml(photo) + '\')">'
-                + '<div class="feed-collective-shade"></div>'
-                + '<header class="feed-collective-author"><img class="feed-avatar" alt="" src="/assets/ui/island-palm.png"><div><strong>' + escapeHtml(payload.kind || 'Новости Острова') + '</strong><div class="feed-kind">' + escapeHtml(when) + '</div></div></header>'
-                + badge
-                + '<div class="feed-collective-copy' + (compact ? ' is-compact' : '') + '"><h3 class="feed-collective-title"><span>' + accent + '</span></h3>' + residentCount + subtitle + '</div>'
-                + '<div class="feed-collective-spacer"></div>'
-                + '<div class="feed-glass-row">'
-                + '<div class="feed-glass">' + demoIcon('people') + '<b>' + fact + ' из ' + plan + '</b><span>' + residents + '</span><span>' + marked + ' день</span></div>'
-                + '<div class="feed-glass">' + demoIcon('summit') + '<b>' + dreams + '</b><span>мечт</span><span>в работе</span></div>'
-                + '<div class="feed-glass">' + demoIcon('check') + '<b>' + done + ' из ' + total + '</b><span>шагов выполнено</span><div class="feed-glass-progress"><div class="feed-bar"><i style="width:' + percent + '%"></i></div><em>' + percent + '%</em></div></div>'
-                + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
-        }
-        function renderFeedCards(posts, demo) {
-            return (posts || []).map(function(post) {
-                var payload = post.payload || {};
-                var reactions = feedReactionHtml(post);
-                if (payload.single_image) {
-                    return '<article class="feed-post feed-single-image">' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-single-image-stage" style="background-image:url(\'' + escapeHtml(payload.single_image) + '\')"></div></div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
-                }
-                if (post.type === 'news' && payload.collective) return renderCollectiveCard(post, demo || post.demo);
-                if (post.type === 'news' && payload.text) {
-                    var image = payload.image ? '<img class="feed-hero-img" alt="" src="' + escapeHtml(payload.image) + '">' : '';
-                    return '<article class="feed-post">' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-hero is-whole">' + image + '</div><div class="feed-body feed-body-scroll"><div class="feed-welcome-text">' + escapeHtml(payload.text) + '</div></div></div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
-                }
-                var slides = demoSlides(post, demo);
-                var count = (slides.match(/feed-slide/g) || []).length;
-                var dots = count > 1 ? '<div class="feed-dots">' + Array.from({ length: count }, function(_, index) {
-                    return '<i class="feed-dot' + (index === 0 ? ' is-on' : '') + '"></i>';
-                }).join('') + '</div>' : '';
-                var beach = post.beach_own_reactions === true ? ' data-beach-own' : '';
-                if (post.beach_mark === true) beach += ' data-beach-mark';
-                return '<article class="feed-post"' + beach + '>' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
-            }).join('');
-        }
         function bindFeedCards(host, demo, publicFeed) {
             if (!host) return;
             host.querySelectorAll('[data-beach-mark]').forEach(function(card) { paintBeachMark(card, true); });
@@ -14173,170 +13966,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             }
             if (rejection === 401 && onUnauthorized) onUnauthorized();
             else if (message) showToast(message);
-        }
-        function demoIcon(kind) {
-            if (kind === 'heart') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 20s-7-4.4-9-8.2C1.6 9.2 3.2 6 6.4 6c1.8 0 3 1 3.6 2.2C10.6 7 11.8 6 13.6 6c3.2 0 4.8 3.2 3.4 5.8C19 15.6 12 20 12 20z"/></svg>';
-            if (kind === 'flame') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2s6 5.2 6 10a6 6 0 0 1-12 0c0-1.8.8-3.2 1.6-4.4C8.6 9.4 10 11 10 12.2A2.2 2.2 0 0 0 14 11c0-3.2-2-6.2-2-9z"/></svg>';
-            if (kind === 'hands') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8 13V7.5a1.4 1.4 0 0 1 2.8 0V13M10.8 11V6.2a1.4 1.4 0 0 1 2.8 0V14M13.6 10V7.2a1.4 1.4 0 0 1 2.8 0V15a5 5 0 0 1-5 5H9.2A4.2 4.2 0 0 1 5 15.8V11a1.4 1.4 0 0 1 2.8 0"/></svg>';
-            if (kind === 'heart-handshake') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66M18 15l-2-2M15 18l-2-2"/></svg>';
-            if (kind === 'check') return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M8 12.2l2.4 2.4L16.2 9" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
-            if (kind === 'circle') return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
-            if (kind === 'target') return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>';
-            if (kind === 'flag') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3h2v18H6zM8 4h10l-2 4 2 4H8z"/></svg>';
-            if (kind === 'calendar') return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path stroke="currentColor" stroke-width="1.8" d="M4 9h16M8 3v4M16 3v4"/></svg>';
-            if (kind === 'person') return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3" fill="currentColor"/><path fill="currentColor" d="M4.5 19c.6-3 2.8-4.5 5.5-4.5S15 16 15.6 19zM17 8h4v2h-4zM18 6h2v6h-2z"/></svg>';
-            if (kind === 'people') return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="2.4" fill="currentColor"/><circle cx="15.2" cy="8.4" r="2" fill="currentColor"/><path fill="currentColor" d="M3.8 18.2c.5-2.6 2.4-4 5.2-4s4.6 1.4 5.1 4zM13.2 14.4c1.6.2 3 .9 3.7 2.4.3.6.5 1.2.6 1.8h2.4c-.4-2.2-1.8-3.6-4-4.1-.8-.2-1.7-.2-2.7-.1z"/></svg>';
-            if (kind === 'summit') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 18.5 9.2 8l3.1 4.2L14.8 9 21 18.5z"/><path fill="currentColor" d="M15.2 4h5v5h-1.4V6.4l-3.2 3.2-1-1 3.2-3.2H15.2z"/></svg>';
-            return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 16l6-8 4 5 2-3 4 6"/></svg>';
-        }
-        function demoSigned(value) {
-            var n = Number(value);
-            if (!isFinite(n)) return '0';
-            var body = Math.abs(Math.round(n)).toLocaleString('ru-RU');
-            if (n > 0) return '+' + body;
-            if (n < 0) return '−' + body;
-            return '0';
-        }
-        function formatFeedMeasure(value, unit) {
-            if (value == null || value === '') return '—';
-            var n = Number(value);
-            if (!isFinite(n)) return '—';
-            if (unit === 'руб.' || unit === '₽') return formatShowcasePrice(n);
-            var text = Math.round(n).toLocaleString('ru-RU');
-            if (unit === 'кг') return text + ' кг';
-            if (unit === 'подп.') return text + ' подп.';
-            return text + (unit ? ' ' + unit : '');
-        }
-        function formatFeedSigned(value, unit) {
-            var n = Number(value);
-            if (!isFinite(n)) return formatFeedMeasure(0, unit);
-            if (n === 0) return formatFeedMeasure(0, unit);
-            return (n > 0 ? '+' : '−') + formatFeedMeasure(Math.abs(n), unit);
-        }
-        function feedFitHtml(text) {
-            return '<b class="feed-fit"><span class="feed-fit-text">' + escapeHtml(text) + '</span></b>';
-        }
-        function demoDateLabel(iso) {
-            var parts = String(iso || '').split('-');
-            var months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-            if (parts.length < 3 || !months[Number(parts[1]) - 1]) return iso || '';
-            return Number(parts[2]) + ' ' + months[Number(parts[1]) - 1];
-        }
-        function demoPhoto(dream) {
-            var dreamId = dream && (dream.dream_id || dream.id);
-            if (!dreamId) return '';
-            return API_BASE_URL + '/dreams/' + encodeURIComponent(dreamId) + '/photo';
-        }
-        function demoHero(title, subtitle, imageUrl, demo) {
-            var img = imageUrl ? '<img class="feed-hero-img" alt="" src="' + escapeHtml(imageUrl) + '" onerror="this.remove()">' : '';
-            var sub = subtitle ? '<p>' + escapeHtml(subtitle) + '</p>' : '';
-            var badge = demo ? '<span class="feed-demo-badge">ДЕМО</span>' : '';
-            return '<div class="feed-hero">' + img + '<div class="feed-hero-shade"></div>' + badge + '<div class="feed-hero-copy"><h3>' + escapeHtml(title || '') + '</h3>' + sub + '</div></div>';
-        }
-        function feedStepState(step) {
-            if (!step) return 'unmarked';
-            if (step.state) return step.state;
-            if (step.completed) return 'done';
-            if (step.waived) return 'skipped';
-            return 'unmarked';
-        }
-        function demoStepRow(title, state, caption, comment) {
-            var done = state === 'done';
-            var note = caption || (state === 'unmarked' ? 'Нет отметки' : '');
-            var diaryComment = comment ? '<small class="feed-step-comment">' + escapeHtml(comment) + '</small>' : '';
-            return '<div class="feed-step"><span class="feed-tick ' + (done ? 'is-done' : 'is-open') + '">' + demoIcon(done ? 'check' : 'circle') + '</span><div><b>' + escapeHtml(title || 'Шаг') + '</b>' + (note ? '<small>' + escapeHtml(note) + '</small>' : '') + diaryComment + '</div></div>';
-        }
-        function demoBar(done, total) {
-            var width = total ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
-            return '<div class="feed-bar"><i style="width:' + width + '%"></i></div>';
-        }
-        function dreamCountWord(count) {
-            var number = Math.abs(Number(count) || 0);
-            var mod10 = number % 10;
-            var mod100 = number % 100;
-            if (mod10 === 1 && mod100 !== 11) return 'мечта';
-            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'мечты';
-            return 'мечт';
-        }
-        function dayFinaleStep(step) {
-            var state = feedStepState(step);
-            var kind = state === 'done' ? 'is-done' : (state === 'skipped' ? 'is-skipped' : 'is-open');
-            var comment = state === 'skipped' && typeof step.waiver_comment === 'string' && step.waiver_comment.trim()
-                ? '<p class="feed-step-comment">' + escapeHtml(step.waiver_comment) + '</p>' : '';
-            return '<div class="feed-step"><span class="feed-tick ' + kind + '">' + demoIcon(state === 'done' ? 'check' : 'circle') + '</span><div><b>' + escapeHtml((step && step.title) || 'Шаг') + '</b>' + comment + '</div></div>';
-        }
-        function dayFinaleSlide(post, summary) {
-            var payload = post.payload || {};
-            var dreams = payload.dreams || [];
-            var done = Number(summary && summary.done) || 0;
-            var total = Number(summary && summary.total) || 0;
-            var dreamCount = summary && summary.dreams != null ? Number(summary.dreams) : dreams.length;
-            var percent = total ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
-            var list = '<div class="feed-day-list">' + dreams.map(function(dream) {
-                return (dream.steps || []).map(dayFinaleStep).join('');
-            }).join('') + '</div>';
-            return '<div class="feed-slide feed-day-finale" style="--day-photo:url(\'' + escapeHtml(payload.image || '/assets/ui/feed-day-path.png') + '\')">'
-                + '<div class="feed-day-copy"><h3>' + escapeHtml(Number.isSafeInteger(payload.journey_day_number) && payload.journey_day_number > 0
-                    ? 'Мой ' + payload.journey_day_number + '-й день в пути' : 'Мой день в пути') + '</h3></div>'
-                + '<div class="feed-glass-row">'
-                + '<div class="feed-glass"><b>' + dreamCount + '</b><span>' + dreamCountWord(dreamCount) + '</span></div>'
-                + '<div class="feed-glass"><b>' + done + ' из ' + total + '</b><span>выполнено</span></div>'
-                + '<div class="feed-glass"><b>' + percent + '%</b><span>выполнения</span><div class="feed-glass-progress"><div class="feed-bar"><i style="width:' + percent + '%"></i></div></div></div>'
-                + '</div>'
-                + list
-                + '</div>';
-        }
-        function islandActivityLine(dream) {
-            var mark = dream && dream.island_activity;
-            if (!mark || mark.current == null || mark.delta == null) return '';
-            var delta = Number(mark.delta);
-            var sign = mark.sign || (delta > 0 ? '+' + delta : String(delta));
-            var cls = delta > 0 ? 'is-up' : 'is-flat';
-            return '<p class="feed-island-activity">На Острове ' + escapeHtml(String(mark.current)) + ' <span class="' + cls + '">(' + escapeHtml(String(sign)) + ')</span> ' + escapeHtml(mark.word || '') + ' сегодня</p>';
-        }
-        function demoSlides(post, demo) {
-            var payload = post.payload || {};
-            if (payload.carousel && Array.isArray(payload.slides)) {
-                return payload.slides.map(function(slide) {
-                    var image = slide.image ? '<img class="feed-hero-img" alt="" src="' + escapeHtml(slide.image) + '">' : '';
-                    var captionText = slide.caption ? escapeHtml(slide.caption) : '';
-                    var link = slide.link_url ? '<a href="' + escapeAttr(slide.link_url) + '" target="_blank" rel="noopener">' + escapeHtml(slide.link_label || slide.link_url) + '</a>' : '';
-                    var caption = (captionText || link) ? '<div class="feed-welcome-text">' + captionText + (captionText && link ? '<br>' : '') + link + '</div>' : '';
-                    return '<div class="feed-slide"><div class="feed-hero is-whole">' + image + '</div>' + (caption ? '<div class="feed-body feed-body-scroll">' + caption + '</div>' : '') + '</div>';
-                }).join('');
-            }
-            if (post.type === 'event' || post.type === 'achievement') {
-                var delta = Number(payload.delta || 0);
-                var diffClass = delta > 0 ? 'feed-diff' : 'feed-diff is-flat';
-                var percent = payload.percent == null ? '' : '<div class="feed-goal"><span>Цель: ' + escapeHtml(formatFeedMeasure(payload.target, payload.unit)) + '</span><b>' + escapeHtml(String(payload.percent)) + '%</b></div>';
-                var bar = payload.percent == null ? '' : '<div class="feed-bar"><i style="width:' + Math.max(0, Math.min(100, Number(payload.percent) || 0)) + '%"></i></div>';
-                return '<div class="feed-slide">' + demoHero(payload.title || 'Мечта', '', demoPhoto(payload), demo) + '<div class="feed-body feed-body-scroll"><div class="feed-delta"><div><span>Было</span>' + feedFitHtml(formatFeedMeasure(payload.old, payload.unit)) + '</div><span class="feed-arrow">→</span><div><span>Стало</span>' + feedFitHtml(formatFeedMeasure(payload.new, payload.unit)) + '</div><div class="' + diffClass + '"><span>Разница</span>' + feedFitHtml(formatFeedSigned(payload.delta, payload.unit)) + '</div></div>' + bar + percent + '</div></div>';
-            }
-            if (post.type === 'news') {
-                var people = '<div class="feed-stat">' + demoIcon('person') + '<div><b>' + escapeHtml(String(payload.residents)) + '</b> жителей <span class="feed-up">' + escapeHtml(demoSigned(payload.residents_delta)) + '</span></div></div>';
-                var dreams = '<div class="feed-stat">' + demoIcon('flag') + '<div><b>' + escapeHtml(String(payload.dreams)) + '</b> мечт <span class="feed-up">' + escapeHtml(demoSigned(payload.dreams_delta)) + '</span></div></div>';
-                return '<div class="feed-slide">' + demoHero(payload.title || 'Сегодня Остров стал больше', 'Наше сообщество растёт. Спасибо, что вы здесь.', '', demo) + '<div class="feed-body feed-body-scroll"><div class="feed-stats">' + people + dreams + '</div></div></div>';
-            }
-            var slides = (payload.dreams || []).map(function(dream) {
-                var steps = dream.steps || [];
-                var done = steps.filter(function(step) { return feedStepState(step) === 'done'; }).length;
-                var rows = steps.map(function(step) { return demoStepRow(step.title, feedStepState(step), '', step.comment); }).join('');
-                return '<div class="feed-slide">' + demoHero(dream.title || 'Мечта', '', demoPhoto(dream), demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + done + ' из ' + steps.length + ' выполнено</span></div>' + demoBar(done, steps.length) + islandActivityLine(dream) + '<div class="feed-steps">' + rows + '</div></div></div>';
-            });
-            var summary = payload.summary;
-            if (!summary || summary.total == null) {
-                var total = 0;
-                var doneAll = 0;
-                (payload.dreams || []).forEach(function(dream) {
-                    (dream.steps || []).forEach(function(step) {
-                        total += 1;
-                        if (feedStepState(step) === 'done') doneAll += 1;
-                    });
-                });
-                summary = { done: doneAll, total: total };
-            }
-            slides.push(dayFinaleSlide(post, summary));
-            return slides.join('');
         }
         function renderDemoFeed(data) {
             var host = document.getElementById('island-feed');
@@ -15165,6 +14794,27 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     host.innerHTML = '<header class="feed-author">' + avatar + '<h2>' + escapeHtml(data.name) + '</h2></header>' + data.dreams.map(function(dream) {
                         return demoHero(dream.title, '', demoPhoto(dream), false);
                     }).join('');
+                    lightenPublicMedia(host);
+                    if (publicIslandImages) publicIslandImages.disconnect();
+                    publicIslandImages = new IntersectionObserver(function(entries, observer) {
+                        entries.forEach(function(entry) {
+                            if (!entry.isIntersecting) return;
+                            entry.target.querySelectorAll('img[data-feed-src]').forEach(function(img) {
+                                img.src = img.dataset.feedSrc;
+                                img.removeAttribute('data-feed-src');
+                            });
+                            observer.unobserve(entry.target);
+                        });
+                    }, {root: host, threshold: 0.15});
+                    host.querySelectorAll('.feed-hero').forEach(function(hero, index) {
+                        hero.querySelectorAll('img').forEach(function(img) { img.loading = 'lazy'; img.decoding = 'async'; });
+                        if (index < 2) return;
+                        hero.querySelectorAll('img[src]').forEach(function(img) {
+                            img.dataset.feedSrc = img.getAttribute('src');
+                            img.removeAttribute('src');
+                        });
+                        publicIslandImages.observe(hero);
+                    });
                     return;
                 }
                 if (!direction) host.replaceChildren();
@@ -15173,18 +14823,21 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 page.innerHTML = renderFeedCards(data.posts, false)
                     .replaceAll('/assets/ui/feed-day-path.png', '/assets/ui/feed-day-path-mobile.webp')
                     .replaceAll('<img ', '<img loading="lazy" decoding="async" ');
+                lightenPublicMedia(page);
                 var cards = page.querySelectorAll('.feed-post');
                 if (!direction && publicIslandImages) publicIslandImages.disconnect();
                 if (!direction || !publicIslandImages) publicIslandImages = new IntersectionObserver(function(entries, observer) {
                     entries.forEach(function(entry) {
                         if (!entry.isIntersecting) return;
+                        restorePublicBackground(entry.target);
+                        entry.target.querySelectorAll('[data-public-style]').forEach(restorePublicBackground);
                         entry.target.querySelectorAll('img[data-feed-src]').forEach(function(img) {
                             img.src = img.dataset.feedSrc;
                             img.removeAttribute('data-feed-src');
                         });
                         observer.unobserve(entry.target);
                     });
-                }, {root: host, threshold: 0.15});
+                }, {root: host, rootMargin: '120px 0px', threshold: 0.01});
                 cards.forEach(function(card, index) {
                     card.dataset.feedPostId = data.posts[index].id;
                     if (!direction && (kind === 'post' ? String(data.posts[index].id) === id : index === 0)) return;
@@ -15192,6 +14845,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                         img.dataset.feedSrc = img.getAttribute('src');
                         img.removeAttribute('src');
                     });
+                    parkPublicBackground(card);
+                    card.querySelectorAll('[style]').forEach(parkPublicBackground);
                     publicIslandImages.observe(card);
                 });
                 var previousHeight = host.scrollHeight;
@@ -15223,14 +14878,72 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (host.clientHeight) host.style.setProperty('--public-feed-height', host.clientHeight + 'px');
         });
 
+        function publicLightUrl(url, view) {
+            if (!url || url.indexOf('view=') !== -1 || url.indexOf('data:') === 0 || url.indexOf('blob:') === 0) return url;
+            var next = url.indexOf('/media/') !== -1 ? url.replace('/media/', '/public-media/') : url;
+            return next + (next.indexOf('?') >= 0 ? '&' : '?') + 'view=' + (view || 'card');
+        }
+        function lightenPublicMedia(root) {
+            root.querySelectorAll('img[src]').forEach(function(img) {
+                var src = img.getAttribute('src');
+                if (!src) return;
+                var avatar = img.classList.contains('feed-avatar') || !!(img.closest && img.closest('.tz-celebration-helper'));
+                img.setAttribute('src', publicLightUrl(src, avatar ? 'avatar' : 'card'));
+            });
+            root.querySelectorAll('[style]').forEach(function(el) {
+                var style = el.getAttribute('style');
+                if (!style || style.indexOf('url(') === -1) return;
+                el.setAttribute('style', style.replace(/url\((['"]?)([^'")]+)\1\)/g, function(_, quote, url) {
+                    return 'url(' + quote + publicLightUrl(url, 'card') + quote + ')';
+                }));
+            });
+        }
+        function parkPublicBackground(el) {
+            var style = el.getAttribute('style') || '';
+            if (style.indexOf('url(') === -1 || el.hasAttribute('data-public-style')) return;
+            el.setAttribute('data-public-style', style);
+            el.setAttribute('style', style.replace(/url\((['"]?)([^'")]+)\1\)/g, 'none'));
+        }
+        function restorePublicBackground(el) {
+            var style = el.getAttribute('data-public-style');
+            if (!style) return;
+            el.setAttribute('style', style);
+            el.removeAttribute('data-public-style');
+        }
+
         function reactPublicIsland(button) {
             return sendFeedReaction(button, function() { openPublicIslandAuth('register'); });
         }
 
-        if (isPublicIsland()) initPublicIsland();
-        else loadLandingStats();
+        window.bootPublicIsland = function() {
+            if (window.__publicIslandBooted) return;
+            window.__publicIslandBooted = true;
+            if (isPublicIsland()) initPublicIsland();
+        };
+        if (!isPublicIsland()) loadLandingStats();
+        if (isPublicIsland()) {
+            setTimeout(function() {
+                if (!window.__publicIslandBooted && window.bootPublicIsland) window.bootPublicIsland();
+            }, 4000);
+        }
+        document.querySelectorAll('img[data-late-src]').forEach(function(img) {
+            var showLate = new IntersectionObserver(function(entries, observer) {
+                entries.forEach(function(entry) {
+                    if (!entry.isIntersecting) return;
+                    if (img.dataset.lateSrc) {
+                        img.src = img.dataset.lateSrc;
+                        img.removeAttribute('data-late-src');
+                    }
+                    observer.disconnect();
+                });
+            });
+            showLate.observe(img);
+        });
         (async function tryRestoreUser() {
             if (isPublicIsland()) return;
+            if (/[?&]create=1\b/.test(location.search || '')) {
+                try { sessionStorage.setItem('island_public_create', '1'); } catch (eCreate) {}
+            }
             var saved = null;
             try { saved = localStorage.getItem('savedUser'); } catch (e) { return; }
             if (!saved) {
@@ -15244,6 +14957,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     sessionStorage.removeItem('island_open_login');
                 } catch (e2) {}
                 if (needLogin && typeof showLoginForm === 'function') showLoginForm();
+                if (/[?&]register=1\b/.test(location.search || '') && typeof showRegisterForm === 'function') showRegisterForm();
                 return;
             }
             try {
@@ -15318,6 +15032,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=515"></script>
+<script src="/assets/ui/fulfillment.js?v=531" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
 </body>
 </html>

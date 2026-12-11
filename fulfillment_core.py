@@ -5,9 +5,12 @@ fictional owner confirmations. All new writes require a real owner session.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import json
 import os
+import re
 import shutil
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -19,6 +22,45 @@ from psycopg2.extras import Json
 MOSCOW = ZoneInfo('Europe/Moscow')
 PUBLICATION_LOCK = 9009009
 ROOT = Path(__file__).resolve().parent
+
+# The fulfillment photo is deliberately request-scoped.  It is never written
+# to dreams_log: when a post is not created (declined, private or over quota),
+# no photo file is created either.
+FULFILLMENT_PHOTO_MAX_BYTES = 8 * 1024 * 1024
+FULFILLMENT_PHOTO_DATA_URL_RE = re.compile(
+    r"^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$",
+    re.IGNORECASE,
+)
+
+
+def decode_fulfillment_photo(data_url):
+    """Validate and decode one browser data URL without persisting it."""
+    if not data_url:
+        return None
+    if not isinstance(data_url, str) or len(data_url) > 12_000_000:
+        raise HTTPException(422, 'Фото слишком большое')
+    match = FULFILLMENT_PHOTO_DATA_URL_RE.fullmatch(data_url.strip())
+    if not match:
+        raise HTTPException(422, 'Разрешены только JPG, PNG и WEBP')
+    try:
+        content = base64.b64decode(match.group(2), validate=True)
+    except (ValueError, binascii.Error):
+        raise HTTPException(422, 'Не удалось прочитать фото')
+    if not content or len(content) > FULFILLMENT_PHOTO_MAX_BYTES:
+        raise HTTPException(422, 'Фото должно быть не больше 8 МБ')
+    mime = match.group(1).lower()
+    if mime == 'image/jpeg':
+        valid = content.startswith(b'\xff\xd8\xff')
+        ext = '.jpg'
+    elif mime == 'image/png':
+        valid = content.startswith(b'\x89PNG\r\n\x1a\n')
+        ext = '.png'
+    else:
+        valid = len(content) >= 12 and content[:4] == b'RIFF' and content[8:12] == b'WEBP'
+        ext = '.webp'
+    if not valid:
+        raise HTTPException(422, 'Содержимое фото не соответствует его формату')
+    return content, ext
 
 
 def writes_enabled():
@@ -81,16 +123,22 @@ def public_help_snapshot(cur, user_id):
     return {key:totals[key] for key in ('dreams','residents')}
 
 
-def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, private_thanks, publish, external_help=False):
+def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, external_helpers=None, private_thanks, publish, external_help=False):
     require_writes()
     require_active_schema(cur)
     if fulfilled_on > datetime.now(MOSCOW).date():
         raise HTTPException(422, 'Дата исполнения не может быть в будущем')
     helpers = sorted(set(helpers))
+    external_helpers = [str(name or '').strip() for name in (external_helpers or []) if str(name or '').strip()]
+    if len(external_helpers) > 20 or any(len(name) > 120 for name in external_helpers):
+        raise HTTPException(422, 'Слишком много внешних помощников или слишком длинное имя')
+    # Manual names are deliberately stored as text only. Never resolve them
+    # against users: registered helpers use helper_ids exclusively.
     external_help = bool(external_help or private_thanks.strip())
     if owner_id in helpers:
         raise HTTPException(422, 'Владелец не может быть собственным помощником')
     values = {'dream_id': dream_id, 'date': fulfilled_on.isoformat(), 'helpers': helpers,
+              'external_helpers': external_helpers,
               'thanks': private_thanks.strip(), 'external_help': external_help, 'publish': bool(publish)}
     fingerprint = hashlib.sha256(json.dumps(values, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     # The same UUID can arrive concurrently even with a different dream_id.
@@ -109,9 +157,9 @@ def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, priv
         if {r['id'] for r in cur.fetchall()} != set(helpers):
             raise HTTPException(422, 'Помощник не найден')
     cur.execute('''INSERT INTO dreams_log(dream_id,date,fulfilled_by_user_id,owner_id,confirmed_at,
-                   request_key,request_hash,private_thanks,external_help,source)
-                   VALUES(%s,%s,%s,%s,clock_timestamp(),%s,%s,%s,%s,'owner_confirmed') RETURNING id''',
-                (dream_id,fulfilled_on,owner_id,owner_id,str(request_key),fingerprint,private_thanks.strip() or None,external_help))
+               request_key,request_hash,private_thanks,external_help,external_helpers,source)
+               VALUES(%s,%s,%s,%s,clock_timestamp(),%s,%s,%s,%s,%s,'owner_confirmed') RETURNING id''',
+            (dream_id,fulfilled_on,owner_id,owner_id,str(request_key),fingerprint,private_thanks.strip() or None,external_help,external_helpers or None))
     event_id = cur.fetchone()['id']
     for helper in helpers:
         cur.execute('INSERT INTO dream_fulfillment_helpers(fulfillment_id,user_id) VALUES(%s,%s)', (event_id,helper))
@@ -148,12 +196,36 @@ def snapshot_photo(cur, post_id, dream_id, stored_path):
     return f'/feed/posts/{post_id}/photos/{dream_id}'
 
 
+def snapshot_uploaded_photo(cur, post_id, dream_id, data_url):
+    """Create a publication-owned snapshot from a request-only photo."""
+    decoded = decode_fulfillment_photo(data_url)
+    if not decoded:
+        return None
+    content, ext = decoded
+    digest = hashlib.sha256(content).hexdigest()
+    relative = f'feed/{digest}{ext}'
+    target = ROOT / 'private_media' / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    created = False
+    try:
+        if not target.exists():
+            target.write_bytes(content)
+            created = True
+        cur.execute('''UPDATE feed_posts SET media_snapshot=jsonb_set(media_snapshot,ARRAY[%s],to_jsonb(%s::text))
+                       WHERE id=%s''', (str(dream_id), relative, post_id))
+    except Exception:
+        if created:
+            target.unlink(missing_ok=True)
+        raise
+    return f'/feed/posts/{post_id}/photos/{dream_id}'
+
+
 def publication_day(cur):
     cur.execute("SELECT (clock_timestamp() AT TIME ZONE 'Europe/Moscow')::date AS day")
     return cur.fetchone()['day']
 
 
-def publish_fulfillment(cur, event_id, owner_id):
+def publish_fulfillment(cur, event_id, owner_id, photo_data=None):
     """A fresh transaction: event is committed before publication is attempted.
 
     A single advisory lock serializes actual posts across owners and midnight.
@@ -187,7 +259,10 @@ def publish_fulfillment(cur, event_id, owner_id):
                    VALUES(%s,'fulfillment',%s,'published',%s,%s,%s,clock_timestamp()) RETURNING id''',
                 (owner_id,today,Json(payload),event_id,event['dream_id']))
     post_id=cur.fetchone()['id']
-    snapshot_photo(cur,post_id,event['dream_id'],event['image_url'])
+    if photo_data:
+        snapshot_uploaded_photo(cur,post_id,event['dream_id'],photo_data)
+    else:
+        snapshot_photo(cur,post_id,event['dream_id'],event['image_url'])
     return {'status':'published','post_id':post_id,'already':False}
 
 

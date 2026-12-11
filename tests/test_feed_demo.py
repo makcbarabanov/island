@@ -40,7 +40,8 @@ def test_reactions_are_independent():
     page = Path("index.html").read_text(encoding="utf-8")
     assert "Листайте вбок" not in page
     assert "feed-swipe-hint" not in page
-    assert ".feed-carousel { display: flex; gap: 8px;" in page
+    cards_css = Path("assets/ui/feed-cards.css").read_text(encoding="utf-8")
+    assert ".feed-carousel { display: flex; gap: 8px;" in cards_css
     assert "formatShowcasePrice" in page
     assert "' млн'" in page
     assert "feed_demo_reactions_reaction_check" in sql

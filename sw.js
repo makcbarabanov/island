@@ -42,12 +42,14 @@ self.addEventListener("fetch", function (event) {
   var req = event.request;
   if (req.method !== "GET") return;
 
-  // HTML / навигация: только сеть; в кэш — свежая копия для офлайна; при ошибке — запасной кэш.
+  // HTML / навигация: только сеть; в кэш кабинета — свежая копия для офлайна; при ошибке — запасной кэш.
   if (isHtmlNavigation(req)) {
+    var navPath = new URL(req.url).pathname;
+    var cabinetNav = navPath === "/" || navPath === "/index.html";
     event.respondWith(
       fetch(req)
         .then(function (res) {
-          if (res && res.ok) {
+          if (cabinetNav && res && res.ok) {
             var copy = res.clone();
             caches.open(CACHE).then(function (cache) {
               cache.put("/index.html", copy).catch(function () {});
@@ -56,6 +58,7 @@ self.addEventListener("fetch", function (event) {
           return res;
         })
         .catch(function () {
+          if (!cabinetNav) return caches.match(req);
           return caches.match("/index.html").then(function (hit) {
             return hit || caches.match(req);
           });

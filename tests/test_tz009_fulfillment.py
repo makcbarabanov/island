@@ -207,9 +207,9 @@ def test_failure_keep_future_and_no_duplicate(people):
     assert sql('SELECT count(*) AS n FROM dream_status_events WHERE dream_id=%s',(did,))['n']==1
 
 
-def test_completed_cannot_fail_even_after_return_to_plan(people):
+def test_completed_cannot_return_to_plan_or_fail(people):
     owner=people[0];did=dream(owner);confirmation(owner,did,dict(body(),publish=False))
-    assert call(owner,'PATCH',f'/dreams/{did}?user_id={owner}',{'status_id':1}).status_code==200
+    assert call(owner,'PATCH',f'/dreams/{did}?user_id={owner}',{'status_id':1}).status_code==409
     assert call(owner,'POST',f'/dreams/{did}/failure',{'cancel_future':True}).status_code==409
     failed_id=sql("SELECT id FROM dreams_statuses WHERE code='failed'")['id']
     assert call(owner,'PATCH',f'/dreams/{did}?user_id={owner}',{'status_id':failed_id}).status_code==409
@@ -226,7 +226,8 @@ def test_owner_only_and_legacy_bypasses_closed(people):
 
 
 def test_publication_failure_keeps_committed_event(people,monkeypatch):
-    owner=people[0];did=dream(owner);p=body()
+    owner,helper,_=people;did=dream(owner);p=body()
+    p.update(helper_ids=[helper],external_helpers=['Друг вне Острова'],private_thanks='Спасибо за поддержку',external_help=True)
     def fail(*args):raise RuntimeError('simulated INSERT failure')
     with monkeypatch.context() as m:
         m.setattr(core,'publish_fulfillment',fail)
@@ -235,6 +236,10 @@ def test_publication_failure_keeps_committed_event(people,monkeypatch):
     assert sql('SELECT status_id FROM dreams WHERE id=%s',(did,))['status_id']==3
     second=confirmation(owner,did,p)
     assert second['fulfillment_id']==first['fulfillment_id'] and second['publication']['status']=='published'
+    assert sql('SELECT count(*) AS n FROM dreams_log WHERE dream_id=%s',(did,))['n']==1
+    assert sql('SELECT count(*) AS n FROM dream_fulfillment_helpers WHERE fulfillment_id=%s',(first['fulfillment_id'],))['n']==1
+    assert sql('SELECT external_helpers,private_thanks FROM dreams_log WHERE id=%s',(first['fulfillment_id'],))=={'external_helpers':['Друг вне Острова'],'private_thanks':'Спасибо за поддержку'}
+    assert sql('SELECT count(*) AS n FROM feed_posts WHERE fulfillment_id=%s',(first['fulfillment_id'],))['n']==1
 
 
 def test_failed_insert_transaction_does_not_consume_quota(people,monkeypatch):
@@ -246,6 +251,15 @@ def test_failed_insert_transaction_does_not_consume_quota(people,monkeypatch):
     assert result['publication']['status']=='pending'
     assert sql('SELECT count(*) AS n FROM feed_posts WHERE user_id=%s',(owner,))['n']==0
     assert all(confirmation(owner,dream(owner))['publication']['status']=='published' for _ in range(3))
+
+
+def test_invalid_photo_is_rejected_before_fulfillment_is_created(people):
+    owner=people[0];did=dream(owner);p=body()
+    p['photo_data']='data:image/png;base64,bm90LWEtaW1hZ2U='
+    response=call(owner,'POST',f'/dreams/{did}/fulfillments',p)
+    assert response.status_code==422
+    assert sql('SELECT count(*) AS n FROM dreams_log WHERE dream_id=%s',(did,))['n']==0
+    assert sql('SELECT count(*) AS n FROM feed_posts WHERE fulfillment_dream_id=%s',(did,))['n']==0
 
 
 def test_midnight_new_quota_and_confirmation_calendar(people,monkeypatch):

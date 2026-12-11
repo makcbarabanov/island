@@ -23,7 +23,7 @@ from psycopg2 import pool
 from psycopg2.extras import RealDictCursor, Json, execute_values
 from fastapi import FastAPI, HTTPException, File, UploadFile, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, JSONResponse, PlainTextResponse, Response, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 from typing import Optional, List, Literal, Tuple
@@ -74,6 +74,9 @@ from resident_activity import (
     series_done_kind,
     step_mark_kind,
 )
+from html import escape as html_escape
+from public_media import light_file
+from starlette.middleware.gzip import GZipMiddleware
 
 # bcrypt принимает пароль не длиннее 72 байт; длинные обрезаем, чтобы не было 500 при входе/регистрации
 def _step_title_series_key(title: Optional[str]) -> str:
@@ -478,9 +481,36 @@ app.add_middleware(
     allow_methods=["*"], # Разрешить любые методы
     allow_headers=["*"], # Разрешить любые заголовки
 )
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
+
+@app.middleware("http")
+async def public_resource_headers(request: Request, call_next):
+    view = request.query_params.get("view")
+    if request.method == "GET" and request.url.path.startswith("/media/derived/"):
+        return PlainTextResponse("Not Found", status_code=404)
+    if request.method == "GET" and view in ("card", "avatar", "feed"):
+        prepared = _public_image_file(request, view)
+        if prepared is not None:
+            return prepared
+    response = await call_next(request)
+    path = request.url.path
+    if (
+        response.status_code == 200
+        and "cache-control" not in response.headers
+        and path.endswith((".css", ".js", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico"))
+        and path.startswith(("/assets/ui/", "/assets/icons/", "/media/", "/tim/", "/examples/"))
+    ):
+        response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
 # -------------------------------
 
 # Пул соединений с БД (Connection Pool) — переиспользуем соединения вместо создания нового на каждый запрос
+# Один процесс uvicorn. У PostgreSQL max_connections=25 и 3 места reserved для суперпользователя,
+# обычным ролям доступны 22 слота. Их же делят другие базы того же кластера (wallet, bookhub_prod, kikas),
+# служебные подключения и короткое пересечение при перезапуске приложения.
+# 8 соединений на процесс оставляют запас остальным клиентам и не превышают лимит кластера.
+DB_POOL_MAX = 8
 db_pool = None
 
 def _db_conn_kwargs():
@@ -524,7 +554,7 @@ def startup_event():
             conn_kw = _db_conn_kwargs()
             db_pool = psycopg2.pool.ThreadedConnectionPool(
                 minconn=1,
-                maxconn=30,
+                maxconn=DB_POOL_MAX,
                 **conn_kw,
             )
             # Политика дневника: успешные отметки шагов не храним в events (только рефлексия/комментарии).
@@ -1481,21 +1511,51 @@ def _ensure_resident_activity_epoch():
         _return_conn(conn)
 
 
+def _log_db_failure(action: str, exc: Exception, dream_id: Optional[int] = None, user_id: Optional[int] = None) -> None:
+    """Пишет тип и короткое сообщение ошибки. Пароли, cookie и тела запросов не записываются."""
+    message = " ".join(str(exc).split())[:240]
+    lowered = message.lower()
+    if any(token in lowered for token in ("password", "passwd", "secret", "cookie", "token", "authorization")):
+        message = type(exc).__name__
+    app_logger.error(
+        "%s failed dream_id=%s user_id=%s %s: %s",
+        action,
+        dream_id,
+        user_id,
+        type(exc).__name__,
+        message,
+    )
+
+
+def _get_pooled_connection():
+    """Берёт соединение из пула. Если пул занят, ждёт свободное место до 2 секунд."""
+    deadline = time.time() + 2.0
+    while True:
+        try:
+            return db_pool.getconn()
+        except pool.PoolError:
+            if time.time() >= deadline:
+                raise
+            time.sleep(0.05)
+
+
 def get_db_connection():
     """Берёт соединение из пула. Валидирует его (SELECT 1); при SSL/connection closed — отбрасывает и повторяет до 3 раз."""
     if db_pool is None:
         return _connect_with_retry()
     for attempt in range(3):
-        conn = db_pool.getconn()
+        conn = None
         try:
+            conn = _get_pooled_connection()
             with conn.cursor() as cur:
                 cur.execute("SELECT 1")
             return conn
         except OperationalError as e:
-            try:
-                db_pool.putconn(conn, close=True)
-            except Exception:
-                pass
+            if conn is not None:
+                try:
+                    db_pool.putconn(conn, close=True)
+                except Exception:
+                    pass
             if attempt < 2 and ("SSL" in str(e) or "closed" in str(e).lower() or "connection" in str(e).lower()):
                 time.sleep(0.5 * (attempt + 1))
                 continue
@@ -1580,10 +1640,306 @@ def _to_bool_flag(value: Optional[bool], default: bool) -> bool:
         return default
     return bool(value)
 
-@app.get("/", response_class=FileResponse)
-def root_page():
+def _share_origin(request: Request) -> str:
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or "islanddream.ru"
+    proto = request.headers.get("x-forwarded-proto") or "https"
+    return f"{proto}://{host.split(',')[0].strip()}"
+
+
+def _share_abs(request: Request, path: str) -> str:
+    if path.startswith("http://") or path.startswith("https://"):
+        return path
+    if not path.startswith("/"):
+        path = "/" + path
+    return _share_origin(request) + path
+
+
+def _share_clip(text: str, limit: int = 180) -> str:
+    clean = " ".join(str(text or "").split())
+    if len(clean) <= limit:
+        return clean
+    return clean[: limit - 1].rstrip() + "…"
+
+
+def _share_default(request: Request) -> dict:
+    return {
+        "title": "Остров исполнения желаний",
+        "description": "Социальная сеть, где мечты превращаются в шаги и поддержку жителей Острова.",
+        "image": _share_abs(request, "/assets/icons/icon-512.png"),
+        "url": _share_abs(request, request.url.path),
+        "type": "website",
+    }
+
+
+def _share_post_image(post: dict) -> str:
+    payload = post.get("payload") or {}
+    for key in ("image", "photo_url", "single_image"):
+        value = payload.get(key)
+        if isinstance(value, str) and value.startswith("/"):
+            return value
+    for dream in payload.get("dreams") or []:
+        value = dream.get("photo_url") if isinstance(dream, dict) else None
+        if isinstance(value, str) and value.startswith("/"):
+            return value
+    avatar = post.get("avatar_path")
+    if avatar:
+        return "/media/" + str(avatar).lstrip("/")
+    return "/assets/icons/icon-512.png"
+
+
+def _share_meta(request: Request, kind: str, item_id: Optional[int]) -> dict:
+    meta = _share_default(request)
+    if kind == "feed":
+        meta["title"] = "Лента Острова"
+        meta["description"] = "Открытые публикации жителей Острова: мечты, шаги и поддержка."
+        return meta
+    if kind not in ("post", "resident") or not item_id:
+        return meta
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            if kind == "post":
+                posts, _ = list_visible_posts(cur, None, public=True, post_id=item_id)
+                if not posts:
+                    return meta
+                post = posts[0]
+                payload = post.get("payload") or {}
+                author = post.get("author") or "Житель Острова"
+                title = payload.get("title") or payload.get("kind") or payload.get("author")
+                if not title and payload.get("dreams"):
+                    title = (payload["dreams"][0] or {}).get("title")
+                meta["title"] = _share_clip(f"{author}: {title}" if title else str(author), 90)
+                if post.get("type") == "fulfillment" and payload.get("title"):
+                    meta["description"] = _share_clip("Мечта сбылась. " + str(payload.get("title")))
+                elif payload.get("text"):
+                    meta["description"] = _share_clip(payload.get("text"))
+                else:
+                    meta["description"] = _share_clip(f"Публикация {author} на Острове.")
+                image = _share_post_image(post)
+                if image.startswith("/media/"):
+                    image = "/public-media/" + image[len("/media/"):]
+                sep = "&" if "?" in image else "?"
+                meta["image"] = _share_abs(request, image + sep + "view=card")
+                meta["type"] = "article"
+            else:
+                cur.execute(
+                    """
+                    SELECT u.name, u.surname, u.avatar_path
+                    FROM users u
+                    WHERE u.id = %s
+                      AND EXISTS (
+                        SELECT 1 FROM dreams d
+                        WHERE d.user_id = u.id AND d.is_public IS TRUE
+                          AND COALESCE(d.archived, false) = false
+                          AND d.rule_code IS DISTINCT FROM 'diary_journal'
+                      )
+                    """,
+                    (item_id,),
+                )
+                author = cur.fetchone()
+                if not author:
+                    return meta
+                name = " ".join(filter(None, (author.get("name"), author.get("surname")))) or "Житель Острова"
+                meta["title"] = _share_clip(name, 90)
+                meta["description"] = _share_clip(f"Открытые мечты жителя Острова: {name}.")
+                if author.get("avatar_path"):
+                    meta["image"] = _share_abs(
+                        request,
+                        "/public-media/" + str(author["avatar_path"]).lstrip("/") + "?view=card",
+                    )
+                meta["type"] = "profile"
+        conn.rollback()
+    except Exception:
+        if conn is not None:
+            conn.rollback()
+        return _share_default(request)
+    finally:
+        if conn is not None:
+            _return_conn(conn)
+    return meta
+
+
+def _inject_share_meta(html: str, meta: dict) -> str:
+    title = html_escape(meta["title"])
+    description = html_escape(meta["description"])
+    image = html_escape(meta["image"])
+    url = html_escape(meta["url"])
+    kind = html_escape(meta.get("type") or "website")
+    tags = (
+        f"<title>{title}</title>\n"
+        f'    <meta name="description" content="{description}">\n'
+        f'    <meta property="og:site_name" content="Остров">\n'
+        f'    <meta property="og:type" content="{kind}">\n'
+        f'    <meta property="og:title" content="{title}">\n'
+        f'    <meta property="og:description" content="{description}">\n'
+        f'    <meta property="og:image" content="{image}">\n'
+        f'    <meta property="og:url" content="{url}">\n'
+        f'    <meta name="twitter:card" content="summary_large_image">\n'
+        f'    <meta name="twitter:title" content="{title}">\n'
+        f'    <meta name="twitter:description" content="{description}">\n'
+        f'    <meta name="twitter:image" content="{image}">\n'
+    )
+    html = html.replace("<title>Личный кабинет ОСТРОВ</title>", tags, 1)
+    noscript = (
+        f'<noscript><h1>{title}</h1><p>{description}</p>'
+        f'<img src="{image}" alt="{title}"></noscript>'
+    )
+    return html.replace("<body>", "<body>\n    " + noscript, 1)
+
+
+def _share_html(request: Request, kind: str = "home", item_id: Optional[int] = None) -> HTMLResponse:
+    html = (Path(__file__).parent / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(_inject_share_meta(html, _share_meta(request, kind, item_id)), headers=_HTML_NO_CACHE)
+
+
+def _public_post_light_html(request: Request, post_id: int) -> HTMLResponse:
+    """Лёгкая страница одной публикации для гостя. Данные те же, что у публичной ленты."""
+    status = 200
+    data = {"posts": [], "next_before": None, "next_after": None, "signed_in": False}
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            selected, _ = list_visible_posts(cur, None, public=True, post_id=post_id)
+            if not selected:
+                status = 404
+            else:
+                newer, next_after = list_visible_posts(cur, None, public=True, after=post_id)
+                older, next_before = list_visible_posts(cur, None, public=True, before=post_id)
+                data = {
+                    "posts": newer + selected + older,
+                    "next_before": next_before,
+                    "next_after": next_after,
+                    "signed_in": False,
+                }
+        conn.rollback()
+    except Exception:
+        if conn is not None:
+            conn.rollback()
+        status = 404
+        data = {"posts": [], "next_before": None, "next_after": None, "signed_in": False}
+    finally:
+        if conn is not None:
+            _return_conn(conn)
+    html = (Path(__file__).parent / "assets" / "ui" / "public-post.html").read_text(encoding="utf-8")
+    preload = ""
+    if status == 200 and data["posts"]:
+        chosen = next((post for post in data["posts"] if post.get("id") == post_id), data["posts"][0])
+        image = _share_post_image(chosen)
+        if image.startswith("/media/"):
+            image = "/public-media/" + image[len("/media/"):]
+        sep = "&" if "?" in image else "?"
+        preload = '<link rel="preload" as="image" href="' + html_escape(image + sep + "view=feed") + '">'
+    payload = json.dumps(data, ensure_ascii=False, default=str).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    html = (
+        html.replace("{{POST_ID}}", str(int(post_id)))
+        .replace("{{PAGE_STATE}}", "ok" if status == 200 else "unavailable")
+        .replace("{{PRELOAD}}", preload)
+        .replace("{{POST_JSON}}", payload)
+    )
+    return HTMLResponse(_inject_share_meta(html, _share_meta(request, "post", post_id)), status_code=status, headers=_HTML_NO_CACHE)
+
+
+def _public_image_file(request: Request, view: str, path: Optional[str] = None):
+    path = path or request.url.path
+    source = None
+    cache = "private, max-age=300"
+    conn = None
+    try:
+        if path.startswith("/media/avatars/") and "/" not in path[len("/media/avatars/"):]:
+            source = (MEDIA_DIR / path[len("/media/"):]).resolve()
+            if not source.is_relative_to((MEDIA_DIR / "avatars").resolve()) or not source.is_file():
+                return None
+            cache = "public, max-age=300"
+        elif path.startswith("/media/") and path.count("/") >= 2:
+            source = (MEDIA_DIR / path[len("/media/"):]).resolve()
+            if not source.is_relative_to(MEDIA_DIR.resolve()) or not source.is_file():
+                return None
+            cache = "public, max-age=86400"
+        elif path.startswith("/assets/ui/") and path.count("/") == 3:
+            source = (ASSETS_UI_DIR / path[len("/assets/ui/"):]).resolve()
+            if not source.is_relative_to(ASSETS_UI_DIR.resolve()) or not source.is_file():
+                return None
+            cache = "public, max-age=86400"
+        elif path.startswith("/assets/icons/") and path.count("/") == 3:
+            source = (ASSETS_ICONS_DIR / path[len("/assets/icons/"):]).resolve()
+            if not source.is_relative_to(ASSETS_ICONS_DIR.resolve()) or not source.is_file():
+                return None
+            cache = "public, max-age=86400"
+        elif path.startswith("/dreams/") and path.endswith("/photo"):
+            parts = path.strip("/").split("/")
+            if len(parts) != 3 or not parts[1].isdigit():
+                return None
+            dream_id = int(parts[1])
+            conn = get_db_connection()
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    "SELECT user_id, is_public, image_url FROM dreams WHERE id = %s AND deleted_at IS NULL",
+                    (dream_id,),
+                )
+                dream = cur.fetchone()
+                if not dream or not dream.get("image_url"):
+                    return None
+                is_public = dream.get("is_public") is not False
+                if not is_public:
+                    actor_id = _session_user_id(request, required=False)
+                    if not actor_id or not _can_view_lk(cur, int(actor_id), int(dream["user_id"])):
+                        return None
+                    cache = "private, no-store, max-age=0"
+                source = _dream_photo_file(dream.get("image_url"))
+                if source is None or not source.is_file():
+                    return None
+        elif path.startswith("/feed/posts/") and "/photos/" in path:
+            parts = path.strip("/").split("/")
+            if len(parts) != 5 or not parts[2].isdigit() or not parts[4].isdigit():
+                return None
+            post_id, dream_id = int(parts[2]), int(parts[4])
+            conn = get_db_connection()
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """SELECT f.media_snapshot, f.retained_dream_ids, d.is_public
+                       FROM feed_posts f JOIN dreams d ON d.id = %s
+                       WHERE f.id = %s AND f.status = 'published'""",
+                    (dream_id, post_id),
+                )
+                row = cur.fetchone()
+                if not row or not (row["is_public"] is True or dream_id in (row["retained_dream_ids"] or [])):
+                    return None
+                relative = (row["media_snapshot"] or {}).get(str(dream_id), "")
+                source = (PRIVATE_MEDIA_DIR / relative).resolve()
+                if not relative.startswith("feed/") or not source.is_relative_to(PRIVATE_MEDIA_DIR.resolve()) or not source.is_file():
+                    return None
+        else:
+            return None
+        derived = light_file(PRIVATE_MEDIA_DIR / "derived", Path(source), view)
+        media = "image/webp" if derived.suffix == ".webp" else None
+        return FileResponse(derived, media_type=media, headers={"Cache-Control": cache})
+    except HTTPException:
+        return None
+    except Exception:
+        return None
+    finally:
+        if conn is not None:
+            _return_conn(conn)
+
+
+@app.get("/public-media/{file_path:path}", include_in_schema=False)
+def public_media_light(file_path: str, request: Request):
+    """Облегчённая копия файла из /media/. Сам /media/ на проде отдаёт nginx и не видит параметр view."""
+    view = request.query_params.get("view")
+    if view not in ("card", "avatar", "feed") or ".." in file_path.split("/"):
+        raise HTTPException(status_code=404, detail="Изображение не найдено")
+    prepared = _public_image_file(request, view, "/media/" + file_path.lstrip("/"))
+    if prepared is None:
+        raise HTTPException(status_code=404, detail="Изображение не найдено")
+    return prepared
+
+
+@app.get("/", response_class=HTMLResponse)
+def root_page(request: Request):
     """Корень — личный кабинет"""
-    return FileResponse(Path(__file__).parent / "index.html", headers=_HTML_NO_CACHE)
+    return _share_html(request, "home")
 
 
 @app.get("/dreams.html", response_class=FileResponse)
@@ -1600,17 +1956,27 @@ def admin_page():
 def admin_page_html():
     return FileResponse(Path(__file__).parent / "admin.html", headers=_HTML_NO_CACHE)
 
-@app.get("/index.html", response_class=FileResponse)
-def index_page():
+@app.get("/index.html", response_class=HTMLResponse)
+def index_page(request: Request):
     """Личный кабинет (вход и регистрация)"""
-    return FileResponse(Path(__file__).parent / "index.html", headers=_HTML_NO_CACHE)
+    return _share_html(request, "home")
 
 
 @app.get("/island/feed", include_in_schema=False)
+def public_island_feed_page(request: Request):
+    return _share_html(request, "feed")
+
+
 @app.get("/island/post/{post_id}", include_in_schema=False)
+def public_island_post_page(post_id: int, request: Request):
+    if _session_user_id(request, required=False):
+        return _share_html(request, "post", post_id)
+    return _public_post_light_html(request, post_id)
+
+
 @app.get("/island/resident/{resident_id}", include_in_schema=False)
-def public_island_page():
-    return root_page()
+def public_island_resident_page(resident_id: int, request: Request):
+    return _share_html(request, "resident", resident_id)
 
 
 @app.get("/manifest.webmanifest", response_class=FileResponse)
@@ -2913,7 +3279,11 @@ def get_dream_photo(dream_id: int, request: Request):
                 raise HTTPException(status_code=404, detail="Фото не найдено")
             # Один и тот же URL может стать закрытым; не оставляем публичную копию
             # в браузере/прокси после смены видимости.
-            headers = {"Cache-Control": "private, no-store, max-age=0"}
+            headers = {
+                "Cache-Control": "private, no-store, max-age=0"
+                if not is_public
+                else "private, max-age=120"
+            }
             return FileResponse(path, headers=headers)
     finally:
         _return_conn(conn)
@@ -3540,6 +3910,7 @@ def record_dream_view(dream_id: int, body: ShowcaseActionBody):
     except Exception as e:
         if conn:
             conn.rollback()
+        _log_db_failure("dream view", e, dream_id=dream_id, user_id=body.user_id)
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         _return_conn(conn)
@@ -3583,6 +3954,7 @@ def add_dream_like(dream_id: int, body: ShowcaseActionBody, request: Request):
     except Exception as e:
         if conn:
             conn.rollback()
+        _log_db_failure("dream like add", e, dream_id=dream_id, user_id=actor_id)
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         _return_conn(conn)
@@ -3605,6 +3977,7 @@ def remove_dream_like(dream_id: int, user_id: int, request: Request):
     except Exception as e:
         if conn:
             conn.rollback()
+        _log_db_failure("dream like remove", e, dream_id=dream_id, user_id=actor_id)
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         _return_conn(conn)
@@ -3660,6 +4033,7 @@ def add_dream_favorite(dream_id: int, body: ShowcaseActionBody, request: Request
     except Exception as e:
         if conn:
             conn.rollback()
+        _log_db_failure("dream favorite add", e, dream_id=dream_id, user_id=actor_id)
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         _return_conn(conn)
@@ -3680,6 +4054,7 @@ def remove_dream_favorite(dream_id: int, user_id: int, request: Request):
     except Exception as e:
         if conn:
             conn.rollback()
+        _log_db_failure("dream favorite remove", e, dream_id=dream_id, user_id=actor_id)
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         _return_conn(conn)
@@ -4139,6 +4514,46 @@ def get_dreams(
         _return_conn(conn)
 
 
+@app.get("/dreams/helped")
+def get_helped_fulfillments(request: Request):
+    """Confirmed fulfilments where the current resident was an explicit helper.
+
+    One row is returned per fulfilment, not per dream: repeated help for the
+    same dream is intentionally counted and displayed as separate cases.
+    """
+    user_id = _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT l.id AS fulfillment_id, l.dream_id, l.date AS fulfilled_on,
+                       l.confirmed_at, d.dream AS title, d.image_url,
+                       u.id AS owner_id, u.name AS owner_name, u.surname AS owner_surname
+                FROM dream_fulfillment_helpers h
+                JOIN dreams_log l ON l.id = h.fulfillment_id
+                JOIN dreams d ON d.id = l.dream_id
+                JOIN users u ON u.id = d.user_id
+                WHERE h.user_id = %s AND l.source = 'owner_confirmed'
+                ORDER BY l.date DESC, l.id DESC
+            """, (user_id,))
+            rows = []
+            for row in cur.fetchall():
+                rows.append({
+                    "fulfillment_id": row["fulfillment_id"],
+                    "dream_id": row["dream_id"],
+                    "fulfilled_on": row["fulfilled_on"].isoformat() if row["fulfilled_on"] else None,
+                    "confirmed_at": row["confirmed_at"].isoformat() if row["confirmed_at"] else None,
+                    "title": row["title"] or "Мечта",
+                    "image_url": row["image_url"],
+                    "owner_id": row["owner_id"],
+                    "owner_name": " ".join(filter(None, [row["owner_name"], row["owner_surname"]])) or "Житель Острова",
+                })
+            return {"count": len(rows), "items": rows}
+    finally:
+        _return_conn(conn)
+
+
 @app.get("/schedule")
 def get_schedule(user_id: int, request: Request, date_from: Optional[str] = None, date_to: Optional[str] = None):
     """Агрегатор расписания: обычные шаги + виртуальные строки от мечт типа «книги». Параметры date_from, date_to в формате YYYY-MM-DD; по умолчанию — сегодня."""
@@ -4570,9 +4985,13 @@ class DreamFulfillmentBody(BaseModel):
     request_key: UUID
     fulfilled_on: date
     helper_ids: List[int] = Field(default_factory=list, max_length=100)
-    private_thanks: str = Field(default='', max_length=2000)
+    external_helpers: List[str] = Field(default_factory=list, max_length=20)
+    private_thanks: str = Field(default='', max_length=300)
     external_help: bool = False
     publish: bool = True
+    # Browser-only data URL. It is consumed during publication and is never
+    # stored in dreams_log or retained when no post is created.
+    photo_data: Optional[str] = Field(default=None, max_length=12_000_000)
 
 
 class DreamFailureBody(BaseModel):
@@ -4583,12 +5002,17 @@ class DreamFailureBody(BaseModel):
 @app.post('/dreams/{dream_id}/fulfillments')
 def confirm_dream_fulfillment(dream_id: int, body: DreamFulfillmentBody, request: Request):
     owner_id = _require_session_user(request)
+    if body.photo_data:
+        # Validate before inserting the fulfillment so a malformed upload
+        # cannot leave an otherwise valid event in the database.
+        fulfillment_core.decode_fulfillment_photo(body.photo_data)
     conn = get_db_connection()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             result = fulfillment_core.confirm(cur, dream_id, owner_id,
                 request_key=body.request_key, fulfilled_on=body.fulfilled_on,
-                helpers=body.helper_ids, private_thanks=body.private_thanks, publish=body.publish, external_help=body.external_help)
+                helpers=body.helper_ids, external_helpers=body.external_helpers,
+                private_thanks=body.private_thanks, publish=body.publish, external_help=body.external_help)
         conn.commit()
         # Publication failure cannot roll back the already committed event.
         result['publication'] = {'status': 'not_published', 'reason': 'declined'}
@@ -4597,7 +5021,9 @@ def confirm_dream_fulfillment(dream_id: int, body: DreamFulfillmentBody, request
                 from feed_core import real_publish_enabled
                 if real_publish_enabled():
                     with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                        result['publication'] = fulfillment_core.publish_fulfillment(cur, result['fulfillment_id'], owner_id)
+                        result['publication'] = fulfillment_core.publish_fulfillment(
+                            cur, result['fulfillment_id'], owner_id, body.photo_data
+                        )
                     conn.commit()
                 else:
                     result['publication'] = {'status':'not_published','reason':'not_launched'}
@@ -4670,7 +5096,8 @@ def retained_post_photo(post_id: int, dream_id: int):
             path=(PRIVATE_MEDIA_DIR/relative).resolve()
             if not relative.startswith('feed/') or not path.is_relative_to(PRIVATE_MEDIA_DIR.resolve()) or not path.is_file():
                 raise HTTPException(404,'Изображение не найдено')
-            return FileResponse(path,headers={'Cache-Control':'private, no-store'})
+            cache = "private, max-age=120" if row["is_public"] is True else "private, no-store"
+            return FileResponse(path, headers={"Cache-Control": cache})
     finally:
         _return_conn(conn)
 
@@ -5680,32 +6107,31 @@ def list_step_events(user_id: int, request: Request, limit: int = 100, viewer_id
                     )
                     rows = cur.fetchall()
                 except psycopg2.ProgrammingError:
-                    return {"events": []}
+                    raise
             # Fulfillments and failed outcomes are authoritative history in their
             # own tables. Expose them in the same diary feed without duplicating
             # rows or creating synthetic step records.
-            try:
-                cur.execute(
-                    """SELECT (-l.id) AS id, NULL::bigint AS step_id, l.dream_id,
-                              'dream_fulfilled' AS event_type, 'Мечта сбылась' AS message,
-                              l.confirmed_at AS created_at, l.date AS event_date
-                       FROM dreams_log l JOIN dreams d ON d.id = l.dream_id
-                       WHERE l.owner_id = %s AND l.source = 'owner_confirmed'
-                    UNION ALL
-                    SELECT (-1000000000000 - e.id) AS id, NULL::bigint AS step_id, e.dream_id,
-                              'dream_failed' AS event_type,
-                              COALESCE(NULLIF(TRIM(e.comment), ''), 'Мечта не сбылась') AS message,
-                              e.created_at, (e.created_at AT TIME ZONE 'Europe/Moscow')::date AS event_date
-                       FROM dream_status_events e
-                       JOIN dreams_statuses s ON s.id = e.next_status
-                       WHERE e.user_id = %s AND s.code = 'failed'
-                       ORDER BY created_at DESC
-                       LIMIT %s""",
-                    (user_id, user_id, lim),
-                )
-                rows.extend(cur.fetchall())
-            except psycopg2.ProgrammingError:
-                cur.connection.rollback()
+            cur.execute(
+                """SELECT (-l.id) AS id, NULL::bigint AS step_id, l.dream_id,
+                          'dream_fulfilled' AS event_type, 'Мечта сбылась' AS message,
+                          l.confirmed_at AS created_at, l.date AS event_date,
+                          l.external_helpers, l.private_thanks
+                   FROM dreams_log l JOIN dreams d ON d.id = l.dream_id
+                   WHERE l.owner_id = %s AND l.source = 'owner_confirmed'
+                UNION ALL
+                SELECT (-1000000000000 - e.id) AS id, NULL::bigint AS step_id, e.dream_id,
+                          'dream_failed' AS event_type,
+                          COALESCE(NULLIF(TRIM(e.comment), ''), 'Мечта не сбылась') AS message,
+                          e.created_at, (e.created_at AT TIME ZONE 'Europe/Moscow')::date AS event_date,
+                          NULL::text[] AS external_helpers, NULL::text AS private_thanks
+                   FROM dream_status_events e
+                   JOIN dreams_statuses s ON s.id = e.next_status
+                   WHERE e.user_id = %s AND s.code = 'failed'
+                   ORDER BY created_at DESC
+                   LIMIT %s""",
+                (user_id, user_id, lim),
+            )
+            rows.extend(cur.fetchall())
             rows.sort(key=lambda r: r.get("created_at") or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
             rows = rows[:lim]
             out = []
@@ -5741,12 +6167,20 @@ def list_step_events(user_id: int, request: Request, limit: int = 100, viewer_id
                         "linked_step_ids": [int(x) for x in (ls or []) if x],
                     }
                 )
+                # Private helper names and gratitude are only visible in the
+                # owner's diary. Buddy/public views receive neither field.
+                if r["event_type"] == "dream_fulfilled" and viewer_id == user_id:
+                    out[-1]["fulfillment_manual_helpers"] = [str(x) for x in (r.get("external_helpers") or []) if str(x).strip()]
+                    out[-1]["fulfillment_thanks"] = str(r.get("private_thanks") or "")
             out = _enrich_event_link_titles(cur, out)
             return {"events": out}
     except HTTPException:
         raise
     except Exception:
-        return {"events": []}
+        if conn:
+            conn.rollback()
+        app_logger.exception("Diary load failed for user %s", user_id)
+        raise HTTPException(status_code=503, detail="Дневник временно недоступен. Записи сохранены.")
     finally:
         _return_conn(conn)
 
