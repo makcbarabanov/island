@@ -618,6 +618,9 @@ class UserRegister(BaseModel):
     password: str
     telegram: Optional[str] = None
     vk: Optional[str] = None
+    contact_max: Optional[str] = None
+    contact_whatsapp: Optional[str] = None
+    email: Optional[str] = None
 
 class UserCreate(BaseModel):
     full_name: str
@@ -2280,7 +2283,8 @@ def users_me(request: Request, user_id: Optional[int] = None):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             try:
                 cur.execute(
-                    """SELECT id, name, surname, city, phone, avatar_path, buddy_id, buddy_trust, telegram, vk, gender
+                    """SELECT id, name, surname, city, phone, avatar_path, buddy_id, buddy_trust,
+                              telegram, vk, gender, contact_max, contact_whatsapp, email
                        FROM users WHERE id = %s""",
                     (user_id,),
                 )
@@ -2323,6 +2327,12 @@ def users_me(request: Request, user_id: Optional[int] = None):
                 out["telegram"] = user_data.get("telegram") or ""
             if "vk" in user_data:
                 out["vk"] = user_data.get("vk") or ""
+            if "contact_max" in user_data:
+                out["contact_max"] = user_data.get("contact_max") or ""
+            if "contact_whatsapp" in user_data:
+                out["contact_whatsapp"] = user_data.get("contact_whatsapp") or ""
+            if "email" in user_data:
+                out["email"] = user_data.get("email") or ""
             out["profile_books_visible"] = resident_profile.books_visible(cur, user_id)
             return out
     except HTTPException:
@@ -2340,6 +2350,9 @@ class ProfileUpdateBody(BaseModel):
     telegram: Optional[str] = None
     vk: Optional[str] = None
     phone: Optional[str] = None
+    contact_max: Optional[str] = None
+    contact_whatsapp: Optional[str] = None
+    email: Optional[str] = None
 
 
 @app.patch("/users/me")
@@ -2381,6 +2394,15 @@ def update_profile(body: ProfileUpdateBody):
             if body.phone is not None:
                 updates.append("phone = %s")
                 params.append((body.phone or "").strip() or None)
+            if body.contact_max is not None:
+                updates.append("contact_max = %s")
+                params.append((body.contact_max or "").strip() or None)
+            if body.contact_whatsapp is not None:
+                updates.append("contact_whatsapp = %s")
+                params.append((body.contact_whatsapp or "").strip() or None)
+            if body.email is not None:
+                updates.append("email = %s")
+                params.append((body.email or "").strip() or None)
             if not updates:
                 return {"ok": True}
             params.append(body.user_id)
@@ -3095,11 +3117,28 @@ def register_user(user: UserRegister, response: Response):
                 raise HTTPException(status_code=400, detail="Пользователь с таким телефоном уже зарегистрирован")
             tel = (user.telegram or "").strip() or None
             vk_val = (user.vk or "").strip() or None
+            contact_max = (user.contact_max or "").strip() or None
+            contact_whatsapp = (user.contact_whatsapp or "").strip() or None
+            email_val = (user.email or "").strip() or None
             cur.execute("""
-                INSERT INTO users (name, surname, phone, city, password_hash, telegram, vk)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO users (
+                    name, surname, phone, city, password_hash,
+                    telegram, vk, contact_max, contact_whatsapp, email
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
-            """, (user.name.strip(), user.surname.strip(), user.phone, user.city.strip(), bcrypt.hash(_bcrypt_password(user.password)), tel, vk_val))
+            """, (
+                user.name.strip(),
+                user.surname.strip(),
+                user.phone,
+                user.city.strip(),
+                bcrypt.hash(_bcrypt_password(user.password)),
+                tel,
+                vk_val,
+                contact_max,
+                contact_whatsapp,
+                email_val,
+            ))
             row = cur.fetchone()
             user_id = row[0] if isinstance(row, tuple) else row["id"]
             _touch_user_last_seen(cur, user_id)

@@ -2515,6 +2515,7 @@
     </style>
 <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=527">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
+<link rel="stylesheet" href="/assets/ui/contact-channels.css?v=541">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -2639,6 +2640,7 @@
                         <div class="tg-field-wrap"><input type="text" id="reg-surname" class="tg-input" placeholder="Фамилия" required></div>
                         <div class="tg-field-wrap"><input type="password" id="reg-password" class="tg-input" placeholder="Пароль (не менее 6 символов)" required minlength="6" autocomplete="new-password"></div>
                         <div class="tg-field-wrap"><input type="password" id="reg-password-repeat" class="tg-input" placeholder="Повторите пароль" required autocomplete="new-password"></div>
+                        <div id="register-contacts" class="island-contacts"></div>
                         <p class="tg-error-inline" id="register-error-tg"></p>
                         <button type="button" class="tg-btn-primary" id="register-btn" onclick="register()">Зарегистрироваться</button>
                         <p class="tg-link-row"><a href="#" onclick="regShowStep1(); return false;">← Назад</a></p>
@@ -2835,12 +2837,11 @@
                                         <p style="font-size:12px;color:#888;margin-top:4px;">jpg, png, webp, gif, до 20 МБ</p>
                                     </div>
                                 </div>
-                                <label style="display:block;margin-bottom:4px;font-weight:600;">Telegram</label>
-                                <input type="text" id="profile-edit-telegram" placeholder="@username или t.me/username" style="width:100%;padding:8px;margin-bottom:12px;box-sizing:border-box;">
-                                <label style="display:block;margin-bottom:4px;font-weight:600;">VK</label>
-                                <input type="text" id="profile-edit-vk" placeholder="Ссылка на профиль" style="width:100%;padding:8px;margin-bottom:12px;box-sizing:border-box;">
-                                <label style="display:block;margin-bottom:4px;font-weight:600;">Телефон (для связи)</label>
+                                <label style="display:block;margin-bottom:4px;font-weight:600;">Телефон (основной контакт и логин)</label>
                                 <input type="tel" id="profile-edit-phone" placeholder="+7 ..." style="width:100%;padding:8px;margin-bottom:12px;box-sizing:border-box;">
+                                <div id="profile-edit-contacts" class="island-contacts"></div>
+                                <input type="hidden" id="profile-edit-telegram" value="">
+                                <input type="hidden" id="profile-edit-vk" value="">
                                 <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:10px;font-size:14px;color:#444;cursor:pointer;line-height:1.35;">
                                     <input type="checkbox" id="profile-edit-prompt-step-comments" checked style="margin-top:3px;flex-shrink:0;">
                                     <span>Предлагать необязательный комментарий в дневник при «не выполнен» и переносе шага</span>
@@ -3629,13 +3630,14 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">540</span>
+                    <span class="app-version" aria-hidden="true">541</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=540"></script>
+    <script src="/assets/ui/contact-channels.js?v=541"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -5755,6 +5757,21 @@
             }
         }
 
+        var profileContactsApi = null;
+        var registerContactsApi = null;
+
+        function mountProfileContacts(values) {
+            var host = document.getElementById('profile-edit-contacts');
+            if (!host || !window.IslandContactChannels) return;
+            profileContactsApi = IslandContactChannels.mount(host, {
+                values: values || {},
+                phoneSource: function () {
+                    var phoneEl = document.getElementById('profile-edit-phone');
+                    return phoneEl ? phoneEl.value : '';
+                }
+            });
+        }
+
         function loadProfileEditForm() {
             if (!currentUser || !currentUser.id) return;
             var telegramEl = document.getElementById('profile-edit-telegram');
@@ -5774,6 +5791,13 @@
             if (telegramEl) telegramEl.value = (currentUser.telegram || '').trim();
             if (vkEl) vkEl.value = (currentUser.vk || '').trim();
             if (phoneEl) phoneEl.value = (currentUser.phone || '').trim();
+            mountProfileContacts({
+                telegram: currentUser.telegram || '',
+                vk: currentUser.vk || '',
+                contact_max: currentUser.contact_max || '',
+                contact_whatsapp: currentUser.contact_whatsapp || '',
+                email: currentUser.email || ''
+            });
             if (previewEl) {
                 previewEl.innerHTML = '';
                 if (currentUser.avatar_path) {
@@ -5792,6 +5816,13 @@
                     if (telegramEl) telegramEl.value = (data.telegram || '').trim();
                     if (vkEl) vkEl.value = (data.vk || '').trim();
                     if (phoneEl) phoneEl.value = (data.phone || '').trim();
+                    mountProfileContacts({
+                        telegram: data.telegram || '',
+                        vk: data.vk || '',
+                        contact_max: data.contact_max || '',
+                        contact_whatsapp: data.contact_whatsapp || '',
+                        email: data.email || ''
+                    });
                     var booksVisible = document.getElementById('profile-books-visible');
                     if (booksVisible) booksVisible.checked = data.profile_books_visible !== false;
                     if (data.avatar_path && previewEl) {
@@ -8495,19 +8526,30 @@
             if (!currentUser || !currentUser.id) return;
             var curPw = document.getElementById('profile-edit-current-password');
             var newPw = document.getElementById('profile-edit-new-password');
-            var telegramEl = document.getElementById('profile-edit-telegram');
-            var vkEl = document.getElementById('profile-edit-vk');
             var phoneEl = document.getElementById('profile-edit-phone');
             var fileInput = document.getElementById('profile-edit-avatar-file');
             var errEl = document.getElementById('profile-edit-error');
             var currentPassword = (curPw && curPw.value) ? curPw.value : null;
             var newPassword = (newPw && newPw.value) ? newPw.value : null;
-            var telegram = telegramEl ? (telegramEl.value || '').trim() : '';
-            var vk = vkEl ? (vkEl.value || '').trim() : '';
+            if (profileContactsApi && profileContactsApi.confirmOpen && !profileContactsApi.confirmOpen()) {
+                if (errEl) { errEl.classList.remove('hidden'); errEl.textContent = 'Подтвердите или очистите открытый способ связи.'; }
+                return;
+            }
+            var contacts = profileContactsApi && profileContactsApi.getValues ? profileContactsApi.getValues() : {};
+            var telegram = (contacts.telegram || '').trim();
+            var vk = (contacts.vk || '').trim();
             var phone = phoneEl ? (phoneEl.value || '').trim() : '';
             if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
             function doPatch() {
-                var body = { user_id: currentUser.id, telegram: telegram || null, vk: vk || null, phone: phone || null };
+                var body = {
+                    user_id: currentUser.id,
+                    telegram: telegram || null,
+                    vk: vk || null,
+                    phone: phone || null,
+                    contact_max: contacts.contact_max || null,
+                    contact_whatsapp: contacts.contact_whatsapp || null,
+                    email: contacts.email || null
+                };
                 if (newPassword) { body.current_password = currentPassword; body.new_password = newPassword; }
                 return fetch(API_BASE_URL + '/users/me', {
                     method: 'PATCH',
@@ -8522,6 +8564,9 @@
                 currentUser.telegram = telegram || null;
                 currentUser.vk = vk || null;
                 currentUser.phone = phone || null;
+                currentUser.contact_max = contacts.contact_max || null;
+                currentUser.contact_whatsapp = contacts.contact_whatsapp || null;
+                currentUser.email = contacts.email || null;
                 if (file) headerView = 'me';
                 applyHeaderView();
                 try { localStorage.setItem('savedUser', JSON.stringify(currentUser)); } catch (e) {}
@@ -14467,6 +14512,20 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             }
             document.getElementById('tg-step-1').classList.remove('active');
             document.getElementById('tg-step-2').classList.add('active');
+            mountRegisterContacts();
+        }
+        function mountRegisterContacts() {
+            var host = document.getElementById('register-contacts');
+            if (!host || !window.IslandContactChannels) return;
+            registerContactsApi = IslandContactChannels.mount(host, {
+                values: {},
+                phoneSource: function () {
+                    var countryEl = document.getElementById('reg-country');
+                    var countryCode = (countryEl && countryEl.value) || '+7';
+                    var rawPhone = document.getElementById('reg-phone');
+                    return normalizePhoneForSubmit(countryCode, (rawPhone && rawPhone.value) || '');
+                }
+            });
         }
         function showRegisterForm() {
             var card = document.querySelector('.landing-card');
@@ -14560,14 +14619,24 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 return;
             }
 
+            if (registerContactsApi && registerContactsApi.confirmOpen && !registerContactsApi.confirmOpen()) {
+                var msgContact = 'Подтвердите или очистите открытый способ связи.';
+                if (errorDiv) { errorDiv.innerText = msgContact; errorDiv.classList.remove('hidden'); }
+                if (errorTg) { errorTg.textContent = msgContact; errorTg.classList.add('visible'); }
+                return;
+            }
+            var contacts = registerContactsApi && registerContactsApi.getValues ? registerContactsApi.getValues() : {};
             var data = {
                 name: document.getElementById('reg-name').value.trim(),
                 surname: document.getElementById('reg-surname').value.trim(),
                 phone: fullPhone,
                 city: "",
                 password: password,
-                telegram: null,
-                vk: null
+                telegram: contacts.telegram || null,
+                vk: contacts.vk || null,
+                contact_max: contacts.contact_max || null,
+                contact_whatsapp: contacts.contact_whatsapp || null,
+                email: contacts.email || null
             };
             if (regBtn) { regBtn.disabled = true; regBtn.textContent = 'Регистрация…'; }
 

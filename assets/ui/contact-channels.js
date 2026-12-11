@@ -1,0 +1,216 @@
+/* Компактный ряд способов связи: TG / MAX / VK / WhatsApp / email. */
+(function (root) {
+    'use strict';
+
+    var ICONS = {
+        telegram: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>',
+        whatsapp: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.435 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg>',
+        vk: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m9.489.004.729-.003h3.564l.73.003.914.01.433.007.418.011.403.014.388.016.374.021.36.025.345.03.333.033c1.74.196 2.933.616 3.833 1.516s1.32 2.092 1.516 3.833l.034.333.029.346.025.36.02.373.025.588.012.41.013.644.009.915.004.98-.001 3.313-.003.73-.01.914-.007.433-.011.418-.014.403-.016.388-.021.374-.025.36-.03.345-.033.333c-.196 1.74-.616 2.933-1.516 3.833s-2.092 1.32-3.833 1.516l-.333.034-.346.029-.36.025-.373.02-.588.025-.41.012-.644.013-.915.009-.98.004-3.313-.001-.73-.003-.914-.01-.433-.007-.418-.011-.403-.014-.388-.016-.374-.021-.36-.025-.345-.03-.333-.033c-1.74-.196-2.933-.616-3.833-1.516S.367 20.221.171 18.48l-.034-.333-.029-.346-.025-.36-.02-.373-.025-.588-.012-.41-.013-.644-.009-.915-.004-.98.001-3.313.003-.73.01-.914.007-.433.011-.418.014-.403.016-.388.021-.374.025-.36.03-.345.033-.333c.196-1.74.616-2.933 1.516-3.833S3.779.367 5.52.171l.333-.034.346-.029.36-.025.373-.02.588-.025.41-.012.644-.013zM6.79 7.3H4.05c.13 6.24 3.25 9.99 8.72 9.99h.31v-3.57c2.01.2 3.53 1.67 4.14 3.57h2.84c-.78-2.84-2.83-4.41-4.11-5.01 1.28-.74 3.08-2.54 3.51-4.98h-2.58c-.56 1.98-2.22 3.78-3.8 3.95V7.3H10.5v6.92c-1.6-.4-3.62-2.34-3.71-6.92"/></svg>',
+        email: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></g></svg>',
+        max: '<span class="island-contact-max-text">MAX</span>'
+    };
+
+    var META = [
+        { key: 'telegram', label: 'Telegram', placeholder: '@username, t.me/… или номер', type: 'text' },
+        { key: 'contact_max', label: 'MAX', placeholder: 'https://max.ru/u/… или номер', type: 'text', icon: 'max' },
+        { key: 'vk', label: 'ВКонтакте', placeholder: 'Ссылка на профиль', type: 'text' },
+        { key: 'contact_whatsapp', label: 'WhatsApp', placeholder: 'Номер WhatsApp', type: 'tel', icon: 'whatsapp' },
+        { key: 'email', label: 'Электронная почта', placeholder: 'name@example.com', type: 'email' }
+    ];
+
+    function esc(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function normalizePhone(value) {
+        var digits = String(value || '').replace(/\D/g, '');
+        if (!digits) return '';
+        if (digits.length === 11 && (digits.charAt(0) === '8' || digits.charAt(0) === '7')) {
+            return '+7' + digits.slice(1);
+        }
+        if (digits.length === 10) return '+7' + digits;
+        if (String(value || '').trim().charAt(0) === '+') return '+' + digits;
+        return digits;
+    }
+
+    function isFilled(value) {
+        return String(value || '').trim().length > 0;
+    }
+
+    function validate(key, value) {
+        var v = String(value || '').trim();
+        if (!v) return 'Заполните поле или закройте способ связи';
+        if (key === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Укажите корректный email';
+        if (key === 'contact_whatsapp') {
+            var digits = v.replace(/\D/g, '');
+            if (digits.length < 10) return 'Укажите номер WhatsApp';
+        }
+        return '';
+    }
+
+    function paint(btn, state) {
+        btn.classList.toggle('is-active', state === 'active');
+        btn.classList.toggle('is-filled', state === 'filled');
+        btn.classList.toggle('is-invalid', state === 'invalid');
+    }
+
+    function mount(host, options) {
+        if (!host) return null;
+        options = options || {};
+        var values = Object.assign({
+            telegram: '',
+            contact_max: '',
+            vk: '',
+            contact_whatsapp: '',
+            email: ''
+        }, options.values || {});
+        var phoneSource = options.phoneSource || null;
+        var activeKey = null;
+
+        host.classList.add('island-contacts');
+        host.innerHTML = ''
+            + '<p class="island-contacts-label">Способы связи</p>'
+            + '<p class="island-contacts-hint">Дополнительно, по желанию. Не мешает регистрации.</p>'
+            + '<div class="island-contacts-row" data-contacts-row></div>'
+            + '<div class="island-contact-panel" data-contacts-panel hidden></div>';
+
+        var row = host.querySelector('[data-contacts-row]');
+        var panel = host.querySelector('[data-contacts-panel]');
+
+        META.forEach(function (meta) {
+            var iconKey = meta.icon || meta.key;
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'island-contact-btn';
+            btn.dataset.contactKey = meta.key;
+            btn.setAttribute('aria-label', meta.label);
+            btn.innerHTML = ICONS[iconKey] + '<span class="island-contact-check" aria-hidden="true">✓</span>';
+            if (isFilled(values[meta.key])) paint(btn, 'filled');
+            row.appendChild(btn);
+        });
+
+        function primaryPhone() {
+            if (typeof phoneSource === 'function') return normalizePhone(phoneSource());
+            if (typeof phoneSource === 'string') return normalizePhone(phoneSource);
+            return '';
+        }
+
+        function openPanel(key) {
+            var meta = META.filter(function (m) { return m.key === key; })[0];
+            if (!meta) return;
+            activeKey = key;
+            row.querySelectorAll('.island-contact-btn').forEach(function (btn) {
+                var k = btn.dataset.contactKey;
+                if (k === key) paint(btn, 'active');
+                else paint(btn, isFilled(values[k]) ? 'filled' : 'neutral');
+            });
+            var waBlock = '';
+            if (key === 'contact_whatsapp') {
+                waBlock = '<label class="island-contact-wa-row">'
+                    + '<input type="checkbox" data-wa-same>'
+                    + '<span>Использовать мой номер телефона</span></label>';
+            }
+            panel.hidden = false;
+            panel.innerHTML = ''
+                + '<label for="island-contact-input">' + esc(meta.label) + '</label>'
+                + '<input id="island-contact-input" type="' + esc(meta.type) + '" placeholder="' + esc(meta.placeholder) + '" value="' + esc(values[key] || '') + '">'
+                + waBlock
+                + '<button type="button" class="island-contact-confirm" data-contact-confirm>Подтвердить</button>'
+                + '<p class="island-contact-panel-error" data-contact-error></p>';
+
+            var input = panel.querySelector('input:not([type="checkbox"])');
+            var same = panel.querySelector('[data-wa-same]');
+            if (same) {
+                var phone = primaryPhone();
+                if (phone && (!values[key] || normalizePhone(values[key]) === phone)) {
+                    same.checked = true;
+                    input.value = phone;
+                    input.readOnly = true;
+                }
+                same.addEventListener('change', function () {
+                    if (same.checked) {
+                        input.value = primaryPhone();
+                        input.readOnly = true;
+                    } else {
+                        input.readOnly = false;
+                        if (normalizePhone(input.value) === primaryPhone()) input.value = '';
+                        input.focus();
+                    }
+                });
+            }
+            input.focus();
+        }
+
+        function closePanelKeepFilled() {
+            panel.hidden = true;
+            panel.innerHTML = '';
+            activeKey = null;
+            row.querySelectorAll('.island-contact-btn').forEach(function (btn) {
+                paint(btn, isFilled(values[btn.dataset.contactKey]) ? 'filled' : 'neutral');
+            });
+        }
+
+        function confirmActive() {
+            if (!activeKey) return true;
+            var input = panel.querySelector('input:not([type="checkbox"])');
+            var err = panel.querySelector('[data-contact-error]');
+            var value = input ? input.value : '';
+            var msg = validate(activeKey, value);
+            if (msg) {
+                if (input) input.classList.add('is-invalid');
+                if (err) err.textContent = msg;
+                var btn = row.querySelector('.island-contact-btn[data-contact-key="' + activeKey + '"]');
+                if (btn) paint(btn, 'invalid');
+                return false;
+            }
+            values[activeKey] = String(value || '').trim();
+            closePanelKeepFilled();
+            return true;
+        }
+
+        host.addEventListener('click', function (event) {
+            var confirm = event.target.closest('[data-contact-confirm]');
+            if (confirm) {
+                confirmActive();
+                return;
+            }
+            var btn = event.target.closest('.island-contact-btn');
+            if (!btn || !host.contains(btn)) return;
+            var key = btn.dataset.contactKey;
+            if (activeKey === key) {
+                closePanelKeepFilled();
+                return;
+            }
+            if (activeKey && !confirmActive()) return;
+            openPanel(key);
+        });
+
+        return {
+            getValues: function () {
+                if (activeKey) {
+                    var input = panel.querySelector('input:not([type="checkbox"])');
+                    if (input && String(input.value || '').trim()) {
+                        var msg = validate(activeKey, input.value);
+                        if (!msg) values[activeKey] = String(input.value || '').trim();
+                    }
+                }
+                return {
+                    telegram: values.telegram || null,
+                    contact_max: values.contact_max || null,
+                    vk: values.vk || null,
+                    contact_whatsapp: values.contact_whatsapp || null,
+                    email: values.email || null
+                };
+            },
+            setValues: function (next) {
+                values = Object.assign(values, next || {});
+                closePanelKeepFilled();
+            },
+            confirmOpen: confirmActive
+        };
+    }
+
+    root.IslandContactChannels = { mount: mount, normalizePhone: normalizePhone };
+})(window);

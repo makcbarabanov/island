@@ -23,6 +23,10 @@
 | `buddy_trust`   | BOOLEAN DEFAULT false | Уровень доверия к бадди: true — бадди может редактировать мечты этого пользователя (статус, шаги, удаление и т.д.); false — только просмотр. Миграция mig_014. |
 | `telegram`      | VARCHAR(100) NULL | Логин в Telegram для модалки «Хочу помочь»: @username или t.me/username. Если заполнено — в модалке «Связаться с автором» появится кнопка Telegram. Миграция mig_showcase_tables. |
 | `vk`            | VARCHAR(255) NULL | VK (ссылка на профиль) для модалки «Хочу помочь». Миграция mig_showcase_tables. |
+| `contact_max`   | TEXT NULL | MAX: ссылка `max.ru/u/…` и/или номер. Добровольно. Миграция `applied_20261212_users_contacts_and_resident_status.sql`. |
+| `contact_whatsapp` | VARCHAR(32) NULL | WhatsApp-номер (может совпадать с `phone`). Добровольно. Та же миграция. |
+| `email`         | VARCHAR(255) NULL | Электронная почта. Добровольно. Та же миграция. |
+| `resident_status_code` | TEXT NOT NULL DEFAULT `'island_resident'` | Отображаемый статус жителя (`island_resident` / `dream_creator`). FK → `resident_status_codes`. Не админ-права. Та же миграция. |
 | `gender`        | VARCHAR(1) NULL   | Пол: `'m'` — мальчик, `'f'` — девочка. Для фильтра в модалке «Добавить бадди». Миграция mig_users_gender. |
 | `buddy_alert_daily_at` | TIME NOT NULL DEFAULT '23:00:00' | Время ежедневного digest для бадди (пропущенные шаги / отчёт не отправлен). Миграция mig_buddy_alerts. |
 | `timezone`      | VARCHAR(64) NULL | IANA-часовой пояс для `buddy_alert_daily_at`. NULL — default приложения `Europe/Moscow` (v2). Миграция mig_buddy_alerts. |
@@ -30,6 +34,8 @@
 | `last_seen_at`  | TIMESTAMPTZ NULL  | Последняя активность в ЛК (логин, отметка шага, отправка отчёта). Миграция `mig_users_last_seen_stat_exclude.sql`. |
 | `exclude_from_stat` | BOOLEAN NOT NULL DEFAULT false | Исключить из блока «Активные участники» в `/stat/` (тестовые аккаунты). |
 | `profile_books_visible` | BOOLEAN NOT NULL DEFAULT true | Показывать список прочитанных и прослушанных книг в публичном профиле. Подготовлено миграцией `_sql/mig_users_profile_books_visible.sql`. На production колонка пока не создавалась. |
+
+Справочник статусов: таблица `resident_status_codes` (`code`, `title`, `sort_order`). Стартовые коды: `dream_creator` («Творец мечты»), `island_resident` («Житель Острова»).
 
 ---
 
