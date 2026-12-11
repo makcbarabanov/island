@@ -104,6 +104,21 @@
         } catch (error) { window.prompt('Скопируй ссылку', url); }
     }
 
+    function invite(kind) {
+        if (window.IslandGuestInvite) {
+            window.IslandGuestInvite.show({
+                message: kind === 'dream'
+                    ? 'Чтобы добавить свою мечту, пожалуйста, зарегистрируйся.'
+                    : kind === 'profile'
+                    ? 'Профили жителей Острова доступны после регистрации.'
+                    : 'Чтобы поставить реакцию, пожалуйста, зарегистрируйся.',
+                create: kind === 'dream'
+            });
+            return;
+        }
+        location.assign(kind === 'dream' ? '/?stay=1&register=1&create=1' : '/?stay=1&register=1');
+    }
+
     function bind(root) {
         root.querySelectorAll('[data-island-share]').forEach(function (button) {
             var card = button.closest('.feed-post');
@@ -111,8 +126,12 @@
             button.onclick = function () { sharePost(button.dataset.islandShare); };
         });
         root.querySelectorAll('.feed-reaction').forEach(function (button) {
-            button.addEventListener('click', function () {
-                location.assign('/?stay=1&register=1');
+            button.addEventListener('click', function () { invite('like'); });
+        });
+        root.querySelectorAll('a[href^="/island/resident/"]').forEach(function (link) {
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                invite('profile');
             });
         });
         root.querySelectorAll('.feed-carousel').forEach(function (scroller) {
@@ -132,6 +151,24 @@
         });
         fitFeedMetrics(root);
         placeFinaleList(root);
+    }
+
+    function switchGuestTab(tab) {
+        document.querySelectorAll('[data-guest-tab]').forEach(function (button) {
+            button.classList.toggle('is-on', button.getAttribute('data-guest-tab') === tab);
+        });
+        document.querySelectorAll('[data-guest-panel]').forEach(function (panel) {
+            panel.hidden = panel.getAttribute('data-guest-panel') !== tab;
+        });
+        if (tab === 'vitrine' && window.IslandGuestVitrine) {
+            var vitrine = document.getElementById('public-island-vitrine');
+            if (vitrine && !vitrine.dataset.ready) {
+                window.IslandGuestVitrine.mount(vitrine);
+                vitrine.dataset.ready = '1';
+            }
+            window.IslandGuestVitrine.load();
+        }
+        if (tab === 'feed') setHeight();
     }
 
     function ensureObserver() {
@@ -274,4 +311,13 @@
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape') closePhoto();
     });
+
+    document.querySelectorAll('[data-guest-tab]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            switchGuestTab(button.getAttribute('data-guest-tab') || 'feed');
+        });
+    });
+    var createBtn = document.getElementById('public-island-create');
+    if (createBtn) createBtn.addEventListener('click', function () { invite('dream'); });
+    if (location.hash === '#vitrine') switchGuestTab('vitrine');
 })();

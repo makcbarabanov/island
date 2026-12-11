@@ -19,6 +19,7 @@ from feed_core import public_post_payload, redact_post
     "/dreams/notifications/unread",
     "/dreams/1/contact",
     "/dreams/showcase?user_id=123&showcase_filter=in_progress",
+    "/api/public/island/residents/1",
 ])
 def test_public_access_boundaries(monkeypatch, path):
     def no_database():
@@ -26,6 +27,16 @@ def test_public_access_boundaries(monkeypatch, path):
 
     monkeypatch.setattr(main, "get_db_connection", no_database)
     assert TestClient(main.app).get(path).status_code == 401
+
+
+def test_showcase_contact_fields_hidden_from_guests():
+    row = {"user_telegram": "@a", "user_vk": "https://vk.com/a", "user_phone": "+7999"}
+    assert main._showcase_contact_fields(row, include_contacts=False) == {}
+    assert main._showcase_contact_fields(row, include_contacts=True) == {
+        "telegram": "@a",
+        "vk": "https://vk.com/a",
+        "phone": "+7999",
+    }
 
 
 def test_public_day_filters_closed_dreams_and_internal_fields():

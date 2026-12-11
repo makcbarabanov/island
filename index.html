@@ -32,6 +32,7 @@
       })();
     </script>
     <meta name="theme-color" content="#08afc2">
+    <link rel="stylesheet" href="/assets/ui/guest-chrome.css?v=535">
     <link rel="manifest" href="/manifest.webmanifest" id="island-manifest-link">
     <script>
       if (location.hostname === 'test.islanddream.ru') document.getElementById('island-manifest-link').href = '/test/manifest.webmanifest';
@@ -2556,8 +2557,15 @@
                 <button type="button" data-island-auth="login">Войти</button>
                 <button type="button" data-island-auth="register">Регистрация</button>
             </header>
-            <div id="public-island-feed" class="island-feed"></div>
-            <footer class="modal-actions"><button type="button" id="public-island-create">Создать свою мечту</button></footer>
+            <nav class="island-guest-nav" aria-label="Разделы Острова">
+                <button type="button" data-guest-tab="feed" class="is-on">Остров</button>
+                <button type="button" data-guest-tab="vitrine">Витрина</button>
+            </nav>
+            <div class="island-guest-panels">
+                <div id="public-island-feed" class="island-feed" data-guest-panel="feed"></div>
+                <div id="public-island-vitrine" data-guest-panel="vitrine" hidden></div>
+            </div>
+            <footer class="modal-actions"><button type="button" id="public-island-create">+ Мечта</button></footer>
         </section>
         <aside id="island-install" class="hidden" role="status">
             <span id="island-install-copy">Установи Остров на телефон.</span>
@@ -3626,7 +3634,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">534</span>
+                    <span class="app-version" aria-hidden="true">535</span>
                 </div>
             </footer>
         </div>
@@ -13749,12 +13757,21 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 if (card) card.append(button);
                 button.onclick = function() { shareIslandPost(button.dataset.islandShare); };
             });
+            if (publicFeed) {
+                host.querySelectorAll('a[href^="/island/resident/"]').forEach(function(link) {
+                    link.addEventListener('click', function(event) {
+                        if (publicIslandSignedIn) return;
+                        event.preventDefault();
+                        invitePublicIsland('profile');
+                    });
+                });
+            }
             host.querySelectorAll('.feed-reaction').forEach(function(button) {
                 var pending = pendingFeedReactions.get(feedReactionKey(button));
                 if (pending && !demo && !button.dataset.demo) paintFeedReaction(button, pending, true);
                 button.addEventListener('click', function() {
                     if (publicFeed) {
-                        if (!publicIslandSignedIn) openPublicIslandAuth('register');
+                        if (!publicIslandSignedIn) invitePublicIsland('like');
                         else reactPublicIsland(button);
                         return;
                     }
@@ -14719,6 +14736,46 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             else showRegisterForm();
         }
 
+        function invitePublicIsland(kind) {
+            var messages = {
+                dream: 'Чтобы добавить свою мечту, пожалуйста, зарегистрируйся.',
+                like: 'Чтобы поставить реакцию, пожалуйста, зарегистрируйся.',
+                favorite: 'Чтобы добавить мечту в избранное, пожалуйста, зарегистрируйся.',
+                help: 'Чтобы помочь мечте, пожалуйста, зарегистрируйся.',
+                profile: 'Профили жителей Острова доступны после регистрации.'
+            };
+            if (window.IslandGuestInvite) {
+                window.IslandGuestInvite.show({
+                    message: messages[kind] || messages.like,
+                    create: kind === 'dream',
+                    onRegister: function() { openPublicIslandAuth(kind === 'dream' ? 'create' : 'register'); },
+                    onLogin: function() { openPublicIslandAuth('login'); }
+                });
+                return;
+            }
+            openPublicIslandAuth(kind === 'dream' ? 'create' : 'register');
+        }
+
+        function switchPublicIslandTab(tab) {
+            document.querySelectorAll('#public-island [data-guest-tab]').forEach(function(button) {
+                button.classList.toggle('is-on', button.getAttribute('data-guest-tab') === tab);
+            });
+            document.querySelectorAll('#public-island [data-guest-panel]').forEach(function(panel) {
+                panel.hidden = panel.getAttribute('data-guest-panel') !== tab;
+            });
+            if (tab === 'vitrine' && window.IslandGuestVitrine) {
+                var vitrine = document.getElementById('public-island-vitrine');
+                if (vitrine && !vitrine.dataset.ready) {
+                    window.IslandGuestVitrine.mount(vitrine, {
+                        onRegister: function() { openPublicIslandAuth('register'); },
+                        onLogin: function() { openPublicIslandAuth('login'); }
+                    });
+                    vitrine.dataset.ready = '1';
+                }
+                window.IslandGuestVitrine.load();
+            }
+        }
+
         async function finishPublicIslandLogin() {
             if (publicIslandCreate) {
                 history.replaceState(null, '', '/');
@@ -14776,12 +14833,18 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 button.onclick = function() { openPublicIslandAuth(button.dataset.islandAuth); };
             });
             document.getElementById('public-island-create').onclick = function() {
-                if (!publicIslandSignedIn) openPublicIslandAuth('create');
+                if (!publicIslandSignedIn) invitePublicIsland('dream');
                 else {
                     sessionStorage.setItem('island_public_create', '1');
                     location.assign('/');
                 }
             };
+            document.querySelectorAll('#public-island [data-guest-tab]').forEach(function(button) {
+                button.onclick = function() {
+                    switchPublicIslandTab(button.getAttribute('data-guest-tab') || 'feed');
+                };
+            });
+            if (location.hash === '#vitrine') switchPublicIslandTab('vitrine');
             host.onscroll = function() {
                 if (publicIslandLoading) return;
                 if (publicIslandAfter && host.scrollTop < host.clientHeight / 2) initPublicIsland('after');
@@ -15055,5 +15118,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
       })();
     </script>
 <script src="/assets/ui/fulfillment.js?v=532" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
+    <script src="/assets/ui/guest-invite.js?v=535"></script>
+    <script src="/assets/ui/guest-vitrine.js?v=535"></script>
 </body>
 </html>
