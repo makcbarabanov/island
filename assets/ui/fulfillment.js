@@ -197,4 +197,11 @@
     var oldPhoto=demoPhoto;demoPhoto=function(d){return d&&d.photo_url?API_BASE_URL+d.photo_url:oldPhoto(d);};
     var oldCollective=renderCollectiveCard;
     renderCollectiveCard=function(post,demo){var html=oldCollective(post,demo),n=post.payload.collective.fulfilled_dreams;if(Number.isInteger(n)&&n>0){var word=dreamCountWord(n);var verb=word==='мечта'?'исполнилась':word==='мечты'?'исполнились':'исполнилось';html=html.replace('</h3>','</h3><p class="feed-collective-count">Сегодня '+verb+' '+n+' '+word+'</p>');}return html;};
+
+    // The public route starts its first fetch before this extension script is loaded.
+    // Re-render it once the TZ009 renderer is installed, otherwise a fulfillment
+    // post is painted by the legacy daily-report renderer on a direct shared URL.
+    if (typeof isPublicIsland === 'function' && isPublicIsland() && typeof initPublicIsland === 'function') {
+        initPublicIsland();
+    }
 })();
