@@ -506,6 +506,11 @@ async def public_resource_headers(request: Request, call_next):
 # -------------------------------
 
 # Пул соединений с БД (Connection Pool) — переиспользуем соединения вместо создания нового на каждый запрос
+# Один процесс uvicorn. У PostgreSQL max_connections=25 и 3 места reserved для суперпользователя,
+# обычным ролям доступны 22 слота. Их же делят другие базы того же кластера (wallet, bookhub_prod, kikas),
+# служебные подключения и короткое пересечение при перезапуске приложения.
+# 8 соединений на процесс оставляют запас остальным клиентам и не превышают лимит кластера.
+DB_POOL_MAX = 8
 db_pool = None
 
 def _db_conn_kwargs():
@@ -549,7 +554,7 @@ def startup_event():
             conn_kw = _db_conn_kwargs()
             db_pool = psycopg2.pool.ThreadedConnectionPool(
                 minconn=1,
-                maxconn=30,
+                maxconn=DB_POOL_MAX,
                 **conn_kw,
             )
             # Политика дневника: успешные отметки шагов не храним в events (только рефлексия/комментарии).
@@ -1506,21 +1511,51 @@ def _ensure_resident_activity_epoch():
         _return_conn(conn)
 
 
+def _log_db_failure(action: str, exc: Exception, dream_id: Optional[int] = None, user_id: Optional[int] = None) -> None:
+    """Пишет тип и короткое сообщение ошибки. Пароли, cookie и тела запросов не записываются."""
+    message = " ".join(str(exc).split())[:240]
+    lowered = message.lower()
+    if any(token in lowered for token in ("password", "passwd", "secret", "cookie", "token", "authorization")):
+        message = type(exc).__name__
+    app_logger.error(
+        "%s failed dream_id=%s user_id=%s %s: %s",
+        action,
+        dream_id,
+        user_id,
+        type(exc).__name__,
+        message,
+    )
+
+
+def _get_pooled_connection():
+    """Берёт соединение из пула. Если пул занят, ждёт свободное место до 2 секунд."""
+    deadline = time.time() + 2.0
+    while True:
+        try:
+            return db_pool.getconn()
+        except pool.PoolError:
+            if time.time() >= deadline:
+                raise
+            time.sleep(0.05)
+
+
 def get_db_connection():
     """Берёт соединение из пула. Валидирует его (SELECT 1); при SSL/connection closed — отбрасывает и повторяет до 3 раз."""
     if db_pool is None:
         return _connect_with_retry()
     for attempt in range(3):
-        conn = db_pool.getconn()
+        conn = None
         try:
+            conn = _get_pooled_connection()
             with conn.cursor() as cur:
                 cur.execute("SELECT 1")
             return conn
         except OperationalError as e:
-            try:
-                db_pool.putconn(conn, close=True)
-            except Exception:
-                pass
+            if conn is not None:
+                try:
+                    db_pool.putconn(conn, close=True)
+                except Exception:
+                    pass
             if attempt < 2 and ("SSL" in str(e) or "closed" in str(e).lower() or "connection" in str(e).lower()):
                 time.sleep(0.5 * (attempt + 1))
                 continue
@@ -3875,6 +3910,7 @@ def record_dream_view(dream_id: int, body: ShowcaseActionBody):
     except Exception as e:
         if conn:
             conn.rollback()
+        _log_db_failure("dream view", e, dream_id=dream_id, user_id=body.user_id)
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         _return_conn(conn)
@@ -3918,6 +3954,7 @@ def add_dream_like(dream_id: int, body: ShowcaseActionBody, request: Request):
     except Exception as e:
         if conn:
             conn.rollback()
+        _log_db_failure("dream like add", e, dream_id=dream_id, user_id=actor_id)
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         _return_conn(conn)
@@ -3940,6 +3977,7 @@ def remove_dream_like(dream_id: int, user_id: int, request: Request):
     except Exception as e:
         if conn:
             conn.rollback()
+        _log_db_failure("dream like remove", e, dream_id=dream_id, user_id=actor_id)
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         _return_conn(conn)
@@ -3995,6 +4033,7 @@ def add_dream_favorite(dream_id: int, body: ShowcaseActionBody, request: Request
     except Exception as e:
         if conn:
             conn.rollback()
+        _log_db_failure("dream favorite add", e, dream_id=dream_id, user_id=actor_id)
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         _return_conn(conn)
@@ -4015,6 +4054,7 @@ def remove_dream_favorite(dream_id: int, user_id: int, request: Request):
     except Exception as e:
         if conn:
             conn.rollback()
+        _log_db_failure("dream favorite remove", e, dream_id=dream_id, user_id=actor_id)
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         _return_conn(conn)
