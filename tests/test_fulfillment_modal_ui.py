@@ -51,8 +51,27 @@ def test_pending_publication_keeps_payload_photo_and_request_key_for_retry():
     assert "var payload=state.pendingPayload||" in JS
     assert "Фото остаётся в этом окне" in JS
     assert "Повторить публикацию" in JS
-    assert "close(true)" in JS
-    assert "window.confirm(warning)" in JS
+
+
+def test_pending_close_uses_one_guard_for_buttons_and_programmatic_cancel():
+    assert "function requestClose()" in JS
+    assert "close(force)" not in JS
+    assert "close(true)" not in JS
+    assert "window.confirm" not in JS
+    assert "'.tz009-close').onclick=requestClose" in JS
+    assert "'[data-cancel]').onclick=requestClose" in JS
+    assert "overlay.addEventListener('cancel'" in JS
+    assert "if(state && (state.busy || state.pendingPayload))" in JS
+    assert "Продолжить оформление" in JS
+    assert "Закрыть без публикации" in JS
+
+
+def test_fulfillment_fields_scroll_separately_from_status_and_actions():
+    assert '<div class="tz009-fields">' in JS
+    assert '<div class="tz009-footer"><label class="tz009-publish">' in JS
+    assert ".tz009-fields { min-height:0; overflow-y:auto; }" in CSS
+    assert ".tz009-footer { flex:0 0 auto; }" in CSS
+    assert ".tz009-footer .tz009-error:not(:empty)" in CSS
 
 
 def test_transient_server_errors_keep_pending_payload_but_final_errors_release_it():

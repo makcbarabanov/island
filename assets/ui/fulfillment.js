@@ -6,24 +6,87 @@
     function dreamById(id) { return (currentUserDreamsCache || []).concat(buddyDreamsCache || []).find(function(d) { return Number(d.id) === Number(id); }); }
     function today() { return new Date().toLocaleDateString('sv-SE', {timeZone:'Europe/Moscow'}); }
     function statusLabel(d, code) { return code === 'done' ? 'Сбылась ×' + (Number(d.fulfillment_count) || 1) : ({planned:'В плане',in_progress:'В работе',failed:'Не сбылась'}[code] || 'В плане'); }
-    function close(force) {
-        if (state && state.busy) return;
-        if (!force && state && state.pendingPayload) {
-            var warning = state.pendingKind === 'publication'
-                ? 'Исполнение сохранено, но публикация ещё не создана. Закрыть окно и отказаться от повтора? Выбранное фото после закрытия восстановить нельзя.'
-                : 'Ответ сервера пока не получен. Закрыть окно? Выбранное фото после закрытия восстановить нельзя.';
-            if (!window.confirm(warning)) return;
-        }
-        islandCalClose(); overlay.classList.add('hidden'); state = null;
-    }
     var overlay = document.createElement('div');
     overlay.id='tz009-modal'; overlay.className='modal-overlay tz009-overlay hidden'; overlay.setAttribute('role','dialog'); overlay.setAttribute('aria-modal','true');
     document.body.appendChild(overlay);
-    overlay.addEventListener('click',function(e) { if(e.target===overlay) close(); });
-    document.addEventListener('keydown',function(e) { if(e.key==='Escape' && state) { e.stopPropagation(); close(); } });
+    var closeWarning = document.createElement('div');
+    closeWarning.className = 'modal-overlay tz009-close-warning hidden';
+    closeWarning.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="tz009-close-title" aria-describedby="tz009-close-message">'
+        + '<h3 id="tz009-close-title">Закрыть окно исполнения?</h3><p id="tz009-close-message"></p>'
+        + '<div class="modal-actions"><button type="button" data-continue>Продолжить оформление</button>'
+        + '<button type="button" class="secondary" data-discard>Закрыть без публикации</button></div></div>';
+    document.body.appendChild(closeWarning);
+    var continueButton = closeWarning.querySelector('[data-continue]');
+    var discardButton = closeWarning.querySelector('[data-discard]');
+    var closeFocus = null;
+
+    function hideCloseWarning() {
+        closeWarning.classList.add('hidden');
+        overlay.inert = false;
+        if (closeFocus && closeFocus.isConnected) closeFocus.focus({preventScroll:true});
+        closeFocus = null;
+    }
+    function closeWindow() {
+        if (!state || state.busy) return;
+        islandCalClose();
+        overlay.classList.add('hidden');
+        state = null;
+        overlay.replaceChildren();
+    }
+    function requestClose() {
+        if (!state || state.busy || !closeWarning.classList.contains('hidden')) return;
+        if (!state.pendingPayload) {
+            closeWindow();
+            return;
+        }
+        var message = 'Ответ сервера пока не получен. Исполнение и публикация могли сохраниться.';
+        if (state.pendingKind === 'publication') {
+            message = 'Исполнение уже сохранено. Публикация ещё не завершена.';
+        } else if (state.fulfillmentSaved) {
+            message = 'Исполнение уже сохранено. Результат повторной попытки публикации пока неизвестен.';
+        }
+        if (state.pendingPayload.photo_data) message += ' При закрытии выбранная фотография будет потеряна.';
+        closeWarning.querySelector('#tz009-close-message').textContent = message;
+        closeFocus = overlay.contains(document.activeElement) ? document.activeElement : overlay.querySelector('[data-confirm]');
+        overlay.inert = true;
+        closeWarning.classList.remove('hidden');
+        continueButton.focus();
+    }
+    continueButton.onclick = hideCloseWarning;
+    discardButton.onclick = function() {
+        if (!state || state.busy || closeWarning.classList.contains('hidden')) return;
+        closeFocus = null;
+        hideCloseWarning();
+        closeWindow();
+        refreshAfterDreamChange();
+    };
+    closeWarning.addEventListener('click', function(event) {
+        if (event.target === closeWarning) hideCloseWarning();
+    });
+    overlay.addEventListener('click', function(event) {
+        if (event.target === overlay) requestClose();
+    });
+    overlay.addEventListener('cancel', function(event) {
+        event.preventDefault();
+        requestClose();
+    });
+    document.addEventListener('keydown', function(event) {
+        if (!state) return;
+        var warningOpen = !closeWarning.classList.contains('hidden');
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (warningOpen) hideCloseWarning();
+            else if (islandDateCalPop && !islandDateCalPop.classList.contains('hidden')) islandCalClose();
+            else requestClose();
+        } else if (event.key === 'Tab' && warningOpen) {
+            event.preventDefault();
+            (document.activeElement === continueButton ? discardButton : continueButton).focus();
+        }
+    }, true);
     function shell(content) {
         overlay.innerHTML='<div class="modal tz009-dialog"><button type="button" class="tz009-close" aria-label="Закрыть">×</button><div class="tz009-content">'+content+'</div></div>';
-        overlay.querySelector('.tz009-close').onclick=close;
+        overlay.querySelector('.tz009-close').onclick=requestClose;
         overlay.classList.remove('hidden');
     }
     function dreamHead() { var d=state.dream; return '<div class="tz009-dream"><img alt="" src="'+esc(d.image_url || '/assets/ui/showcase-dream-placeholder.png')+'"><span>'+esc(d.title || d.dream || 'Мечта')+'</span></div>'; }
@@ -49,7 +112,12 @@
             if(!['image/jpeg','image/png','image/webp'].includes(file.type)) { if(error)error.textContent='Разрешены только JPG, PNG и WEBP.'; input.value=''; return; }
             if(file.size>8*1024*1024) { if(error)error.textContent='Фото должно быть не больше 8 МБ.'; input.value=''; return; }
             var reader=new FileReader();
-            reader.onload=function(){ state.photoData=String(reader.result||''); state.photoName=file.name; form(); };
+            var draft = state;
+            reader.onload=function(){
+                if (state !== draft || draft.pendingPayload) return;
+                saveDraft();
+                draft.photoData=String(reader.result||''); draft.photoName=file.name; form();
+            };
             reader.onerror=function(){ if(error)error.textContent='Не удалось прочитать фото.'; };
             reader.readAsDataURL(file);
         };
@@ -59,22 +127,22 @@
     function form() {
         if(state.mode==='failed') {
             shell('<h3><span class="tz-outcome-mark is-failed">×</span> Мечта не сбылась</h3>'+dreamHead()+'<p>Очень жаль. Бывает и так. В следующий раз обязательно может получиться лучше.</p><p>Мечта перейдёт в «Увы». Будущие запланированные шаги будут отменены</p><label for="tz009-comment">Хочешь что-то сказать об этом?</label><textarea id="tz009-comment" maxlength="500" placeholder="Напиши, что чувствуешь или что пошло не так…"></textarea><div class="tz009-error" role="status"></div><div class="tz009-actions"><button type="button" class="island-btn-muted" data-cancel>Отмена</button><button type="button" class="island-btn-primary" data-fail>Окей</button></div>');
-            overlay.querySelector('[data-cancel]').onclick=close;
+            overlay.querySelector('[data-cancel]').onclick=requestClose;
             overlay.querySelector('[data-fail]').onclick=function(){submitFailure(true);};
             return;
         }
         var selected=state.helpers.map(function(id){var u=residents.find(function(x){return x.id===id;});return u? [u.name,u.surname].filter(Boolean).join(' '):'';}).filter(Boolean);
         var helped=state.helpers.length>0||state.manualHelpers.length>0||state.thanks.trim().length>0;
         var selectedText=selected.concat(state.manualHelpers.map(function(x){return x+' (вручную)';})).join(', ');
-        shell('<h3><span class="tz-outcome-mark">✓</span> Мечта сбылась!</h3>'+dreamHead()+'<div class="tz009-help-title">Кто помог исполнить?</div>'
+        shell('<div class="tz009-fields"><h3><span class="tz-outcome-mark">✓</span> Мечта сбылась!</h3>'+dreamHead()+'<div class="tz009-help-title">Кто помог исполнить?</div>'
           +'<div class="tz009-help-buttons"><button type="button" class="tz009-help-button '+(state.self?'is-active':'')+'" data-help-self>Сделал сам</button><button type="button" class="tz009-help-button '+(helped?'is-active':'')+'" data-helped>Мне помогли</button></div>'
           +(selectedText?'<div class="tz009-selected">'+esc(selectedText)+'</div>':'')
           +(helped?'<label for="tz009-thanks">Напиши своими словами, кому ты благодарен</label><textarea id="tz009-thanks" maxlength="300" placeholder="Например: спасибо семье и друзьям">'+esc(state.thanks)+'</textarea><div class="tz009-thanks-count">'+state.thanks.length+'/300</div>':'')
           +photoMarkup()
-          +'<label class="tz009-date">Дата исполнения<input id="tz009-date" type="text" class="island-date-field" placeholder="дд.мм.гг" value="'+isoToUiDate(state.date)+'"></label>'
-          +'<label class="tz009-publish"><span class="tz009-publish-label">Постим?</span>'+(state.publishHint?'<span class="tz009-publish-hint">'+esc(state.publishHint)+'</span>':'')+'<input role="switch" type="checkbox" data-tz="publish" '+(state.publish?'checked':'')+(state.publishAvailable===false?' disabled':'')+'></label>'
-          +'<div class="tz009-error" role="status"></div><div class="tz009-actions"><button type="button" class="island-btn-muted" data-cancel>Отмена</button><button type="button" class="island-btn-primary" data-confirm>Подтвердить</button></div>');
-        overlay.querySelector('[data-cancel]').onclick=close;
+          +'<label class="tz009-date">Дата исполнения<input id="tz009-date" type="text" class="island-date-field" placeholder="дд.мм.гг" value="'+isoToUiDate(state.date)+'"></label></div>'
+          +'<div class="tz009-footer"><label class="tz009-publish"><span class="tz009-publish-label">Постим?</span><span class="tz009-publish-hint">'+esc(state.publishHint)+'</span><input role="switch" type="checkbox" data-tz="publish" '+(state.publish?'checked':'')+(state.publishAvailable===false?' disabled':'')+'></label>'
+          +'<div class="tz009-error" role="status"></div><div class="tz009-actions"><button type="button" class="island-btn-muted" data-cancel>Отмена</button><button type="button" class="island-btn-primary" data-confirm>Подтвердить</button></div></div>');
+        overlay.querySelector('[data-cancel]').onclick=requestClose;
         overlay.querySelector('[data-confirm]').onclick=submitFulfillment;
         bindPhotoPicker();
         initIslandDateCalendar();
@@ -83,10 +151,12 @@
         var thanks=overlay.querySelector('#tz009-thanks'); if(thanks)thanks.oninput=function(){state.thanks=thanks.value.slice(0,300);state.external=state.manualHelpers.length>0||state.thanks.trim().length>0;var c=overlay.querySelector('.tz009-thanks-count');if(c)c.textContent=state.thanks.length+'/300';};
     }
     async function picker() {
+        var draft = state;
         if(!residents.length) {
             try { var r=await fetch(API_BASE_URL+'/users/list?exclude_user_id='+currentUser.id,{cache:'no-store'}); if(!r.ok)throw Error(); var data=await r.json();residents=Array.isArray(data)?data:(data.users||[]); }
-            catch(e){form();overlay.querySelector('.tz009-error').textContent='Не удалось загрузить жителей. Повтори выбор.';return;}
+            catch(e){if(state===draft&&!draft.pendingPayload){form();overlay.querySelector('.tz009-error').textContent='Не удалось загрузить жителей. Повтори выбор.';}return;}
         }
+        if(state!==draft||draft.pendingPayload)return;
         var manual=state.manualHelpers.map(function(name,i){return '<span class="tz009-manual-chip">'+esc(name)+'<button type="button" data-remove-manual="'+i+'" aria-label="Удалить '+esc(name)+'">×</button></span>';}).join('');
         shell('<div class="tz009-picker-top"><h3>Кто тебе помог?</h3><button type="button" class="island-btn-outline" data-done>Готово</button></div><input class="tz009-search" aria-label="Поиск по имени или фамилии" placeholder="Поиск по имени и фамилии"><div class="tz009-genders"><button type="button" data-gender="all">Все</button><button type="button" data-gender="m">М</button><button type="button" data-gender="f">Ж</button></div><div class="tz009-selected-list">'+(manual||'')+'</div><div class="tz009-helper-list"></div><div class="tz009-manual-add"><label for="tz009-manual-person">Добавить человека вручную</label><div><input id="tz009-manual-person" maxlength="120" placeholder="Имя и фамилия"><button type="button" class="island-btn-muted" data-add-manual>Добавить</button></div></div>');
         overlay.querySelector('[data-done]').onclick=form;
@@ -107,6 +177,7 @@
     function waitForRetry(kind,message) {
         if(!state)return;
         state.pendingKind=kind;
+        if(kind==='publication')state.fulfillmentSaved=true;
         busy(false);
         overlay.querySelectorAll('input,textarea,[data-help-self],[data-helped],[data-photo-remove]').forEach(function(el){el.disabled=true;});
         var confirmButton=overlay.querySelector('[data-confirm]');
@@ -115,27 +186,29 @@
         if(error)error.textContent=message;
     }
     async function submitFulfillment() {
-        if(state.busy)return;saveDraft();
+        if(!state||state.busy||!closeWarning.classList.contains('hidden'))return;saveDraft();
         var err=overlay.querySelector('.tz009-error');
         state.registered=state.helpers.length>0; state.external=state.manualHelpers.length>0||state.thanks.trim().length>0;
         if(!state.self&&!state.registered&&!state.external){err.textContent='Укажи, кто помог исполнить мечту.';return;}
         if(!state.date || state.date>today()){err.textContent='Проверь дату исполнения.';return;}
         var payload=state.pendingPayload||{request_key:state.key,fulfilled_on:state.date,helper_ids:state.helpers,external_helpers:state.manualHelpers,private_thanks:state.thanks.trim().slice(0,300),external_help:state.external,publish:state.publish,photo_data:state.photoData||null};
-        state.pendingPayload=payload;state.pendingKind='response';if(err)err.textContent='';busy(true);
+        state.pendingPayload=payload;if(err)err.textContent='';busy(true);
         try {
             var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/fulfillments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
             var data=await r.json();
             if(!r.ok){
                 var detail=typeof data.detail==='string'?data.detail:'Не удалось сохранить исполнение';
                 if(r.status>=500||r.status===408||r.status===429){waitForRetry('response','Сервис временно недоступен. Фото и данные остаются в этом окне. Нажми «Повторить» — дубля не будет.');return;}
+                if(state.fulfillmentSaved){waitForRetry('response',detail+' Исполнение сохранено. Фото остаётся в этом окне.');return;}
                 state.pendingPayload=null;state.pendingKind='';busy(false);err=overlay.querySelector('.tz009-error');if(err)err.textContent=detail;return;
             }
             var publication=data&&data.publication?data.publication:{};
             if(publication.status!=='published'&&publication.status!=='not_published'){
-                waitForRetry('publication','Исполнение сохранено, но публикация пока не создана. Фото остаётся в этом окне. Нажми «Повторить публикацию» — дубля исполнения не будет.');
+                if(publication.status==='pending')waitForRetry('publication','Исполнение сохранено, но публикация пока не создана. Фото остаётся в этом окне. Нажми «Повторить публикацию» — дубля исполнения не будет.');
+                else waitForRetry('response','Ответ сервера неполный. Фото и данные остаются в этом окне. Нажми «Повторить» — дубля не будет.');
                 return;
             }
-            state.pendingPayload=null;state.pendingKind='';busy(false);close(true);closeEditDreamModal();await refreshAfterDreamChange();
+            state.pendingPayload=null;busy(false);requestClose();closeEditDreamModal();await refreshAfterDreamChange();
             var message='Мечта сбылась! Исполнение сохранено.';
             if(publication.status==='published')message='Мечта сбылась! Пост опубликован.';
             else if(publication.reason==='limit')message='Мечта сбылась! Сегодняшний лимит праздничных постов исчерпан.';
@@ -148,10 +221,32 @@
     async function submitFailure(cancelFuture) {
         if(state.busy)return;
         var data={comment:overlay.querySelector('#tz009-comment').value,cancel_future:cancelFuture};busy(true);
-        try {var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/failure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});var answer=await r.json();if(!r.ok)throw Error(answer.detail||'Не удалось сохранить');busy(false);close();closeEditDreamModal();await refreshAfterDreamChange();showToast('Мечта перенесена в «Увы».');}
+        try {var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/failure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});var answer=await r.json();if(!r.ok)throw Error(answer.detail||'Не удалось сохранить');busy(false);requestClose();closeEditDreamModal();await refreshAfterDreamChange();showToast('Мечта перенесена в «Увы».');}
         catch(e){if(!state)return;busy(false);overlay.querySelector('.tz009-error').textContent=e.message;}
     }
-    function open(id,mode) { var d=dreamById(id);if(!d)return;state={dream:d,mode:mode,key:crypto.randomUUID(),helpers:[],manualHelpers:[],self:true,registered:false,external:false,thanks:'',photoData:'',photoName:'',date:today(),publish:true,publishAvailable:true,publishHint:'',busy:false,pendingPayload:null,pendingKind:''};form();fetch(API_BASE_URL+'/dreams/'+id+'/fulfillment-publication-availability',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(a){if(!state||state.dream.id!==id||!a||state.pendingPayload)return;state.publishAvailable=a.available!==false;state.publishHint=a.hint||'';if(!state.publishAvailable)state.publish=false;form();}).catch(function(){}); }
+    function open(id,mode) {
+        if(state && (state.busy || state.pendingPayload)) {
+            requestClose();
+            return;
+        }
+        var d=dreamById(id);
+        if(!d)return;
+        var draft={dream:d,mode:mode,key:crypto.randomUUID(),helpers:[],manualHelpers:[],self:true,registered:false,external:false,thanks:'',photoData:'',photoName:'',date:today(),publish:true,publishAvailable:true,publishHint:'',busy:false,pendingPayload:null,pendingKind:'',fulfillmentSaved:false};
+        state=draft;
+        form();
+        if(mode!=='fulfilled')return;
+        fetch(API_BASE_URL+'/dreams/'+id+'/fulfillment-publication-availability',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(a){
+            if(state!==draft||!a||state.pendingPayload)return;
+            state.publishAvailable=a.available!==false;
+            state.publishHint=a.hint||'';
+            var publish=overlay.querySelector('[data-tz="publish"]');
+            if(!state.publishAvailable)state.publish=false;
+            if(!publish)return;
+            if(!state.publishAvailable)publish.checked=false;
+            publish.disabled=!state.publishAvailable;
+            overlay.querySelector('.tz009-publish-hint').textContent=state.publishHint;
+        }).catch(function(){});
+    }
     var oldEditor=submitEditDream;
     submitEditDream=async function() {
         var id=Number(document.getElementById('edit-dream-id').value);
