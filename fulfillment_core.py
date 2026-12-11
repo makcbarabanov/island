@@ -295,26 +295,67 @@ def retain_and_delete(cur,dream,actor_id):
     cur.execute('INSERT INTO dream_status_events(dream_id,user_id,previous_status) VALUES(%s,%s,%s)',(dream_id,actor_id,dream.get('status_id')))
 
 
-def daily_count(cur,day):
-    start=datetime.combine(day,time.min,MOSCOW)
-    cur.execute("SELECT count(DISTINCT dream_id) AS n FROM dreams_log WHERE source='owner_confirmed' AND confirmed_at>=%s AND confirmed_at<%s",(start,start+timedelta(days=1)))
+# Канон PL-20261212-TASK6-04 (Кодекс): события журнала поштучно, включая
+# повторные исполнения одной мечты. owner_confirmed + legacy, где автор
+# записи = владелец мечты. Связи помощников и публикации не считаются.
+CONFIRMED_FULFILLMENT_EVENT = (
+    "(l.source = 'owner_confirmed' OR "
+    "(l.source = 'legacy' AND l.fulfilled_by_user_id = d.user_id))"
+)
+
+
+def daily_count(cur, day):
+    """Число подтверждённых исполнений за московский календарный день (по событиям)."""
+    start = datetime.combine(day, time.min, MOSCOW)
+    end = start + timedelta(days=1)
+    cur.execute(
+        f"""
+        SELECT count(*) AS n
+        FROM dreams_log l
+        JOIN dreams d ON d.id = l.dream_id
+        WHERE {CONFIRMED_FULFILLMENT_EVENT}
+          AND (
+            (l.source = 'owner_confirmed' AND l.confirmed_at >= %s AND l.confirmed_at < %s)
+            OR (l.source = 'legacy' AND l.date >= %s AND l.date < %s)
+          )
+        """,
+        (start, end, day, day + timedelta(days=1)),
+    )
     return int(cur.fetchone()['n'])
 
 
-def total_unique_count(cur, day=None):
-    """Накопительное число подтверждённых исполнений без повторных (DISTINCT dream_id).
+def total_event_count(cur, day=None):
+    """Накопительное число подтверждённых исполнений по событиям (не DISTINCT).
 
-    Если day задан — считаем подтверждения строго до конца этого московского дня.
+    Если day задан — строго до конца этого московского дня.
     """
     if day is None:
         cur.execute(
-            "SELECT count(DISTINCT dream_id) AS n FROM dreams_log WHERE source='owner_confirmed'"
+            f"""
+            SELECT count(*) AS n
+            FROM dreams_log l
+            JOIN dreams d ON d.id = l.dream_id
+            WHERE {CONFIRMED_FULFILLMENT_EVENT}
+            """
         )
     else:
         end = datetime.combine(day, time.min, MOSCOW) + timedelta(days=1)
         cur.execute(
-            "SELECT count(DISTINCT dream_id) AS n FROM dreams_log "
-            "WHERE source='owner_confirmed' AND confirmed_at < %s",
-            (end,),
+            f"""
+            SELECT count(*) AS n
+            FROM dreams_log l
+            JOIN dreams d ON d.id = l.dream_id
+            WHERE {CONFIRMED_FULFILLMENT_EVENT}
+              AND (
+                (l.source = 'owner_confirmed' AND l.confirmed_at < %s)
+                OR (l.source = 'legacy' AND l.date < %s)
+              )
+            """,
+            (end, day + timedelta(days=1)),
         )
     return int(cur.fetchone()['n'])
+
+
+def total_unique_count(cur, day=None):
+    """Совместимость со старыми вызовами: то же, что total_event_count."""
+    return total_event_count(cur, day)

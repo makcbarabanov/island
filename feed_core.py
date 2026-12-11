@@ -476,7 +476,8 @@ def publish_collective_day(cur, day=None) -> str:
         if hasattr(cur, 'connection'):
             fulfillment = _fulfillment_core()
             summary['fulfilled_dreams'] = fulfillment.daily_count(cur, day)
-            summary['fulfilled_dreams_total'] = fulfillment.total_unique_count(cur, day)
+            total_fn = getattr(fulfillment, 'total_event_count', None) or fulfillment.total_unique_count
+            summary['fulfilled_dreams_total'] = total_fn(cur, day)
         else:
             summary['fulfilled_dreams'] = 0
             summary['fulfilled_dreams_total'] = 0
