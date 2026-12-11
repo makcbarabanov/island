@@ -16,8 +16,8 @@ def test_public_route_repaints_after_tz009_renderer_loads():
 
 def test_public_renderer_asset_has_cache_busting_version():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    assert '<span class="app-version" aria-hidden="true">533</span>' in html
-    assert '/assets/ui/fulfillment.js?v=528' in html
-    assert '/assets/ui/fulfillment.css?v=528' in html
+    assert '<span class="app-version" aria-hidden="true">534</span>' in html
+    assert '/assets/ui/fulfillment.js?v=532' in html
+    assert '/assets/ui/fulfillment.css?v=532' in html
     assert '/assets/ui/feed-cards.js?v=531' in html
 
