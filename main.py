@@ -4139,6 +4139,46 @@ def get_dreams(
         _return_conn(conn)
 
 
+@app.get("/dreams/helped")
+def get_helped_fulfillments(request: Request):
+    """Confirmed fulfilments where the current resident was an explicit helper.
+
+    One row is returned per fulfilment, not per dream: repeated help for the
+    same dream is intentionally counted and displayed as separate cases.
+    """
+    user_id = _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT l.id AS fulfillment_id, l.dream_id, l.date AS fulfilled_on,
+                       l.confirmed_at, d.dream AS title, d.image_url,
+                       u.id AS owner_id, u.name AS owner_name, u.surname AS owner_surname
+                FROM dream_fulfillment_helpers h
+                JOIN dreams_log l ON l.id = h.fulfillment_id
+                JOIN dreams d ON d.id = l.dream_id
+                JOIN users u ON u.id = d.user_id
+                WHERE h.user_id = %s AND l.source = 'owner_confirmed'
+                ORDER BY l.date DESC, l.id DESC
+            """, (user_id,))
+            rows = []
+            for row in cur.fetchall():
+                rows.append({
+                    "fulfillment_id": row["fulfillment_id"],
+                    "dream_id": row["dream_id"],
+                    "fulfilled_on": row["fulfilled_on"].isoformat() if row["fulfilled_on"] else None,
+                    "confirmed_at": row["confirmed_at"].isoformat() if row["confirmed_at"] else None,
+                    "title": row["title"] or "Мечта",
+                    "image_url": row["image_url"],
+                    "owner_id": row["owner_id"],
+                    "owner_name": " ".join(filter(None, [row["owner_name"], row["owner_surname"]])) or "Житель Острова",
+                })
+            return {"count": len(rows), "items": rows}
+    finally:
+        _return_conn(conn)
+
+
 @app.get("/schedule")
 def get_schedule(user_id: int, request: Request, date_from: Optional[str] = None, date_to: Optional[str] = None):
     """Агрегатор расписания: обычные шаги + виртуальные строки от мечт типа «книги». Параметры date_from, date_to в формате YYYY-MM-DD; по умолчанию — сегодня."""
@@ -4570,9 +4610,12 @@ class DreamFulfillmentBody(BaseModel):
     request_key: UUID
     fulfilled_on: date
     helper_ids: List[int] = Field(default_factory=list, max_length=100)
-    private_thanks: str = Field(default='', max_length=2000)
+    private_thanks: str = Field(default='', max_length=300)
     external_help: bool = False
     publish: bool = True
+    # Browser-only data URL. It is consumed during publication and is never
+    # stored in dreams_log or retained when no post is created.
+    photo_data: Optional[str] = Field(default=None, max_length=12_000_000)
 
 
 class DreamFailureBody(BaseModel):
@@ -4583,6 +4626,10 @@ class DreamFailureBody(BaseModel):
 @app.post('/dreams/{dream_id}/fulfillments')
 def confirm_dream_fulfillment(dream_id: int, body: DreamFulfillmentBody, request: Request):
     owner_id = _require_session_user(request)
+    if body.photo_data:
+        # Validate before inserting the fulfillment so a malformed upload
+        # cannot leave an otherwise valid event in the database.
+        fulfillment_core.decode_fulfillment_photo(body.photo_data)
     conn = get_db_connection()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -4597,7 +4644,9 @@ def confirm_dream_fulfillment(dream_id: int, body: DreamFulfillmentBody, request
                 from feed_core import real_publish_enabled
                 if real_publish_enabled():
                     with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                        result['publication'] = fulfillment_core.publish_fulfillment(cur, result['fulfillment_id'], owner_id)
+                        result['publication'] = fulfillment_core.publish_fulfillment(
+                            cur, result['fulfillment_id'], owner_id, body.photo_data
+                        )
                     conn.commit()
                 else:
                     result['publication'] = {'status':'not_published','reason':'not_launched'}

@@ -24,6 +24,29 @@
         var date=overlay.querySelector('#tz009-date'); if(date)state.date=uiDateToIso(date.value)||'';
         var thanks=overlay.querySelector('#tz009-thanks');if(thanks)state.thanks=thanks.value;
     }
+    function photoMarkup() {
+        if (!state.photoData) {
+            return '<div class="tz009-photo-picker"><label class="tz009-photo-add" for="tz009-photo-input"><span class="tz009-photo-clip" aria-hidden="true">📎</span><span>Добавить фото</span></label><input id="tz009-photo-input" class="tz009-photo-input" type="file" accept="image/jpeg,image/png,image/webp"></div>';
+        }
+        return '<div class="tz009-photo-picker tz009-photo-preview-wrap"><img class="tz009-photo-preview" alt="Предпросмотр фото исполнения" src="'+esc(state.photoData)+'"><div class="tz009-photo-actions"><label class="tz009-photo-replace" for="tz009-photo-input">Заменить фото</label><button type="button" class="tz009-photo-remove" data-photo-remove>Удалить</button></div><input id="tz009-photo-input" class="tz009-photo-input" type="file" accept="image/jpeg,image/png,image/webp"></div>';
+    }
+    function bindPhotoPicker() {
+        var input=overlay.querySelector('#tz009-photo-input');
+        if(!input) return;
+        input.onchange=function(){
+            var file=input.files&&input.files[0];
+            if(!file) return;
+            var error=overlay.querySelector('.tz009-error');
+            if(!['image/jpeg','image/png','image/webp'].includes(file.type)) { if(error)error.textContent='Разрешены только JPG, PNG и WEBP.'; input.value=''; return; }
+            if(file.size>8*1024*1024) { if(error)error.textContent='Фото должно быть не больше 8 МБ.'; input.value=''; return; }
+            var reader=new FileReader();
+            reader.onload=function(){ state.photoData=String(reader.result||''); state.photoName=file.name; form(); };
+            reader.onerror=function(){ if(error)error.textContent='Не удалось прочитать фото.'; };
+            reader.readAsDataURL(file);
+        };
+        var remove=overlay.querySelector('[data-photo-remove]');
+        if(remove)remove.onclick=function(){state.photoData='';state.photoName='';form();};
+    }
     function form() {
         if(state.mode==='failed') {
             shell('<h3><span class="tz-outcome-mark is-failed">×</span> Мечта не сбылась</h3>'+dreamHead()+'<p>Очень жаль. Бывает и так. В следующий раз обязательно может получиться лучше.</p><p>Мечта перейдёт в «Увы». Будущие запланированные шаги будут отменены</p><label for="tz009-comment">Хочешь что-то сказать об этом?</label><textarea id="tz009-comment" maxlength="500" placeholder="Напиши, что чувствуешь или что пошло не так…"></textarea><div class="tz009-error" role="status"></div><div class="tz009-actions"><button type="button" class="island-btn-muted" data-cancel>Отмена</button><button type="button" class="island-btn-primary" data-fail>Окей</button></div>');
@@ -37,12 +60,14 @@
           +'<div class="tz009-choice"><input type="checkbox" data-tz="registered" aria-label="Помог житель Острова" '+(state.registered?'checked':'')+'><button type="button" data-picker>Помог житель Острова ›</button></div>'
           +(state.registered && selected?'<div class="tz009-selected">'+esc(selected)+'</div>':'')
           +'<label class="tz009-choice"><input type="checkbox" data-tz="external" '+(state.external?'checked':'')+'>Помог другой человек '+(state.external?'⌃':'⌄')+'</label>'
-          +(state.external?'<label for="tz009-thanks">Напиши своими словами, кому ты благодарен</label><textarea id="tz009-thanks" maxlength="2000">'+esc(state.thanks)+'</textarea>':'')
+          +(state.external?'<label for="tz009-thanks">Напиши своими словами, кому ты благодарен</label><textarea id="tz009-thanks" maxlength="300">'+esc(state.thanks)+'</textarea>':'')
+          +photoMarkup()
           +'<label class="tz009-date">Дата исполнения<input id="tz009-date" type="text" class="island-date-field" placeholder="дд.мм.гг" value="'+isoToUiDate(state.date)+'"></label>'
           +'<label class="tz009-publish"><span class="tz009-publish-label">Постим?</span>'+(state.publishHint?'<span class="tz009-publish-hint">'+esc(state.publishHint)+'</span>':'')+'<input role="switch" type="checkbox" data-tz="publish" '+(state.publish?'checked':'')+(state.publishAvailable===false?' disabled':'')+'></label>'
           +'<div class="tz009-error" role="status"></div><div class="tz009-actions"><button type="button" class="island-btn-muted" data-cancel>Отмена</button><button type="button" class="island-btn-primary" data-confirm>Подтвердить</button></div>');
         overlay.querySelector('[data-cancel]').onclick=close;
         overlay.querySelector('[data-confirm]').onclick=submitFulfillment;
+        bindPhotoPicker();
         initIslandDateCalendar();
         overlay.querySelector('[data-picker]').onclick=function(){saveDraft();state.self=false;state.registered=true;picker();};
         ['self','registered','external'].forEach(function(k){overlay.querySelector('[data-tz="'+k+'"]').onchange=function(){saveDraft();if(k==='self' && state.self){state.registered=false;state.external=false;state.helpers=[];} else if(k!=='self' && state[k]) state.self=false; if(k==='registered'&&state.registered)picker();else form();};});
@@ -72,7 +97,7 @@
         if(!state.self&&!state.registered&&!state.external){err.textContent='Укажи, кто помог исполнить мечту.';return;}
         if(state.registered&&!state.helpers.length){err.textContent='Выбери жителей, которые помогли.';return;}
         if(!state.date || state.date>today()){err.textContent='Проверь дату исполнения.';return;}
-        var payload=state.pendingPayload||{request_key:state.key,fulfilled_on:state.date,helper_ids:state.registered?state.helpers:[],private_thanks:state.external?state.thanks:'',external_help:state.external,publish:state.publish};
+        var payload=state.pendingPayload||{request_key:state.key,fulfilled_on:state.date,helper_ids:state.registered?state.helpers:[],private_thanks:state.external?state.thanks:'',external_help:state.external,publish:state.publish,photo_data:state.photoData||null};
         state.pendingPayload=payload;busy(true);
         try {
             var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/fulfillments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -87,7 +112,7 @@
         try {var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/failure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});var answer=await r.json();if(!r.ok)throw Error(answer.detail||'Не удалось сохранить');busy(false);close();closeEditDreamModal();await refreshAfterDreamChange();showToast('Мечта перенесена в «Увы».');}
         catch(e){if(!state)return;busy(false);overlay.querySelector('.tz009-error').textContent=e.message;}
     }
-    function open(id,mode) { var d=dreamById(id);if(!d)return;state={dream:d,mode:mode,key:crypto.randomUUID(),helpers:[],self:true,registered:false,external:false,thanks:'',date:today(),publish:true,publishAvailable:true,publishHint:'',busy:false};form();fetch(API_BASE_URL+'/dreams/'+id+'/fulfillment-publication-availability',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(a){if(!state||state.dream.id!==id||!a)return;state.publishAvailable=a.available!==false;state.publishHint=a.hint||'';if(!state.publishAvailable)state.publish=false;form();}).catch(function(){}); }
+    function open(id,mode) { var d=dreamById(id);if(!d)return;state={dream:d,mode:mode,key:crypto.randomUUID(),helpers:[],self:true,registered:false,external:false,thanks:'',photoData:'',photoName:'',date:today(),publish:true,publishAvailable:true,publishHint:'',busy:false};form();fetch(API_BASE_URL+'/dreams/'+id+'/fulfillment-publication-availability',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(a){if(!state||state.dream.id!==id||!a)return;state.publishAvailable=a.available!==false;state.publishHint=a.hint||'';if(!state.publishAvailable)state.publish=false;form();}).catch(function(){}); }
     var oldEditor=submitEditDream;
     submitEditDream=async function() {
         var id=Number(document.getElementById('edit-dream-id').value);
@@ -121,20 +146,49 @@
     renderDreamsMobileList=function(dreams,block){originalList(dreams,block);var host=document.getElementById(block==='buddy'?'buddy-mobile-list':'dreams-mobile-list');if(!host)return;dreams.forEach(function(d){if(d.library_reading)return;var card=host.querySelector('[data-dream-id="'+d.id+'"]');var grid=card&&card.querySelector('.dream-list-grid');if(!grid)return;var price=grid.querySelector('.dream-list-price');if(!price){price=document.createElement('div');price.className='dream-list-price';grid.appendChild(price);}price.textContent=formatShowcasePrice(d.price)||'—';grid.insertAdjacentHTML('beforeend',buildStatusPickerHtml(d.id,d.status_id));});if(!dreams.length&&dreamsFilter==='failed')host.textContent='Это место для несбывшихся мечт, надеюсь ты заглянул сюда последний раз)';};
     var filter=document.getElementById('dreams-filter');
     filter.classList.add('has-counts');
-    var failureButton=document.createElement('button');failureButton.type='button';failureButton.className='dreams-filter-btn tz-failed-filter';failureButton.dataset.filter='failed';failureButton.setAttribute('aria-label','Мечты, которые не сбылись');failureButton.title='Увы';failureButton.innerHTML='<img class="tz-tim" alt="" src="/assets/ui/tz009-tim.png">';
-    filter.insertBefore(failureButton,filter.querySelector('[data-filter="archive"]'));
-    failureButton.querySelector('img').classList.add('filter-icon');
-    failureButton.onclick=function(){dreamsFilter='failed';applyDreamsFilterUI();refreshDreamsDisplay();};
+    var failureButton=filter.querySelector('[data-filter="failed"]');
+    if (failureButton) failureButton.classList.add('tz-failed-filter');
+    var helpedButton=filter.querySelector('[data-filter="helped"]');
+    var originalRefreshDreamsDisplay=refreshDreamsDisplay;
+    async function loadHelpedDreams() {
+        var helpedBlock=document.getElementById('helped-block'), list=document.getElementById('helped-list'), empty=document.getElementById('helped-empty'), error=document.getElementById('helped-error'), heading=document.getElementById('helped-heading');
+        if(!helpedBlock||!list)return;
+        list.innerHTML=''; empty.classList.add('hidden'); error.classList.add('hidden'); heading.textContent='Ты уже осуществил 0 мечт';
+        try {
+            var r=await fetch(API_BASE_URL+'/dreams/helped',{cache:'no-store'}); var data=await r.json(); if(!r.ok)throw Error(data.detail||'Не удалось загрузить список помощи');
+            var items=Array.isArray(data.items)?data.items:[], total=Number(data.count)||0; heading.textContent='Ты уже осуществил '+total+' '+dreamCountWord(total);
+            if(helpedButton){var badge=helpedButton.querySelector('.filter-count');if(!badge){badge=document.createElement('small');badge.className='filter-count';helpedButton.appendChild(badge);}badge.textContent=String(total);}
+            if(!items.length){heading.textContent='Всё впереди!';empty.textContent='Однажды благодаря тебе чья-то мечта станет реальностью.';empty.classList.remove('hidden');return;}
+            list.innerHTML=items.map(function(x){
+                var image=x.image_url?(String(x.image_url).indexOf('http')===0?x.image_url:API_BASE_URL+x.image_url):('/assets/ui/showcase-dream-placeholder.png');
+                var date=x.fulfilled_on?demoDateLabel(x.fulfilled_on):'Дата не указана';
+                return '<article class="helped-card"><img class="helped-card-photo" alt="" src="'+esc(image)+'"><div><h3 class="helped-card-title">'+esc(x.title||'Мечта')+'</h3><p class="helped-card-meta">'+esc(x.owner_name||'Житель Острова')+' · '+esc(date)+'</p><p class="helped-card-note">Помог исполнить эту мечту</p></div></article>';
+            }).join('');
+        } catch(e) { error.textContent=e.message||'Не удалось загрузить список помощи'; error.classList.remove('hidden'); }
+    }
+    function showHelpedSection(){
+        document.getElementById('dreams-block').classList.add('helped-mode');
+        document.getElementById('dreams-table').classList.add('hidden'); document.getElementById('dreams-empty').classList.add('hidden'); document.getElementById('dreams-error').classList.add('hidden');
+        document.getElementById('dreams-mobile-swipe').classList.add('hidden'); document.getElementById('dreams-mobile-list').classList.add('hidden'); document.getElementById('helped-block').classList.remove('hidden');
+        loadHelpedDreams();
+    }
+    function hideHelpedSection(){var db=document.getElementById('dreams-block');if(db)db.classList.remove('helped-mode');var b=document.getElementById('helped-block');if(b)b.classList.add('hidden');}
+    if(helpedButton) helpedButton.onclick=function(){dreamsFilter='helped';applyDreamsFilterUI();};
+    if(failureButton) failureButton.onclick=function(){hideHelpedSection();dreamsFilter='failed';applyDreamsFilterUI();originalRefreshDreamsDisplay();};
     var previousFilter=filterDreamsByFilter;
     var previousNav=updateCabinetNavActive;
     updateCabinetNavActive=function(section) {
         previousNav(section);
-        document.getElementById('dreams-title-row').classList.toggle('cabinet-submenu',['dreams','steps','diary'].includes(section));
+        document.getElementById('dreams-title-row').classList.toggle('cabinet-submenu',['dreams','steps','diary','reports'].includes(section));
         document.getElementById('app-section-title').style.display=['dreams','steps'].includes(section)?'none':'';
         var heading=document.getElementById('tz009-filter-title');
         if(heading)heading.classList.toggle('hidden',section!=='dreams'||dreamsFilter!=='failed');
     };
-    filterDreamsByFilter=function(dreams){var visible=(dreams||[]).filter(function(d){return !dreamIsArchived(d)&&!isHiddenSystemDream(d);});filter.querySelectorAll('[data-filter]').forEach(function(button){var key=button.dataset.filter;var rows=key==='archive'?(dreams||[]).filter(dreamIsArchived):key==='all'?visible:visible.filter(function(d){return (d.status||(d.status_obj||{}).code)===key;});var count=button.querySelector('.filter-count');if(!count){count=document.createElement('small');count.className='filter-count';button.appendChild(count);}count.textContent=rows.length;});var title=document.getElementById('tz009-filter-title');if(!title){title=document.createElement('p');title.id='tz009-filter-title';document.getElementById('dreams-block').prepend(title);}title.textContent=dreamsFilter==='failed'?'Мечты, которые не сбылись':'';title.classList.toggle('hidden',dreamsFilter!=='failed');requestAnimationFrame(updateStickySpacer);return dreamsFilter==='failed'?visible.filter(function(d){return d.status==='failed';}):previousFilter(dreams);};
+    filterDreamsByFilter=function(dreams){var visible=(dreams||[]).filter(function(d){return !dreamIsArchived(d)&&!isHiddenSystemDream(d);});filter.querySelectorAll('[data-filter]').forEach(function(button){var key=button.dataset.filter;var rows=key==='archive'?(dreams||[]).filter(dreamIsArchived):key==='all'?visible:key==='helped'?[]:visible.filter(function(d){return (d.status||(d.status_obj||{}).code)===key;});var count=button.querySelector('.filter-count');if(!count){count=document.createElement('small');count.className='filter-count';button.appendChild(count);}if(key!=='helped')count.textContent=rows.length;});var title=document.getElementById('tz009-filter-title');if(!title){title=document.createElement('p');title.id='tz009-filter-title';document.getElementById('dreams-block').prepend(title);}title.textContent=dreamsFilter==='failed'?'Мечты, которые не сбылись':'';title.classList.toggle('hidden',dreamsFilter!=='failed');requestAnimationFrame(updateStickySpacer);if(dreamsFilter==='helped')return [];return dreamsFilter==='failed'?visible.filter(function(d){return d.status==='failed';}):previousFilter(dreams);};
+    var previousRefreshDreamsDisplay=refreshDreamsDisplay;
+    refreshDreamsDisplay=function(){if(dreamsFilter==='helped'){showHelpedSection();return;}hideHelpedSection();return previousRefreshDreamsDisplay.apply(this,arguments);};
+    var oldSwitchMenu=switchMenu;
+    switchMenu=function(section){hideHelpedSection();return oldSwitchMenu(section);};
     dreamsViewMode='list';
     var oldAuthor=feedAuthorHtml;
     feedAuthorHtml=function(post,demo){var html=oldAuthor(post,demo);if(post.type==='fulfillment')return html.replace(/<div class="feed-kind">[\s\S]*?<\/div>/,'<div class="feed-kind">'+esc(demoDateLabel(post.payload.fulfilled_on))+'</div>');var h=post.payload&&post.payload.help_snapshot;if(post.type==='day'&&h){var word=dreamCountWord(h.dreams);if(word==='мечта')word='мечту';var phrase='Помог исполнить '+h.dreams+' '+word+' '+h.residents+' '+({1:'жителю'}[h.residents%10]&&h.residents%100!==11?'жителю':'жителям');html=html.replace('class="feed-author"','class="feed-author tz-help-header"').replace('</div></div>','</div><div class="tz-help-badge">'+demoIcon('heart-handshake')+esc(phrase)+'</div></div>');}return html;};

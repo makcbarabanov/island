@@ -1036,10 +1036,10 @@
         .diary-event-actions { grid-column: 2; grid-row: 1; justify-self: end; }
         .diary-event-time { grid-column: 2; grid-row: 2; justify-self: end; font-size: 12px; color: #888; }
         .diary-event-date { font-size: 13px; font-weight: 600; color: #555; }
-        .diary-event-links-wrap { min-width: 0; font-size: 12px; color: #4d5c76; line-height: 1.4; }
+        .diary-event-links-wrap { min-width: 0; padding: 6px 8px; border-radius: 8px; background: #f7faf7; font-size: 12px; color: #4d5c76; line-height: 1.4; }
         .diary-event-links-text {
             display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-            overflow: hidden; word-break: break-word;
+            overflow: hidden; word-break: break-word; font-weight: 700; color: #263b2b;
         }
         .diary-event-links-more {
             display: inline; margin-top: 2px; padding: 0; border: none; background: none;
@@ -1053,7 +1053,7 @@
         .diary-event-links-popover.open { display: block; }
         .diary-event-links-popover ul { margin: 0; padding-left: 18px; }
         .diary-event-divider { border: none; border-top: 1px solid #e0e0e0; margin: 10px 0; }
-        .diary-event-text { font-size: 14px; color: #333; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+        .diary-event-text { font-size: 14px; color: #333; line-height: 1.45; white-space: pre-wrap; word-break: break-word; font-style: italic; text-align: right; }
         /* Хедер: 3 строки — аватар на 1–2, имя на оси 1|2, навигация на 3 */
         .app-header {
             --header-avatar-size: 64px;
@@ -1934,10 +1934,31 @@
         /* One cabinet submenu grid. Selection changes paint, never slot geometry. */
         .dreams-title-row.cabinet-submenu { position: relative; height: 26px; min-height: 26px; max-height: 26px; box-sizing: border-box; padding-right: 32px; overflow: visible; }
         .cabinet-submenu #dreams-filter, .cabinet-submenu #steps-filter { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); flex: 1 1 0; gap: 2px; min-width: 0; min-height: 0; height: 100%; margin: 0; padding: 0; overflow: visible; align-self: stretch; }
+        .cabinet-submenu #dreams-filter { grid-template-columns: repeat(7, minmax(0, 1fr)); }
         .cabinet-submenu #dreams-filter .dreams-filter-btn, .cabinet-submenu #steps-filter .dreams-filter-btn { align-items: center; width: 100%; min-width: 0; max-width: none; height: 100%; padding: 1px 0; border: 1px solid transparent; box-sizing: border-box; transition: background-color .2s, color .2s, opacity .2s; }
-        .cabinet-submenu .dreams-filter-btn.active { border: 1px solid transparent; font-weight: 600; }
+        /* Unified cabinet submenu slots: same geometry as the primary cabinet buttons. */
+        .cabinet-submenu #dreams-filter .dreams-filter-btn,
+        .cabinet-submenu #steps-filter .dreams-filter-btn { border-left: 1px solid #e1e5e2; border-radius: 0; text-align: center; }
+        .cabinet-submenu #dreams-filter .dreams-filter-btn:first-child,
+        .cabinet-submenu #steps-filter .dreams-filter-btn:first-child { border-left-color: transparent; }
+        .cabinet-submenu #dreams-filter .dreams-filter-btn:has(+ .dreams-filter-btn.active),
+        .cabinet-submenu #steps-filter .dreams-filter-btn:has(+ .dreams-filter-btn.active) { border-right-color: transparent; }
+        .cabinet-submenu #dreams-filter .dreams-filter-btn.active,
+        .cabinet-submenu #steps-filter .dreams-filter-btn.active { border-color: transparent; border-radius: 4px; font-weight: 600; }
         .cabinet-submenu .dreams-filter-bg { bottom: 10px; }
-        .cabinet-submenu .filter-count { top: auto; left: auto; right: 2px; bottom: -1px; font-size: 9px; line-height: 7px; pointer-events: none; }
+        .cabinet-submenu .filter-count { top: auto; left: auto; right: 2px; bottom: -1px; font-size: 9px; line-height: 7px; font-weight: 600; color: #68736b; text-align: right; pointer-events: none; }
+        .cabinet-submenu .dreams-filter-btn.active .filter-count { color: rgba(255,255,255,.9); }
+        .cabinet-submenu #reports-filter-top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 1 1 0; gap: 2px; min-width: 0; height: 100%; margin: 0; padding: 0; align-self: stretch; }
+        .cabinet-submenu #reports-filter-top .dreams-filter-btn { width: 100%; height: 100%; padding: 1px 0; box-sizing: border-box; }
+        #helped-block { padding: 0 0 18px; }
+        #helped-block .helped-heading { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: #2f3f35; }
+        .helped-card { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; align-items: start; background: #fff; border: 1px solid #e6ebe7; border-radius: 12px; padding: 10px; margin: 0 0 8px; box-shadow: 0 3px 12px rgba(31,54,38,.07); }
+        .helped-card-photo { width: 76px; height: 76px; border-radius: 9px; object-fit: cover; background: #edf0ec; }
+        .helped-card-title { margin: 0 0 4px; font-size: 15px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+        .helped-card-meta { margin: 0; color: #666; font-size: 12px; line-height: 1.35; }
+        .helped-card-note { margin: 5px 0 0; color: #398044; font-size: 12px; }
+        .helped-empty { margin: 0; color: #666; font-size: 13px; }
+        @media (max-width: 390px) { .helped-card { grid-template-columns: 64px minmax(0, 1fr); padding: 8px; } .helped-card-photo { width: 64px; height: 64px; } .helped-card-title { font-size: 14px; } }
         .cabinet-submenu #dreams-view-toggle { position: absolute; top: 0; right: 0; width: 30px; height: 26px; overflow: hidden; }
         #tz009-filter-title { margin: 0 0 10px; }
         .app-content { min-height: 120px; padding-bottom: 60px; }
@@ -2318,6 +2339,10 @@
             #buddy-block #buddy-mobile-swipe { display: block !important; }
             #dreams-block #dreams-mobile-swipe.hidden,
             #buddy-block #buddy-mobile-swipe.hidden { display: block !important; }
+            #dreams-block.helped-mode #dreams-mobile-swipe,
+            #dreams-block.helped-mode #dreams-mobile-swipe.hidden { display: none !important; }
+            #dreams-block.helped-mode #dreams-mobile-list,
+            #dreams-block.helped-mode #dreams-mobile-list.hidden { display: none !important; }
             .dreams-mobile-viewport { overflow: hidden; width: 100%; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
             .dreams-mobile-track { display: flex; flex-wrap: nowrap; transition: transform 0.25s ease-out; will-change: transform; }
             .dreams-mobile-card { position: relative; flex: 0 0 100%; width: 100%; min-width: 100%; height: 100%; min-height: 0; max-height: none; box-sizing: border-box; padding: 16px; overflow: hidden; display: flex; flex-direction: column; background: #fff; border: 1px solid #e2e7e2; border-radius: 14px; margin: 0; box-shadow: 0 8px 24px rgba(31,54,38,0.08); }
@@ -2652,7 +2677,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=515">
+<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=523">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -2830,7 +2855,9 @@
                     <button type="button" class="dreams-filter-btn" data-filter="all" title="Все"><span class="dreams-filter-bg">📋</span><span class="dreams-filter-text">Все</span></button>
                     <button type="button" class="dreams-filter-btn active" data-filter="in_progress" title="В работе"><span class="dreams-filter-bg">☭</span><span class="dreams-filter-text">Сейчас</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="planned" title="В плане"><span class="dreams-filter-bg">💡</span><span class="dreams-filter-text">План</span></button>
-                    <button type="button" class="dreams-filter-btn" data-filter="done" title="Сбылись"><span class="dreams-filter-bg">✅</span><span class="dreams-filter-text">Сбылись</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="done" title="Сбылись"><span class="dreams-filter-bg">✅</span><span class="dreams-filter-text">Успех</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="helped" title="Мечты, которым ты помог исполниться"><span class="dreams-filter-text">Помог</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="failed" title="Мечты, которые не сбылись"><span class="dreams-filter-text">Увы</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="archive" title="Архив"><span class="dreams-filter-bg">📦</span><span class="dreams-filter-text">Архив</span></button>
                 </div>
                 <div id="dreams-view-toggle" class="dreams-view-toggle hidden" role="group" aria-label="Вид мечт">
@@ -2912,6 +2939,12 @@
                         </div>
                     </div>
                     <div id="dreams-mobile-list" class="dreams-mobile-list" aria-hidden="true"></div>
+                    <div id="helped-block" class="hidden" aria-live="polite">
+                        <h2 id="helped-heading" class="helped-heading">Ты уже осуществил 0 мечт</h2>
+                        <div id="helped-list"></div>
+                        <p id="helped-empty" class="helped-empty hidden">Пока нет исполнений, которым ты помог.</p>
+                        <p id="helped-error" class="error hidden"></p>
+                    </div>
                 </div>
                 <div id="buddy-block" class="hidden">
                     <p id="buddy-title" class="buddy-title" style="margin-bottom:10px;font-size:13px;font-weight:600;color:#333;"></p>
@@ -3753,7 +3786,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">515</span>
+                    <span class="app-version" aria-hidden="true">523</span>
                 </div>
             </footer>
         </div>
@@ -15318,6 +15351,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=515"></script>
+<script src="/assets/ui/fulfillment.js?v=523"></script>
 </body>
 </html>

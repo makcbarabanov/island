@@ -5,9 +5,12 @@ fictional owner confirmations. All new writes require a real owner session.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import json
 import os
+import re
 import shutil
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -19,6 +22,45 @@ from psycopg2.extras import Json
 MOSCOW = ZoneInfo('Europe/Moscow')
 PUBLICATION_LOCK = 9009009
 ROOT = Path(__file__).resolve().parent
+
+# The fulfillment photo is deliberately request-scoped.  It is never written
+# to dreams_log: when a post is not created (declined, private or over quota),
+# no photo file is created either.
+FULFILLMENT_PHOTO_MAX_BYTES = 8 * 1024 * 1024
+FULFILLMENT_PHOTO_DATA_URL_RE = re.compile(
+    r"^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$",
+    re.IGNORECASE,
+)
+
+
+def decode_fulfillment_photo(data_url):
+    """Validate and decode one browser data URL without persisting it."""
+    if not data_url:
+        return None
+    if not isinstance(data_url, str) or len(data_url) > 12_000_000:
+        raise HTTPException(422, 'Фото слишком большое')
+    match = FULFILLMENT_PHOTO_DATA_URL_RE.fullmatch(data_url.strip())
+    if not match:
+        raise HTTPException(422, 'Разрешены только JPG, PNG и WEBP')
+    try:
+        content = base64.b64decode(match.group(2), validate=True)
+    except (ValueError, binascii.Error):
+        raise HTTPException(422, 'Не удалось прочитать фото')
+    if not content or len(content) > FULFILLMENT_PHOTO_MAX_BYTES:
+        raise HTTPException(422, 'Фото должно быть не больше 8 МБ')
+    mime = match.group(1).lower()
+    if mime == 'image/jpeg':
+        valid = content.startswith(b'\xff\xd8\xff')
+        ext = '.jpg'
+    elif mime == 'image/png':
+        valid = content.startswith(b'\x89PNG\r\n\x1a\n')
+        ext = '.png'
+    else:
+        valid = len(content) >= 12 and content[:4] == b'RIFF' and content[8:12] == b'WEBP'
+        ext = '.webp'
+    if not valid:
+        raise HTTPException(422, 'Содержимое фото не соответствует его формату')
+    return content, ext
 
 
 def writes_enabled():
@@ -148,12 +190,36 @@ def snapshot_photo(cur, post_id, dream_id, stored_path):
     return f'/feed/posts/{post_id}/photos/{dream_id}'
 
 
+def snapshot_uploaded_photo(cur, post_id, dream_id, data_url):
+    """Create a publication-owned snapshot from a request-only photo."""
+    decoded = decode_fulfillment_photo(data_url)
+    if not decoded:
+        return None
+    content, ext = decoded
+    digest = hashlib.sha256(content).hexdigest()
+    relative = f'feed/{digest}{ext}'
+    target = ROOT / 'private_media' / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    created = False
+    try:
+        if not target.exists():
+            target.write_bytes(content)
+            created = True
+        cur.execute('''UPDATE feed_posts SET media_snapshot=jsonb_set(media_snapshot,ARRAY[%s],to_jsonb(%s::text))
+                       WHERE id=%s''', (str(dream_id), relative, post_id))
+    except Exception:
+        if created:
+            target.unlink(missing_ok=True)
+        raise
+    return f'/feed/posts/{post_id}/photos/{dream_id}'
+
+
 def publication_day(cur):
     cur.execute("SELECT (clock_timestamp() AT TIME ZONE 'Europe/Moscow')::date AS day")
     return cur.fetchone()['day']
 
 
-def publish_fulfillment(cur, event_id, owner_id):
+def publish_fulfillment(cur, event_id, owner_id, photo_data=None):
     """A fresh transaction: event is committed before publication is attempted.
 
     A single advisory lock serializes actual posts across owners and midnight.
@@ -187,7 +253,10 @@ def publish_fulfillment(cur, event_id, owner_id):
                    VALUES(%s,'fulfillment',%s,'published',%s,%s,%s,clock_timestamp()) RETURNING id''',
                 (owner_id,today,Json(payload),event_id,event['dream_id']))
     post_id=cur.fetchone()['id']
-    snapshot_photo(cur,post_id,event['dream_id'],event['image_url'])
+    if photo_data:
+        snapshot_uploaded_photo(cur,post_id,event['dream_id'],photo_data)
+    else:
+        snapshot_photo(cur,post_id,event['dream_id'],event['image_url'])
     return {'status':'published','post_id':post_id,'already':False}
 
 
