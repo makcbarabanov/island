@@ -27,6 +27,7 @@
 | **[Readme/RUNBOOK.md](Readme/RUNBOOK.md)** | Запуск, деплой, Nginx, smoke |
 | **[Readme/PROJECT.md](Readme/PROJECT.md)** | Миссия, роли, правила, бэкапы, миграции |
 | **[Readme/CHANGELOG.md](Readme/CHANGELOG.md)** | История изменений («что сделано») |
+| **[Readme/PROJECT_LOG.md](Readme/PROJECT_LOG.md)** | Журнал значимых событий и решений агентов |
 | **[Readme/UI-standards.md](Readme/UI-standards.md)** | UI-канон |
 | **[Readme/tables.md](Readme/tables.md)** | Схема БД |
 | **[Readme/rules.md](Readme/rules.md)** | Правила по типам мечт / `steps_rules` |
