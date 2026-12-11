@@ -473,7 +473,13 @@ def publish_collective_day(cur, day=None) -> str:
                     subtitle=PARTIAL_SUBTITLE,
                     image=PARTIAL_IMAGE,
                 )
-        summary['fulfilled_dreams'] = _fulfillment_core().daily_count(cur,day) if hasattr(cur,'connection') else 0
+        if hasattr(cur, 'connection'):
+            fulfillment = _fulfillment_core()
+            summary['fulfilled_dreams'] = fulfillment.daily_count(cur, day)
+            summary['fulfilled_dreams_total'] = fulfillment.total_unique_count(cur, day)
+        else:
+            summary['fulfilled_dreams'] = 0
+            summary['fulfilled_dreams_total'] = 0
         slug = collective_slug(day)
         cur.execute(
             """
@@ -728,7 +734,7 @@ def redact_post(post_type: str, payload: dict, public_ids: set):
                 "steps_done": int(collective.get("steps_done") or 0),
                 "steps_total": int(collective.get("steps_total") or 0),
             }
-            for key in ("residents_total", "residents_new_24h", "dreams_total", "fulfilled_dreams"):
+            for key in ("residents_total", "residents_new_24h", "dreams_total", "fulfilled_dreams", "fulfilled_dreams_total"):
                 if type(collective.get(key)) is int and collective[key] >= 0:
                     visible["collective"][key] = collective[key]
             if "dreams_total" in visible["collective"] and type(collective.get("dreams_delta")) is int:

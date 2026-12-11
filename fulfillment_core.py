@@ -306,3 +306,22 @@ def daily_count(cur,day):
     start=datetime.combine(day,time.min,MOSCOW)
     cur.execute("SELECT count(DISTINCT dream_id) AS n FROM dreams_log WHERE source='owner_confirmed' AND confirmed_at>=%s AND confirmed_at<%s",(start,start+timedelta(days=1)))
     return int(cur.fetchone()['n'])
+
+
+def total_unique_count(cur, day=None):
+    """Накопительное число подтверждённых исполнений без повторных (DISTINCT dream_id).
+
+    Если day задан — считаем подтверждения строго до конца этого московского дня.
+    """
+    if day is None:
+        cur.execute(
+            "SELECT count(DISTINCT dream_id) AS n FROM dreams_log WHERE source='owner_confirmed'"
+        )
+    else:
+        end = datetime.combine(day, time.min, MOSCOW) + timedelta(days=1)
+        cur.execute(
+            "SELECT count(DISTINCT dream_id) AS n FROM dreams_log "
+            "WHERE source='owner_confirmed' AND confirmed_at < %s",
+            (end,),
+        )
+    return int(cur.fetchone()['n'])

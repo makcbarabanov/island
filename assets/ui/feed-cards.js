@@ -180,8 +180,12 @@ function formatShowcasePrice(price) {
             var fulfilled = collective.fulfilled_dreams;
             if (Number.isInteger(fulfilled) && fulfilled > 0) {
                 var fulfilledWord = dreamCountWord(fulfilled);
-                var fulfilledVerb = fulfilledWord === 'мечта' ? 'исполнилась' : (fulfilledWord === 'мечты' ? 'исполнились' : 'исполнилось');
-                html = html.replace('</h3>', '</h3><p class="feed-collective-count">Сегодня ' + fulfilledVerb + ' ' + fulfilled + ' ' + fulfilledWord + '</p>');
+                var fulfilledTotal = collective.fulfilled_dreams_total;
+                var lines = '<p class="feed-collective-count">Исполнилось ещё ' + fulfilled + ' ' + fulfilledWord + '.</p>';
+                if (Number.isInteger(fulfilledTotal) && fulfilledTotal >= fulfilled) {
+                    lines += '<p class="feed-collective-count">А всего уже ' + fulfilledTotal + ' из 1 млн :)</p>';
+                }
+                html = html.replace('</h3>', '</h3>' + lines);
             }
             return html;
         }
