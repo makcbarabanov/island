@@ -54,14 +54,56 @@ def plural(n, one, few, many):
     return many
 
 
-def help_heading(people, dreams):
+def help_heading(people, dreams, gender=None):
     people_word = plural(people, "человеку", "людям", "людям")
     dream_word = plural(dreams, "мечту", "мечты", "мечт")
-    return f"Помог {people} {people_word} исполнить {dreams} {dream_word}"
+    g = (gender or "").strip().lower()
+    if g == "f":
+        verb = "Помогла"
+    elif g == "m":
+        verb = "Помог"
+    else:
+        verb = "Помог/Помогла"
+    return f"{verb} {people} {people_word} исполнить {dreams} {dream_word}"
 
 
-def books_heading(count):
-    return f"Прочитал {count} {plural(count, 'книгу', 'книги', 'книг')}"
+def books_heading(count, gender=None):
+    g = (gender or "").strip().lower()
+    if g == "f":
+        verb = "Прочитала"
+    elif g == "m":
+        verb = "Прочитал"
+    else:
+        verb = "Прочитал/Прочитала"
+    return f"{verb} {count} {plural(count, 'книгу', 'книги', 'книг')}"
+
+
+def resident_status_payload(cur, user_id):
+    """Отображаемый статус жителя из БД. Без колонки — «Житель Острова»."""
+    default = {"code": "island_resident", "title": "Житель Острова"}
+    try:
+        cur.execute(
+            """
+            SELECT u.resident_status_code AS code,
+                   coalesce(s.title, 'Житель Острова') AS title
+            FROM users u
+            LEFT JOIN resident_status_codes s ON s.code = u.resident_status_code
+            WHERE u.id = %s
+            """,
+            (user_id,),
+        )
+    except Exception as exc:
+        # 42703 = undefined column; 42P01 = undefined table (до миграции статусов)
+        if getattr(exc, "pgcode", None) not in ("42703", "42P01"):
+            raise
+        cur.connection.rollback()
+        return default
+    row = cur.fetchone()
+    if not row:
+        return default
+    code = (row["code"] if isinstance(row, dict) else row[0]) or "island_resident"
+    title = (row["title"] if isinstance(row, dict) else row[1]) or "Житель Острова"
+    return {"code": code, "title": title}
 
 
 def books_visible(cur, user_id):
@@ -226,7 +268,10 @@ def finished_books(cur, user_id):
 
 
 def profile_header(cur, user_id):
-    cur.execute("SELECT id, name, surname, avatar_path, created_at FROM users WHERE id = %s", (user_id,))
+    cur.execute(
+        "SELECT id, name, surname, avatar_path, created_at, gender FROM users WHERE id = %s",
+        (user_id,),
+    )
     user = cur.fetchone()
     if not user:
         return None
@@ -236,24 +281,27 @@ def profile_header(cur, user_id):
     visible = books_visible(cur, user_id)
     books = finished_books(cur, user_id) if visible else []
     avatar = user.get("avatar_path")
+    gender = user.get("gender")
+    status = resident_status_payload(cur, user_id)
     payload = {
         "id": user["id"],
         "name": (user.get("name") or "").strip(),
         "surname": (user.get("surname") or "").strip(),
         "avatar_url": ("/public-media/" + str(avatar).lstrip("/") + "?view=avatar") if avatar else None,
         "since": month_year_label(user.get("created_at")),
+        "status": status,
         "counts": {
             "current": len(current),
             "fulfilled": len(fulfilled),
             "help_people": people,
             "help_dreams": dreams,
         },
-        "help_heading": help_heading(people, dreams),
+        "help_heading": help_heading(people, dreams, gender),
         "newcomer": not current and not fulfilled and not helped and not books,
     }
     if visible:
         payload["counts"]["books"] = len(books)
-        payload["books_heading"] = books_heading(len(books))
+        payload["books_heading"] = books_heading(len(books), gender)
     payload["books_visible"] = visible
     return payload
 

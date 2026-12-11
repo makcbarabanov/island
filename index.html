@@ -3634,13 +3634,13 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">537</span>
+                    <span class="app-version" aria-hidden="true">538</span>
                 </div>
             </footer>
         </div>
     </div>
 
-    <script src="/assets/ui/feed-cards.js?v=537"></script>
+    <script src="/assets/ui/feed-cards.js?v=538"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -13760,9 +13760,16 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (publicFeed) {
                 host.querySelectorAll('a[href^="/island/resident/"]').forEach(function(link) {
                     link.addEventListener('click', function(event) {
+                        if (typeof islandRememberProfileReturn === 'function') islandRememberProfileReturn();
                         if (publicIslandSignedIn) return;
                         event.preventDefault();
                         invitePublicIsland('profile');
+                    });
+                });
+            } else {
+                host.querySelectorAll('a[href^="/island/resident/"]').forEach(function(link) {
+                    link.addEventListener('click', function() {
+                        if (typeof islandRememberProfileReturn === 'function') islandRememberProfileReturn();
                     });
                 });
             }

@@ -130,6 +130,8 @@
         });
         root.querySelectorAll('a[href^="/island/resident/"]').forEach(function (link) {
             link.addEventListener('click', function (event) {
+                if (typeof islandRememberProfileReturn === 'function') islandRememberProfileReturn();
+                if (data.signed_in) return;
                 event.preventDefault();
                 invite('profile');
             });
