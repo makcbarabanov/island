@@ -489,7 +489,7 @@ async def public_resource_headers(request: Request, call_next):
     view = request.query_params.get("view")
     if request.method == "GET" and request.url.path.startswith("/media/derived/"):
         return PlainTextResponse("Not Found", status_code=404)
-    if request.method == "GET" and view in ("card", "avatar"):
+    if request.method == "GET" and view in ("card", "avatar", "feed"):
         prepared = _public_image_file(request, view)
         if prepared is not None:
             return prepared
@@ -1758,6 +1758,54 @@ def _share_html(request: Request, kind: str = "home", item_id: Optional[int] = N
     return HTMLResponse(_inject_share_meta(html, _share_meta(request, kind, item_id)), headers=_HTML_NO_CACHE)
 
 
+def _public_post_light_html(request: Request, post_id: int) -> HTMLResponse:
+    """Лёгкая страница одной публикации для гостя. Данные те же, что у публичной ленты."""
+    status = 200
+    data = {"posts": [], "next_before": None, "next_after": None, "signed_in": False}
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            selected, _ = list_visible_posts(cur, None, public=True, post_id=post_id)
+            if not selected:
+                status = 404
+            else:
+                newer, next_after = list_visible_posts(cur, None, public=True, after=post_id)
+                older, next_before = list_visible_posts(cur, None, public=True, before=post_id)
+                data = {
+                    "posts": newer + selected + older,
+                    "next_before": next_before,
+                    "next_after": next_after,
+                    "signed_in": False,
+                }
+        conn.rollback()
+    except Exception:
+        if conn is not None:
+            conn.rollback()
+        status = 404
+        data = {"posts": [], "next_before": None, "next_after": None, "signed_in": False}
+    finally:
+        if conn is not None:
+            _return_conn(conn)
+    html = (Path(__file__).parent / "assets" / "ui" / "public-post.html").read_text(encoding="utf-8")
+    preload = ""
+    if status == 200 and data["posts"]:
+        chosen = next((post for post in data["posts"] if post.get("id") == post_id), data["posts"][0])
+        image = _share_post_image(chosen)
+        if image.startswith("/media/"):
+            image = "/public-media/" + image[len("/media/"):]
+        sep = "&" if "?" in image else "?"
+        preload = '<link rel="preload" as="image" href="' + html_escape(image + sep + "view=feed") + '">'
+    payload = json.dumps(data, ensure_ascii=False, default=str).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    html = (
+        html.replace("{{POST_ID}}", str(int(post_id)))
+        .replace("{{PAGE_STATE}}", "ok" if status == 200 else "unavailable")
+        .replace("{{PRELOAD}}", preload)
+        .replace("{{POST_JSON}}", payload)
+    )
+    return HTMLResponse(_inject_share_meta(html, _share_meta(request, "post", post_id)), status_code=status, headers=_HTML_NO_CACHE)
+
+
 def _public_image_file(request: Request, view: str, path: Optional[str] = None):
     path = path or request.url.path
     source = None
@@ -1845,7 +1893,7 @@ def _public_image_file(request: Request, view: str, path: Optional[str] = None):
 def public_media_light(file_path: str, request: Request):
     """Облегчённая копия файла из /media/. Сам /media/ на проде отдаёт nginx и не видит параметр view."""
     view = request.query_params.get("view")
-    if view not in ("card", "avatar") or ".." in file_path.split("/"):
+    if view not in ("card", "avatar", "feed") or ".." in file_path.split("/"):
         raise HTTPException(status_code=404, detail="Изображение не найдено")
     prepared = _public_image_file(request, view, "/media/" + file_path.lstrip("/"))
     if prepared is None:
@@ -1886,7 +1934,9 @@ def public_island_feed_page(request: Request):
 
 @app.get("/island/post/{post_id}", include_in_schema=False)
 def public_island_post_page(post_id: int, request: Request):
-    return _share_html(request, "post", post_id)
+    if _session_user_id(request, required=False):
+        return _share_html(request, "post", post_id)
+    return _public_post_light_html(request, post_id)
 
 
 @app.get("/island/resident/{resident_id}", include_in_schema=False)

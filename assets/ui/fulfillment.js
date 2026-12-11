@@ -190,13 +190,7 @@
     var oldSwitchMenu=switchMenu;
     switchMenu=function(section){hideHelpedSection();return oldSwitchMenu(section);};
     dreamsViewMode='list';
-    var oldAuthor=feedAuthorHtml;
-    feedAuthorHtml=function(post,demo){var html=oldAuthor(post,demo);if(post.type==='fulfillment')return html.replace(/<div class="feed-kind">[\s\S]*?<\/div>/,'<div class="feed-kind">'+esc(demoDateLabel(post.payload.fulfilled_on))+'</div>');var h=post.payload&&post.payload.help_snapshot;if(post.type==='day'&&h){var word=dreamCountWord(h.dreams);if(word==='мечта')word='мечту';var phrase='Помог исполнить '+h.dreams+' '+word+' '+h.residents+' '+({1:'жителю'}[h.residents%10]&&h.residents%100!==11?'жителю':'жителям');html=html.replace('class="feed-author"','class="feed-author tz-help-header"').replace('</div></div>','</div><div class="tz-help-badge">'+demoIcon('heart-handshake')+esc(phrase)+'</div></div>');}return html;};
-    var oldCards=renderFeedCards;
-    renderFeedCards=function(posts,demo){return (posts||[]).map(function(post){if(post.type!=='fulfillment')return oldCards([post],demo);var p=post.payload||{},reactions=feedReactionHtml(post);var helpers=(p.helpers||[]).map(function(h){return '<span class="tz-celebration-helper">'+(h.avatar_path?'<img alt="" src="'+esc(buildMediaUrl(h.avatar_path,''))+'">':'')+esc(h.name)+'</span>';}).join('');return '<article class="feed-post tz-celebration">'+feedAuthorHtml(post,demo)+'<div class="tz-celebration-content"><h3 class="tz-celebration-banner"><span>🎉 Мечта сбылась!</span></h3><h4 class="tz-celebration-title">'+esc(p.title)+' ✅</h4><img class="tz-celebration-photo" alt="" src="'+esc(p.image||'/assets/ui/showcase-dream-placeholder.png')+'">'+(helpers?'<div class="tz-celebration-helpers"><b>Помогли исполнить мечту:</b><div>'+helpers+'</div></div>':'')+'<p class="tz-celebration-slogan">'+demoIcon('heart-handshake')+'Мечты реальнее вместе!</p></div><div class="'+reactions.className+'">'+reactions.html.replace('Верю в тебя','Верю').replace('Я с тобой','С тобой')+'</div></article>';}).join('');};
-    var oldPhoto=demoPhoto;demoPhoto=function(d){return d&&d.photo_url?API_BASE_URL+d.photo_url:oldPhoto(d);};
-    var oldCollective=renderCollectiveCard;
-    renderCollectiveCard=function(post,demo){var html=oldCollective(post,demo),n=post.payload.collective.fulfilled_dreams;if(Number.isInteger(n)&&n>0){var word=dreamCountWord(n);var verb=word==='мечта'?'исполнилась':word==='мечты'?'исполнились':'исполнилось';html=html.replace('</h3>','</h3><p class="feed-collective-count">Сегодня '+verb+' '+n+' '+word+'</p>');}return html;};
+    // Карточки, включая праздничный шаблон, рисует общий feed-cards.js.
 
     // Публичная лента рисуется один раз, уже после установки праздничного шаблона.
     if (typeof window.bootPublicIsland === 'function') window.bootPublicIsland();

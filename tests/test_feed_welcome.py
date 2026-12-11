@@ -23,13 +23,15 @@ def test_closed_dream_stays_out():
 
 def test_real_and_demo_share_one_card():
     page = Path("index.html").read_text(encoding="utf-8")
-    assert page.count("function renderFeedCards") == 1
-    assert page.count("function demoSlides") == 1
+    cards = Path("assets/ui/feed-cards.js").read_text(encoding="utf-8")
+    assert cards.count("function renderFeedCards") == 1
+    assert cards.count("function demoSlides") == 1
+    assert page.count("function renderFeedCards") == 0
     assert "renderFeedCards(posts, false)" in page
     assert "renderFeedCards(data.posts || [], true)" in page
     assert "island-card" not in page.split("function renderIslandPosts", 1)[1].split("function sendFeedReaction", 1)[0]
-    assert "demo ? '<span class=\"feed-demo-badge\">ДЕМО</span>'" in page
-    assert "Мой день в пути" in page
+    assert "demo ? '<span class=\"feed-demo-badge\">ДЕМО</span>'" in cards
+    assert "Мой день в пути" in cards
 
 
 def test_welcome_publisher_does_not_open_the_gate():

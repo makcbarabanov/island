@@ -7,8 +7,10 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 CARD_MAX_SIDE = 1280
+FEED_MAX_SIDE = 720
 AVATAR_SIZE = 160
 CARD_QUALITY = 82
+FEED_QUALITY = 72
 AVATAR_QUALITY = 80
 
 
@@ -30,8 +32,9 @@ def build_derived(source: Path, dest: Path, view: str) -> Path:
             quality = AVATAR_QUALITY
         else:
             image = image.convert("RGBA") if image.mode in ("RGBA", "LA", "P") else image.convert("RGB")
-            image.thumbnail((CARD_MAX_SIDE, CARD_MAX_SIDE), Image.Resampling.LANCZOS)
-            quality = CARD_QUALITY
+            side = FEED_MAX_SIDE if view == "feed" else CARD_MAX_SIDE
+            image.thumbnail((side, side), Image.Resampling.LANCZOS)
+            quality = FEED_QUALITY if view == "feed" else CARD_QUALITY
         tmp = dest.with_suffix(".tmp")
         image.save(tmp, "WEBP", quality=quality, method=4)
         tmp.replace(dest)
@@ -39,7 +42,7 @@ def build_derived(source: Path, dest: Path, view: str) -> Path:
 
 
 def light_file(cache_dir: Path, source: Path, view: str) -> Path:
-    if view not in ("card", "avatar"):
+    if view not in ("card", "avatar", "feed"):
         return source
     try:
         dest = derived_path(cache_dir, source, view)
