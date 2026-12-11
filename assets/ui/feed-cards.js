@@ -59,7 +59,12 @@ function formatShowcasePrice(price) {
                     : '<span class="feed-avatar-fallback">' + escapeHtml((post.author || 'О').slice(0, 1)) + '</span>');
             var mark = payload.demo_label ? '<span class="feed-demo-badge is-inline">' + escapeHtml(payload.demo_label) + '</span>' : '';
             var name = escapeHtml(post.author || payload.author || '');
-            if (post.author_id) name = '<a href="/island/resident/' + encodeURIComponent(post.author_id) + '">' + name + '</a>';
+            if (post.author_id) {
+                name = '<a href="/island/resident/' + encodeURIComponent(post.author_id) + '">' + name + '</a>';
+                if (!(post.type === 'news' && !carousel)) {
+                    avatar = '<a href="/island/resident/' + encodeURIComponent(post.author_id) + '">' + avatar + '</a>';
+                }
+            }
             var share = !demo && !post.demo && /^[1-9]\d*$/.test(String(post.id))
                 ? '<button class="feed-share-icon" type="button" data-island-share="' + escapeHtml(String(post.id)) + '" aria-label="Поделиться публикацией" title="Поделиться"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v10h16V11h-2"/></svg></button>' : '';
             var html = '<header class="feed-author">' + avatar + '<div><strong>' + name + '</strong><div class="feed-kind">' + demoIcon(icon) + escapeHtml(kind) + (when ? ' · ' + escapeHtml(when) : '') + '</div></div>' + mark + share + '</header>';

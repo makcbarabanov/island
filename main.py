@@ -66,6 +66,7 @@ from feed_demo import bell_keeps, list_collective_samples, list_day_finale_sampl
 from feed_demo_data import REACTIONS as DEMO_REACTIONS
 from support_phrases import FAVORITE_JUBILEE_PHRASES
 import fulfillment_core
+import resident_profile
 from uuid import UUID
 from resident_activity import (
     ensure_resident_activity,
@@ -1974,9 +1975,41 @@ def public_island_post_page(post_id: int, request: Request):
     return _public_post_light_html(request, post_id)
 
 
+def _public_profile_html(request: Request, resident_id: int) -> HTMLResponse:
+    """Лёгкая страница профиля. Кабинет для просмотра профиля не загружается."""
+    status = 200
+    payload = {}
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            payload = resident_profile.profile_header(cur, resident_id) or {}
+            if not payload:
+                status = 404
+            else:
+                payload["signed_in"] = _session_user_id(request, required=False) is not None
+        conn.rollback()
+    except Exception:
+        if conn is not None:
+            conn.rollback()
+        status = 404
+        payload = {}
+    finally:
+        if conn is not None:
+            _return_conn(conn)
+    html = (Path(__file__).parent / "assets" / "ui" / "public-profile.html").read_text(encoding="utf-8")
+    encoded = json.dumps(payload, ensure_ascii=False, default=str).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    html = (
+        html.replace("{{RESIDENT_ID}}", str(int(resident_id)))
+        .replace("{{PAGE_STATE}}", "ok" if status == 200 else "unavailable")
+        .replace("{{PROFILE_JSON}}", encoded)
+    )
+    return HTMLResponse(_inject_share_meta(html, _share_meta(request, "resident", resident_id)), status_code=status, headers=_HTML_NO_CACHE)
+
+
 @app.get("/island/resident/{resident_id}", include_in_schema=False)
 def public_island_resident_page(resident_id: int, request: Request):
-    return _share_html(request, "resident", resident_id)
+    return _public_profile_html(request, resident_id)
 
 
 @app.get("/manifest.webmanifest", response_class=FileResponse)
@@ -2244,6 +2277,7 @@ def users_me(request: Request, user_id: Optional[int] = None):
                 out["telegram"] = user_data.get("telegram") or ""
             if "vk" in user_data:
                 out["vk"] = user_data.get("vk") or ""
+            out["profile_books_visible"] = resident_profile.books_visible(cur, user_id)
             return out
     except HTTPException:
         raise
@@ -3284,6 +3318,10 @@ def get_dream_photo(dream_id: int, request: Request):
                 if not is_public
                 else "private, max-age=120"
             }
+            if request.query_params.get("view") == "feed":
+                derived = light_file(PRIVATE_MEDIA_DIR / "derived", path, "feed")
+                media = "image/webp" if derived.suffix == ".webp" else None
+                return FileResponse(derived, media_type=media, headers=headers)
             return FileResponse(path, headers=headers)
     finally:
         _return_conn(conn)
@@ -4816,6 +4854,54 @@ def public_feed(request: Request, response: Response, post_id: Optional[int] = N
 
 def with_public_headers(response: Response):
     response.headers["Cache-Control"] = "private, no-store"
+
+
+class ProfileBooksVisibleBody(BaseModel):
+    visible: bool
+
+
+@app.patch("/users/me/profile-books")
+def patch_profile_books_visible(body: ProfileBooksVisibleBody, request: Request):
+    """Сохранить, показывать ли список книг в публичном профиле."""
+    user_id = _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE users SET profile_books_visible = %s WHERE id = %s",
+                (bool(body.visible), user_id),
+            )
+        conn.commit()
+        return {"ok": True, "profile_books_visible": bool(body.visible)}
+    except HTTPException:
+        raise
+    except Exception:
+        if conn:
+            conn.rollback()
+        raise HTTPException(status_code=503, detail="Настройка книг пока недоступна")
+    finally:
+        _return_conn(conn)
+
+
+@app.get("/api/public/island/residents/{resident_id}/sections/{section}")
+def public_island_resident_section(resident_id: int, section: str, response: Response):
+    with_public_headers(response)
+    if section not in ("current", "fulfilled", "helped", "books"):
+        raise HTTPException(status_code=404, detail="Раздел не найден", headers={"Cache-Control": "no-store"})
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT id FROM users WHERE id = %s", (resident_id,))
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="Профиль недоступен", headers={"Cache-Control": "no-store"})
+            payload = resident_profile.profile_section(cur, resident_id, section)
+            if payload is None:
+                raise HTTPException(status_code=404, detail="Раздел недоступен", headers={"Cache-Control": "no-store"})
+            return payload
+    finally:
+        conn.rollback()
+        _return_conn(conn)
 
 
 @app.get("/api/public/island/residents/{resident_id}")

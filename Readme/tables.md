@@ -29,6 +29,7 @@
 | `created_at`    | TIMESTAMPTZ NULL  | Дата/время регистрации. Заполняется для новых пользователей (`DEFAULT NOW()`). У старых записей — **NULL** (дата неизвестна). Миграция `mig_users_created_at.sql`. |
 | `last_seen_at`  | TIMESTAMPTZ NULL  | Последняя активность в ЛК (логин, отметка шага, отправка отчёта). Миграция `mig_users_last_seen_stat_exclude.sql`. |
 | `exclude_from_stat` | BOOLEAN NOT NULL DEFAULT false | Исключить из блока «Активные участники» в `/stat/` (тестовые аккаунты). |
+| `profile_books_visible` | BOOLEAN NOT NULL DEFAULT true | Показывать список прочитанных и прослушанных книг в публичном профиле. Подготовлено миграцией `_sql/mig_users_profile_books_visible.sql`. На production колонка пока не создавалась. |
 
 ---
 
