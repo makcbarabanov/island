@@ -2855,6 +2855,10 @@
                             </button>
                             <div class="profile-accordion-body">
                                 <div id="profile-buddy-incoming" class="hidden"></div>
+                                <label style="display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;font-size:14px;color:#444;cursor:pointer;line-height:1.35;">
+                                    <input type="checkbox" id="profile-books-visible" checked style="margin-top:3px;flex-shrink:0;">
+                                    <span>Отображать список моих книг в профиле</span>
+                                </label>
                                 <p class="profile-buddy-hint">Бадди по умолчанию видит ваш кабинет. ✏️ — разрешить редактирование мечт и шагов. ✕ — удалить связь.</p>
                                 <div id="profile-buddy-grants-list"></div>
                                 <p id="profile-buddy-grants-empty" class="hidden" style="font-size:13px;color:#888;margin:0;">Пока никто не подключён.</p>
@@ -3622,13 +3626,13 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">532</span>
+                    <span class="app-version" aria-hidden="true">534</span>
                 </div>
             </footer>
         </div>
     </div>
 
-    <script src="/assets/ui/feed-cards.js?v=527"></script>
+    <script src="/assets/ui/feed-cards.js?v=531"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -5785,6 +5789,8 @@
                     if (telegramEl) telegramEl.value = (data.telegram || '').trim();
                     if (vkEl) vkEl.value = (data.vk || '').trim();
                     if (phoneEl) phoneEl.value = (data.phone || '').trim();
+                    var booksVisible = document.getElementById('profile-books-visible');
+                    if (booksVisible) booksVisible.checked = data.profile_books_visible !== false;
                     if (data.avatar_path && previewEl) {
                         previewEl.innerHTML = '';
                         var img = document.createElement('img');
@@ -5800,6 +5806,22 @@
             collapseProfileAccordion();
             loadProfileBuddyGrants();
             loadBuddyAlertSettings();
+            var booksVisibleToggle = document.getElementById('profile-books-visible');
+            if (booksVisibleToggle && !booksVisibleToggle.dataset.bound) {
+                booksVisibleToggle.dataset.bound = '1';
+                booksVisibleToggle.addEventListener('change', function() {
+                    fetch(API_BASE_URL + '/users/me/profile-books', {
+                        method: 'PATCH',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ visible: booksVisibleToggle.checked })
+                    }).then(function(r) {
+                        if (!r.ok) booksVisibleToggle.checked = !booksVisibleToggle.checked;
+                    }).catch(function() {
+                        booksVisibleToggle.checked = !booksVisibleToggle.checked;
+                    });
+                });
+            }
         }
 
         var showcaseDreamsCache = [];

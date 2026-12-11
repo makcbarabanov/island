@@ -906,8 +906,8 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
             posts[-1]["beach_mark"] = True
         if viewer_id == BEACH_REACTOR_ID and row["id"] in beach_eligible_ids:
             posts[-1]["beach_own_reactions"] = True
+        posts[-1]["author_id"] = row["user_id"] if row["post_type"] != "news" else None
         if public:
-            posts[-1]["author_id"] = row["user_id"] if row["post_type"] != "news" else None
             posts[-1]["payload"] = public_post_payload(row["post_type"], payload)
     if public:
         if after is not None:
