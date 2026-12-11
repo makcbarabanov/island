@@ -96,3 +96,7 @@ bash .vscode/apply-cursor-env.sh
 - Forge ↔ Bloom: `chat/Bloom.txt`, `Readme/bloom-api.md`, `Readme/DECISIONS.md`
 - Инфра / SRE (CRONOS в AI Studio): `Readme/DECISIONS.md`, `Readme/RUNBOOK.md`, `Readme/PROJECT.md`
 - Версия ЛК: число в `index.html` (`.app-version`)
+
+## Обязательный дизайн-контракт
+
+Михалыч проектирует, Макс утверждает, Форж и Кодекс реализуют. Для новых экранов и существенных визуальных изменений обязательны утверждённый визуальный эталон и техническая схема. Не принимать самостоятельных дизайнерских решений; при технических ограничениях или нехватке материалов обратиться к Михалычу. См. Readme/UI-standards.md и Readme/DECISIONS.md.
