@@ -225,15 +225,6 @@ def finished_books(cur, user_id):
     return [{"author": row["author"] or "", "title": row["title"] or ""} for row in cur.fetchall()]
 
 
-def days_on_path(cur, user_id):
-    cur.execute(
-        "SELECT count(DISTINCT report_date) AS n FROM buddy_step_daily_reports WHERE user_id = %s",
-        (user_id,),
-    )
-    row = cur.fetchone()
-    return int((row["n"] if isinstance(row, dict) else row[0]) or 0)
-
-
 def profile_header(cur, user_id):
     cur.execute("SELECT id, name, surname, avatar_path, created_at FROM users WHERE id = %s", (user_id,))
     user = cur.fetchone()
@@ -251,7 +242,6 @@ def profile_header(cur, user_id):
         "surname": (user.get("surname") or "").strip(),
         "avatar_url": ("/public-media/" + str(avatar).lstrip("/") + "?view=avatar") if avatar else None,
         "since": month_year_label(user.get("created_at")),
-        "days_on_path": days_on_path(cur, user_id),
         "counts": {
             "current": len(current),
             "fulfilled": len(fulfilled),

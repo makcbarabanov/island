@@ -1,4 +1,4 @@
-"""Public resident profile keeps private data out and counts only visible records."""
+"""Resident profile keeps private data out and requires a signed-in viewer."""
 
 from pathlib import Path
 
@@ -30,10 +30,23 @@ def test_profile_page_is_light_and_help_stays_a_stub():
     assert "public-profile.js" in html
     assert "index.html" not in html
     assert "Ведутся технические работы. Скоро эта функция будет доступна" in script
+    assert "return _public_profile_invite_html(request, resident_id)" in source
     assert "return _public_profile_html(request, resident_id)" in source
+    assert "_require_session_user(request)" in source.split("def public_island_resident_section", 1)[1].split("def public_island_resident(", 1)[0]
     assert "avatar = '<a href=\"/island/resident/'" in cards
     assert "Отображать список моих книг в профиле" in cabinet
     assert "profile_books_visible" in (ROOT / "_sql/mig_users_profile_books_visible.sql").read_text(encoding="utf-8")
+
+
+def test_guest_sees_registration_invite_and_can_continue_to_feed():
+    script = (ROOT / "assets/ui/public-profile.js").read_text(encoding="utf-8")
+    assert "state === 'invite'" in script
+    assert "Зарегистрироваться" in script
+    assert 'href="/island/feed"' in script
+    assert "Продолжить смотреть ленту" in script
+    assert "Дней в пути" not in script
+    source = (ROOT / "resident_profile.py").read_text(encoding="utf-8")
+    assert "days_on_path" not in source
 
 
 def test_profile_queries_exclude_private_and_archived_dreams():

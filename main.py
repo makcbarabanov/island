@@ -115,6 +115,12 @@ SESSION_COOKIE_NAME = "island_session"
 SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 
 
+def _session_cookie_secure() -> bool:
+    """По умолчанию cookie только по HTTPS. Для локального стенда: SESSION_COOKIE_SECURE=0."""
+    raw = (os.getenv("SESSION_COOKIE_SECURE") or "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
 def _session_secret() -> bytes:
     secret = (os.getenv("SESSION_SECRET") or "").strip()
     if len(secret) < 32:
@@ -163,7 +169,7 @@ def _set_session_cookie(response: Response, user_id: int) -> None:
         value=_session_token(user_id),
         max_age=SESSION_TTL_SECONDS,
         httponly=True,
-        secure=True,
+        secure=_session_cookie_secure(),
         samesite="lax",
         path="/",
     )
@@ -1975,8 +1981,34 @@ def public_island_post_page(post_id: int, request: Request):
     return _public_post_light_html(request, post_id)
 
 
+def _render_public_profile_page(request: Request, resident_id: int, *, page_state: str, payload: dict, status: int = 200) -> HTMLResponse:
+    html = (Path(__file__).parent / "assets" / "ui" / "public-profile.html").read_text(encoding="utf-8")
+    encoded = json.dumps(payload, ensure_ascii=False, default=str).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    html = (
+        html.replace("{{RESIDENT_ID}}", str(int(resident_id)))
+        .replace("{{PAGE_STATE}}", page_state)
+        .replace("{{PROFILE_JSON}}", encoded)
+    )
+    return HTMLResponse(
+        _inject_share_meta(html, _share_meta(request, "resident", resident_id)),
+        status_code=status,
+        headers=_HTML_NO_CACHE,
+    )
+
+
+def _public_profile_invite_html(request: Request, resident_id: int) -> HTMLResponse:
+    """Гостю не раскрываем профиль: вежливое приглашение к регистрации."""
+    return _render_public_profile_page(
+        request,
+        resident_id,
+        page_state="invite",
+        payload={"signed_in": False},
+        status=200,
+    )
+
+
 def _public_profile_html(request: Request, resident_id: int) -> HTMLResponse:
-    """Лёгкая страница профиля. Кабинет для просмотра профиля не загружается."""
+    """Лёгкая страница профиля для вошедшего жителя. Кабинет не загружается."""
     status = 200
     payload = {}
     conn = None
@@ -1987,7 +2019,7 @@ def _public_profile_html(request: Request, resident_id: int) -> HTMLResponse:
             if not payload:
                 status = 404
             else:
-                payload["signed_in"] = _session_user_id(request, required=False) is not None
+                payload["signed_in"] = True
         conn.rollback()
     except Exception:
         if conn is not None:
@@ -1997,18 +2029,19 @@ def _public_profile_html(request: Request, resident_id: int) -> HTMLResponse:
     finally:
         if conn is not None:
             _return_conn(conn)
-    html = (Path(__file__).parent / "assets" / "ui" / "public-profile.html").read_text(encoding="utf-8")
-    encoded = json.dumps(payload, ensure_ascii=False, default=str).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
-    html = (
-        html.replace("{{RESIDENT_ID}}", str(int(resident_id)))
-        .replace("{{PAGE_STATE}}", "ok" if status == 200 else "unavailable")
-        .replace("{{PROFILE_JSON}}", encoded)
+    return _render_public_profile_page(
+        request,
+        resident_id,
+        page_state="ok" if status == 200 else "unavailable",
+        payload=payload,
+        status=status,
     )
-    return HTMLResponse(_inject_share_meta(html, _share_meta(request, "resident", resident_id)), status_code=status, headers=_HTML_NO_CACHE)
 
 
 @app.get("/island/resident/{resident_id}", include_in_schema=False)
 def public_island_resident_page(resident_id: int, request: Request):
+    if _session_user_id(request, required=False) is None:
+        return _public_profile_invite_html(request, resident_id)
     return _public_profile_html(request, resident_id)
 
 
@@ -2134,7 +2167,7 @@ def logout_user(response: Response):
     response.delete_cookie(
         SESSION_COOKIE_NAME,
         path="/",
-        secure=True,
+        secure=_session_cookie_secure(),
         httponly=True,
         samesite="lax",
     )
@@ -4885,8 +4918,9 @@ def patch_profile_books_visible(body: ProfileBooksVisibleBody, request: Request)
 
 
 @app.get("/api/public/island/residents/{resident_id}/sections/{section}")
-def public_island_resident_section(resident_id: int, section: str, response: Response):
+def public_island_resident_section(resident_id: int, section: str, request: Request, response: Response):
     with_public_headers(response)
+    _require_session_user(request)
     if section not in ("current", "fulfilled", "helped", "books"):
         raise HTTPException(status_code=404, detail="Раздел не найден", headers={"Cache-Control": "no-store"})
     conn = get_db_connection()

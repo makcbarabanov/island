@@ -4,18 +4,33 @@
     var state = document.body.dataset.pageState;
     var residentId = document.body.dataset.residentId;
     if (!host) return;
-    if (state !== 'ok') {
-        host.textContent = 'Профиль недоступен.';
-        return;
-    }
-    var data = {};
-    try { data = JSON.parse(raw ? raw.textContent : '{}'); } catch (e) { data = {}; }
 
     function esc(value) {
         return String(value == null ? '' : value)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
     }
+
+    if (state === 'invite') {
+        host.innerHTML = ''
+            + '<div class="profile-invite">'
+            + '<h1>Профиль жителя</h1>'
+            + '<p>Профили жителей Острова доступны после регистрации. Зарегистрируйся, чтобы открывать страницы жителей, смотреть их мечты и поддерживать путь друг друга.</p>'
+            + '<div class="profile-invite-actions">'
+            + '<a class="profile-invite-primary" href="/?stay=1&amp;register=1">Зарегистрироваться</a>'
+            + '<a class="profile-invite-secondary" href="/?stay=1&amp;login=1">Войти</a>'
+            + '<a class="profile-invite-continue" href="/island/feed">Продолжить смотреть ленту</a>'
+            + '</div></div>';
+        return;
+    }
+
+    if (state !== 'ok') {
+        host.textContent = 'Профиль недоступен.';
+        return;
+    }
+
+    var data = {};
+    try { data = JSON.parse(raw ? raw.textContent : '{}'); } catch (e) { data = {}; }
 
     function photo(url) {
         if (!url) return '<span class="profile-photo" aria-hidden="true"></span>';
@@ -28,7 +43,6 @@
         : '<span class="profile-avatar-fallback" aria-hidden="true">' + esc(fullName.slice(0, 1)) + '</span>';
     var meta = '';
     if (data.since) meta += '<p class="profile-meta">На Острове с ' + esc(data.since) + '</p>';
-    meta += '<p class="profile-meta">Дней в пути: ' + esc(data.days_on_path || 0) + '</p>';
 
     var counts = data.counts || {};
     var sections = [
@@ -74,7 +88,10 @@
     function loadSection(item) {
         var body = item.querySelector('.profile-accordion-body');
         if (item.dataset.loaded === '1') return Promise.resolve();
-        return fetch('/api/public/island/residents/' + encodeURIComponent(residentId) + '/sections/' + encodeURIComponent(item.dataset.section), { cache: 'no-store' })
+        return fetch('/api/public/island/residents/' + encodeURIComponent(residentId) + '/sections/' + encodeURIComponent(item.dataset.section), {
+            cache: 'no-store',
+            credentials: 'same-origin'
+        })
             .then(function (response) { return response.ok ? response.json() : Promise.reject(); })
             .then(function (payload) {
                 body.innerHTML = renderItems(item.dataset.section, payload.items || []);

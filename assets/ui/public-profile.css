@@ -1,4 +1,26 @@
 #public-profile { max-width: 480px; margin: 0 auto; padding: 8px 10px 24px; box-sizing: border-box; }
+.profile-invite { margin: 24px 0; padding: 18px 16px; background: #fff; border: 1px solid #e4e4e4; border-radius: 10px; }
+.profile-invite h1 { margin: 0 0 10px; font-size: 18px; line-height: 1.3; }
+.profile-invite p { margin: 0 0 16px; font-size: 14px; line-height: 1.45; color: #333; }
+.profile-invite-actions { display: flex; flex-direction: column; gap: 10px; }
+.profile-invite-primary,
+.profile-invite-secondary,
+.profile-invite-continue {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: 100%;
+    padding: 10px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    box-sizing: border-box;
+}
+.profile-invite-primary { background: #4CAF50; color: #fff; }
+.profile-invite-secondary { background: rgba(76, 175, 80, 0.08); color: #2e7d32; border: 1px solid #4CAF50; }
+.profile-invite-continue { color: #546e7a; font-weight: 500; padding-left: 0; padding-right: 0; }
 .profile-head { display: flex; gap: 12px; align-items: center; margin: 8px 0 12px; }
 .profile-head img, .profile-avatar-fallback { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: #f3f3f3; }
 .profile-avatar-fallback { display: grid; place-items: center; font-weight: 600; color: #2e7d32; }
