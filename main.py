@@ -1682,6 +1682,8 @@ def _share_meta(request: Request, kind: str, item_id: Optional[int]) -> dict:
                 else:
                     meta["description"] = _share_clip(f"Публикация {author} на Острове.")
                 image = _share_post_image(post)
+                if image.startswith("/media/"):
+                    image = "/public-media/" + image[len("/media/"):]
                 sep = "&" if "?" in image else "?"
                 meta["image"] = _share_abs(request, image + sep + "view=card")
                 meta["type"] = "article"
@@ -1709,7 +1711,7 @@ def _share_meta(request: Request, kind: str, item_id: Optional[int]) -> dict:
                 if author.get("avatar_path"):
                     meta["image"] = _share_abs(
                         request,
-                        "/media/" + str(author["avatar_path"]).lstrip("/") + "?view=card",
+                        "/public-media/" + str(author["avatar_path"]).lstrip("/") + "?view=card",
                     )
                 meta["type"] = "profile"
         conn.rollback()
@@ -1756,8 +1758,8 @@ def _share_html(request: Request, kind: str = "home", item_id: Optional[int] = N
     return HTMLResponse(_inject_share_meta(html, _share_meta(request, kind, item_id)), headers=_HTML_NO_CACHE)
 
 
-def _public_image_file(request: Request, view: str):
-    path = request.url.path
+def _public_image_file(request: Request, view: str, path: Optional[str] = None):
+    path = path or request.url.path
     source = None
     cache = "private, max-age=300"
     conn = None
@@ -1837,6 +1839,18 @@ def _public_image_file(request: Request, view: str):
     finally:
         if conn is not None:
             _return_conn(conn)
+
+
+@app.get("/public-media/{file_path:path}", include_in_schema=False)
+def public_media_light(file_path: str, request: Request):
+    """Облегчённая копия файла из /media/. Сам /media/ на проде отдаёт nginx и не видит параметр view."""
+    view = request.query_params.get("view")
+    if view not in ("card", "avatar") or ".." in file_path.split("/"):
+        raise HTTPException(status_code=404, detail="Изображение не найдено")
+    prepared = _public_image_file(request, view, "/media/" + file_path.lstrip("/"))
+    if prepared is None:
+        raise HTTPException(status_code=404, detail="Изображение не найдено")
+    return prepared
 
 
 @app.get("/", response_class=HTMLResponse)

@@ -3790,7 +3790,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">525</span>
+                    <span class="app-version" aria-hidden="true">526</span>
                 </div>
             </footer>
         </div>
@@ -15288,7 +15288,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
 
         function publicLightUrl(url, view) {
             if (!url || url.indexOf('view=') !== -1 || url.indexOf('data:') === 0 || url.indexOf('blob:') === 0) return url;
-            return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'view=' + (view || 'card');
+            var next = url.indexOf('/media/') !== -1 ? url.replace('/media/', '/public-media/') : url;
+            return next + (next.indexOf('?') >= 0 ? '&' : '?') + 'view=' + (view || 'card');
         }
         function lightenPublicMedia(root) {
             root.querySelectorAll('img[src]').forEach(function(img) {
