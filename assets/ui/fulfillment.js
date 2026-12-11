@@ -6,7 +6,16 @@
     function dreamById(id) { return (currentUserDreamsCache || []).concat(buddyDreamsCache || []).find(function(d) { return Number(d.id) === Number(id); }); }
     function today() { return new Date().toLocaleDateString('sv-SE', {timeZone:'Europe/Moscow'}); }
     function statusLabel(d, code) { return code === 'done' ? 'Сбылась ×' + (Number(d.fulfillment_count) || 1) : ({planned:'В плане',in_progress:'В работе',failed:'Не сбылась'}[code] || 'В плане'); }
-    function close() { if (state && state.busy) return; islandCalClose(); overlay.classList.add('hidden'); state = null; }
+    function close(force) {
+        if (state && state.busy) return;
+        if (!force && state && state.pendingPayload) {
+            var warning = state.pendingKind === 'publication'
+                ? 'Исполнение сохранено, но публикация ещё не создана. Закрыть окно и отказаться от повтора? Выбранное фото после закрытия восстановить нельзя.'
+                : 'Ответ сервера пока не получен. Закрыть окно? Выбранное фото после закрытия восстановить нельзя.';
+            if (!window.confirm(warning)) return;
+        }
+        islandCalClose(); overlay.classList.add('hidden'); state = null;
+    }
     var overlay = document.createElement('div');
     overlay.id='tz009-modal'; overlay.className='modal-overlay tz009-overlay hidden'; overlay.setAttribute('role','dialog'); overlay.setAttribute('aria-modal','true');
     document.body.appendChild(overlay);
@@ -95,6 +104,16 @@
         overlay.querySelectorAll('[data-helper]').forEach(function(el){el.onchange=function(){var id=Number(el.dataset.helper);state.helpers=state.helpers.filter(function(x){return x!==id;});if(el.checked)state.helpers.push(id);};});
     }
     function busy(value) { if(!state)return;state.busy=value;overlay.querySelectorAll('button,input,textarea').forEach(function(el){el.disabled=value;}); }
+    function waitForRetry(kind,message) {
+        if(!state)return;
+        state.pendingKind=kind;
+        busy(false);
+        overlay.querySelectorAll('input,textarea,[data-help-self],[data-helped],[data-photo-remove]').forEach(function(el){el.disabled=true;});
+        var confirmButton=overlay.querySelector('[data-confirm]');
+        if(confirmButton)confirmButton.textContent=kind==='publication'?'Повторить публикацию':'Повторить';
+        var error=overlay.querySelector('.tz009-error');
+        if(error)error.textContent=message;
+    }
     async function submitFulfillment() {
         if(state.busy)return;saveDraft();
         var err=overlay.querySelector('.tz009-error');
@@ -102,13 +121,29 @@
         if(!state.self&&!state.registered&&!state.external){err.textContent='Укажи, кто помог исполнить мечту.';return;}
         if(!state.date || state.date>today()){err.textContent='Проверь дату исполнения.';return;}
         var payload=state.pendingPayload||{request_key:state.key,fulfilled_on:state.date,helper_ids:state.helpers,external_helpers:state.manualHelpers,private_thanks:state.thanks.trim().slice(0,300),external_help:state.external,publish:state.publish,photo_data:state.photoData||null};
-        state.pendingPayload=payload;busy(true);
+        state.pendingPayload=payload;state.pendingKind='response';if(err)err.textContent='';busy(true);
         try {
             var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/fulfillments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-            var data=await r.json();if(!r.ok){state.pendingPayload=null;throw Error(typeof data.detail==='string'?data.detail:'Не удалось сохранить исполнение');}
-            busy(false);close();closeEditDreamModal();await refreshAfterDreamChange();
-            showToast(data.publication.status==='published'?'Мечта сбылась! Пост опубликован.':data.publication.reason==='limit'?'Мечта сбылась! Сегодняшний лимит праздничных постов исчерпан.':'Мечта сбылась! Исполнение сохранено.');
-        } catch(e){if(!state){showToast('Исполнение сохранено. Обнови список мечт.');return;}busy(false);err.textContent=state.pendingPayload?'Ответ не получен. Повтори подтверждение — дубля не будет.':e.message;}
+            var data=await r.json();
+            if(!r.ok){
+                var detail=typeof data.detail==='string'?data.detail:'Не удалось сохранить исполнение';
+                if(r.status>=500||r.status===408||r.status===429){waitForRetry('response','Сервис временно недоступен. Фото и данные остаются в этом окне. Нажми «Повторить» — дубля не будет.');return;}
+                state.pendingPayload=null;state.pendingKind='';busy(false);err=overlay.querySelector('.tz009-error');if(err)err.textContent=detail;return;
+            }
+            var publication=data&&data.publication?data.publication:{};
+            if(publication.status!=='published'&&publication.status!=='not_published'){
+                waitForRetry('publication','Исполнение сохранено, но публикация пока не создана. Фото остаётся в этом окне. Нажми «Повторить публикацию» — дубля исполнения не будет.');
+                return;
+            }
+            state.pendingPayload=null;state.pendingKind='';busy(false);close(true);closeEditDreamModal();await refreshAfterDreamChange();
+            var message='Мечта сбылась! Исполнение сохранено.';
+            if(publication.status==='published')message='Мечта сбылась! Пост опубликован.';
+            else if(publication.reason==='limit')message='Мечта сбылась! Сегодняшний лимит праздничных постов исчерпан.';
+            else if(publication.reason==='dream_day_limit')message='Исполнение сохранено. Праздничный пост этой мечты сегодня уже есть.';
+            else if(publication.reason==='private')message='Исполнение сохранено. Закрытая мечта не опубликована.';
+            else if(publication.reason==='not_launched')message='Исполнение сохранено. Публикация пока недоступна.';
+            showToast(message);
+        } catch(e){if(!state)return;waitForRetry('response','Не удалось получить ответ. Фото и данные остаются в этом окне. Нажми «Повторить» — запрос уйдёт с тем же ключом и не создаст дубль.');}
     }
     async function submitFailure(cancelFuture) {
         if(state.busy)return;
@@ -116,7 +151,7 @@
         try {var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/failure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});var answer=await r.json();if(!r.ok)throw Error(answer.detail||'Не удалось сохранить');busy(false);close();closeEditDreamModal();await refreshAfterDreamChange();showToast('Мечта перенесена в «Увы».');}
         catch(e){if(!state)return;busy(false);overlay.querySelector('.tz009-error').textContent=e.message;}
     }
-    function open(id,mode) { var d=dreamById(id);if(!d)return;state={dream:d,mode:mode,key:crypto.randomUUID(),helpers:[],manualHelpers:[],self:true,registered:false,external:false,thanks:'',photoData:'',photoName:'',date:today(),publish:true,publishAvailable:true,publishHint:'',busy:false};form();fetch(API_BASE_URL+'/dreams/'+id+'/fulfillment-publication-availability',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(a){if(!state||state.dream.id!==id||!a)return;state.publishAvailable=a.available!==false;state.publishHint=a.hint||'';if(!state.publishAvailable)state.publish=false;form();}).catch(function(){}); }
+    function open(id,mode) { var d=dreamById(id);if(!d)return;state={dream:d,mode:mode,key:crypto.randomUUID(),helpers:[],manualHelpers:[],self:true,registered:false,external:false,thanks:'',photoData:'',photoName:'',date:today(),publish:true,publishAvailable:true,publishHint:'',busy:false,pendingPayload:null,pendingKind:''};form();fetch(API_BASE_URL+'/dreams/'+id+'/fulfillment-publication-availability',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(a){if(!state||state.dream.id!==id||!a||state.pendingPayload)return;state.publishAvailable=a.available!==false;state.publishHint=a.hint||'';if(!state.publishAvailable)state.publish=false;form();}).catch(function(){}); }
     var oldEditor=submitEditDream;
     submitEditDream=async function() {
         var id=Number(document.getElementById('edit-dream-id').value);

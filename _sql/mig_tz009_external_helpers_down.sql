@@ -1,7 +1,8 @@
--- Reversible rollback for mig_tz009_external_helpers.sql.
--- This drops only the new column; it never rewrites legacy fulfillment data.
+-- Compatibility rollback is intentionally a no-op.
+-- Old application code ignores external_helpers, while dropping the column
+-- would destroy names entered after the TZ009 release. Roll back the app only;
+-- keep the additive column and all user data.
 BEGIN;
-ALTER TABLE dreams_log
-    DROP COLUMN IF EXISTS external_helpers;
+SELECT 1;
 COMMIT;
 

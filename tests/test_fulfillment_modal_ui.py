@@ -40,6 +40,35 @@ def test_close_control_is_red_without_circle_and_thanks_is_capped():
     assert "slice(0,300)" in JS
 
 
+def test_helper_picker_done_button_reserves_space_for_close_control():
+    assert ".tz009-picker-top" in CSS
+    assert "padding-right:38px" in CSS
+
+
+def test_pending_publication_keeps_payload_photo_and_request_key_for_retry():
+    assert "publication.status!=='published'&&publication.status!=='not_published'" in JS
+    assert "state.pendingPayload=payload" in JS
+    assert "var payload=state.pendingPayload||" in JS
+    assert "Фото остаётся в этом окне" in JS
+    assert "Повторить публикацию" in JS
+    assert "close(true)" in JS
+    assert "window.confirm(warning)" in JS
+
+
+def test_transient_server_errors_keep_pending_payload_but_final_errors_release_it():
+    assert "r.status>=500||r.status===408||r.status===429" in JS
+    assert "state.pendingPayload=null;state.pendingKind='';busy(false)" in JS
+    assert "запрос уйдёт с тем же ключом" in JS
+
+
+def test_diary_replaces_dom_only_after_a_successful_response():
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    body = html.split("async function loadStepDiary()", 1)[1].split("\n        function renderStepsList", 1)[0]
+    assert "list.innerHTML = ''" not in body
+    assert body.index("var data = await res.json();") < body.index("list.replaceChildren(nextList);")
+    assert "Уже показанные записи сохранены" in body
+
+
 def test_external_helpers_are_separate_from_private_thanks_without_json_encoding():
     core = (ROOT / "fulfillment_core.py").read_text(encoding="utf-8")
     main = (ROOT / "main.py").read_text(encoding="utf-8")

@@ -6067,34 +6067,31 @@ def list_step_events(user_id: int, request: Request, limit: int = 100, viewer_id
                     )
                     rows = cur.fetchall()
                 except psycopg2.ProgrammingError:
-                    return {"events": []}
+                    raise
             # Fulfillments and failed outcomes are authoritative history in their
             # own tables. Expose them in the same diary feed without duplicating
             # rows or creating synthetic step records.
-            try:
-                cur.execute(
-                    """SELECT (-l.id) AS id, NULL::bigint AS step_id, l.dream_id,
-                              'dream_fulfilled' AS event_type, 'Мечта сбылась' AS message,
-                              l.confirmed_at AS created_at, l.date AS event_date,
-                              l.external_helpers, l.private_thanks
-                       FROM dreams_log l JOIN dreams d ON d.id = l.dream_id
-                       WHERE l.owner_id = %s AND l.source = 'owner_confirmed'
-                    UNION ALL
-                    SELECT (-1000000000000 - e.id) AS id, NULL::bigint AS step_id, e.dream_id,
-                              'dream_failed' AS event_type,
-                              COALESCE(NULLIF(TRIM(e.comment), ''), 'Мечта не сбылась') AS message,
-                              e.created_at, (e.created_at AT TIME ZONE 'Europe/Moscow')::date AS event_date,
-                              NULL::text[] AS external_helpers, NULL::text AS private_thanks
-                       FROM dream_status_events e
-                       JOIN dreams_statuses s ON s.id = e.next_status
-                       WHERE e.user_id = %s AND s.code = 'failed'
-                       ORDER BY created_at DESC
-                       LIMIT %s""",
-                    (user_id, user_id, lim),
-                )
-                rows.extend(cur.fetchall())
-            except psycopg2.ProgrammingError:
-                cur.connection.rollback()
+            cur.execute(
+                """SELECT (-l.id) AS id, NULL::bigint AS step_id, l.dream_id,
+                          'dream_fulfilled' AS event_type, 'Мечта сбылась' AS message,
+                          l.confirmed_at AS created_at, l.date AS event_date,
+                          l.external_helpers, l.private_thanks
+                   FROM dreams_log l JOIN dreams d ON d.id = l.dream_id
+                   WHERE l.owner_id = %s AND l.source = 'owner_confirmed'
+                UNION ALL
+                SELECT (-1000000000000 - e.id) AS id, NULL::bigint AS step_id, e.dream_id,
+                          'dream_failed' AS event_type,
+                          COALESCE(NULLIF(TRIM(e.comment), ''), 'Мечта не сбылась') AS message,
+                          e.created_at, (e.created_at AT TIME ZONE 'Europe/Moscow')::date AS event_date,
+                          NULL::text[] AS external_helpers, NULL::text AS private_thanks
+                   FROM dream_status_events e
+                   JOIN dreams_statuses s ON s.id = e.next_status
+                   WHERE e.user_id = %s AND s.code = 'failed'
+                   ORDER BY created_at DESC
+                   LIMIT %s""",
+                (user_id, user_id, lim),
+            )
+            rows.extend(cur.fetchall())
             rows.sort(key=lambda r: r.get("created_at") or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
             rows = rows[:lim]
             out = []
@@ -6140,7 +6137,10 @@ def list_step_events(user_id: int, request: Request, limit: int = 100, viewer_id
     except HTTPException:
         raise
     except Exception:
-        return {"events": []}
+        if conn:
+            conn.rollback()
+        app_logger.exception("Diary load failed for user %s", user_id)
+        raise HTTPException(status_code=503, detail="Дневник временно недоступен. Записи сохранены.")
     finally:
         _return_conn(conn)
 

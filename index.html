@@ -2513,7 +2513,7 @@
         }
     </style>
 <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=527">
-<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=523">
+<link rel="stylesheet" href="/assets/ui/fulfillment.css?v=528">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3622,7 +3622,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">527</span>
+                    <span class="app-version" aria-hidden="true">528</span>
                 </div>
             </footer>
         </div>
@@ -6776,15 +6776,14 @@
             var eventsUserId = isBuddyD ? l.userId : currentUser.id;
             var qs = 'user_id=' + encodeURIComponent(eventsUserId) + '&limit=200';
             if (isBuddyD) qs += '&viewer_id=' + encodeURIComponent(currentUser.id);
-            list.innerHTML = '';
-            loadStepDiary._lastDayKey = '';
-            if (empty) empty.classList.add('hidden');
             if (err) { err.classList.add('hidden'); err.textContent = ''; }
             try {
                 var res = await fetch(API_BASE_URL + '/steps/events?' + qs, { cache: 'no-store' });
                 if (!res.ok) throw new Error('bad');
                 var data = await res.json();
                 var ev = data.events || [];
+                var nextList = document.createDocumentFragment();
+                var lastDayKey = '';
                 setStepDiaryEventsCache(eventsUserId, ev);
                 if (empty) empty.classList.toggle('hidden', ev.length > 0);
                 ev.forEach(function(e) {
@@ -6793,12 +6792,12 @@
                     var dayParts = formatDiaryEventDateParts(e.event_date || e.created_at);
                     var timeParts = formatDiaryEventDateParts(e.created_at);
                     var dayKey = String(e.event_date || e.created_at || '').slice(0, 10);
-                    if (dayKey && dayKey !== loadStepDiary._lastDayKey) {
+                    if (dayKey && dayKey !== lastDayKey) {
                         var group = document.createElement('li');
                         group.className = 'diary-date-group';
                         group.textContent = dayParts.date || '—';
-                        list.appendChild(group);
-                        loadStepDiary._lastDayKey = dayKey;
+                        nextList.appendChild(group);
+                        lastDayKey = dayKey;
                     }
                     var linkLabels = getDiaryEventLinkLabels(e);
                     var linkPreview = linkLabels.join(', ');
@@ -6897,10 +6896,12 @@
                         thanksEl.textContent = e.fulfillment_thanks;
                         li.appendChild(thanksEl);
                     }
-                    list.appendChild(li);
+                    nextList.appendChild(li);
                 });
+                list.replaceChildren(nextList);
+                loadStepDiary._lastDayKey = lastDayKey;
             } catch (e) {
-                if (err) { err.textContent = 'Не удалось загрузить дневник.'; err.classList.remove('hidden'); }
+                if (err) { err.textContent = 'Не удалось обновить дневник. Уже показанные записи сохранены.'; err.classList.remove('hidden'); }
             }
         }
         function renderStepsList(activeFilters, isBuddy) {
@@ -14988,6 +14989,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=527" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
+<script src="/assets/ui/fulfillment.js?v=528" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
 </body>
 </html>

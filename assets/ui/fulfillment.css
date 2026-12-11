@@ -41,7 +41,7 @@
 .tz009-actions { display:flex; gap:8px; margin-top:16px; }
 .tz009-actions button { flex:1; min-width:0; min-height:40px; border-radius:12px; font-size:14px; padding:8px; }
 .tz009-error { color:#a02c22; font-size:13px; margin:8px 0; }
-.tz009-picker-top { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+.tz009-picker-top { display:flex; align-items:center; gap:8px; margin-bottom:12px; padding-right:38px; box-sizing:border-box; }
 .tz009-picker-top h3 { flex:1; margin:0; text-align:left; font-size:18px; }
 .tz009-picker-top button { flex-shrink:0; }
 .tz009-search { width:100%; box-sizing:border-box; border-radius:18px; padding:10px 14px; border:1px solid #ddd; font:inherit; }
