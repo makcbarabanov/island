@@ -3211,6 +3211,7 @@
                         <div class="modal-dream-visibility-option" data-private="1" role="button" tabindex="0" aria-pressed="false"><span class="opt-icon">🙈</span><span class="opt-title">Закрытая мечта</span><span class="opt-desc">Видна только тебе и бадди</span></div>
                         <div class="modal-dream-visibility-option active" data-private="0" role="button" tabindex="0" aria-pressed="true"><span class="opt-icon">👁️</span><span class="opt-title">Открытая мечта</span><span class="opt-desc">Попадает в витрину</span></div>
                     </div>
+                    <p class="modal-hint hidden" aria-live="polite" id="new-dream-visibility-toggle-contact-hint">Пожалуйста, укажите хотя бы один контакт для связи с вами в личном кабинете, чтобы пользователи могли вам написать</p>
                     <p class="modal-hint" style="margin-top:10px;font-size:12px;color:#666;">Нажмите «Добавить» один раз и дождитесь обновления списка.</p>
                     </div>
                     <div class="modal-actions">
@@ -3271,6 +3272,7 @@
                         <div class="modal-dream-visibility-option" data-private="1" role="button" tabindex="0" aria-pressed="false"><span class="opt-icon">🙈</span><span class="opt-title">Закрытая мечта</span><span class="opt-desc">Видна только тебе и бадди</span></div>
                         <div class="modal-dream-visibility-option" data-private="0" role="button" tabindex="0" aria-pressed="false"><span class="opt-icon">👁️</span><span class="opt-title">Открытая мечта</span><span class="opt-desc">Попадает в витрину</span></div>
                     </div>
+                    <p class="modal-hint hidden" aria-live="polite" id="edit-dream-visibility-toggle-contact-hint">Пожалуйста, укажите хотя бы один контакт для связи с вами в личном кабинете, чтобы пользователи могли вам написать</p>
                     <div id="edit-dream-error" class="error hidden" style="margin-top:10px;"></div>
                     </div>
                     <div class="modal-actions">
@@ -5892,6 +5894,55 @@
 
         var showcaseDreamsCache = [];
         var showcaseFilter = 'all';
+        function contactReminderCard(reminder, userId) {
+            var card = document.createElement('div');
+            card.className = 'showcase-card';
+            var message = document.createElement('p');
+            message.textContent = 'Пожалуйста, укажите хотя бы один контакт для связи с вами';
+            card.appendChild(message);
+            var actions = document.createElement('div');
+            actions.className = 'modal-actions';
+            var error = document.createElement('p');
+            error.className = 'error hidden';
+            error.setAttribute('role', 'status');
+            [['go', 'Перейти'], ['later', 'Позже'], ['dismiss', 'Больше не спрашивать']].forEach(function(item) {
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'secondary';
+                button.textContent = item[1];
+                actions.appendChild(button);
+                button.addEventListener('click', function() {
+                    if (!currentUser || currentUser.id !== userId) return;
+                    Array.from(actions.children).forEach(function(el) { el.disabled = true; });
+                    error.classList.add('hidden');
+                    fetch(API_BASE_URL + '/dreams/notifications/contact-reminder', {
+                        method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({shown_at: reminder.shown_at, action: item[0]})
+                    }).then(function(response) {
+                        if (!response.ok) throw new Error('reminder unavailable');
+                        if (!currentUser || currentUser.id !== userId) return;
+                        card.remove();
+                        if (item[0] === 'go') {
+                            openProfileSettings();
+                            requestAnimationFrame(function() {
+                                var contacts = document.getElementById('profile-edit-contacts');
+                                if (!contacts) return;
+                                var body = contacts.closest('.profile-accordion-body');
+                                var head = body && body.parentElement.querySelector('.profile-accordion-head');
+                                if (head && head.getAttribute('aria-expanded') === 'false') head.click();
+                                contacts.scrollIntoView({block: 'nearest'});
+                            });
+                        }
+                    }).catch(function() {
+                        Array.from(actions.children).forEach(function(el) { el.disabled = false; });
+                        error.textContent = 'Не удалось сохранить выбор. Попробуйте ещё раз.';
+                        error.classList.remove('hidden');
+                    });
+                });
+            });
+            card.append(actions, error);
+            return card;
+        }
         function loadNotifications() {
             if (!currentUser || !currentUser.id) return;
             var user = currentUser.id, revision = ++supportListRevision;
@@ -5912,6 +5963,7 @@
                         return;
                     }
                     emptyEl.classList.add('hidden');
+                    if (data.contact_reminder) list.appendChild(contactReminderCard(data.contact_reminder, user));
                     var shownUnread = [];
                     var shownFavorites = [];
                     notifications.forEach(function(n) {
@@ -5989,6 +6041,7 @@
             if (f === 'in_progress') return showcaseDreamsCache.filter(function(d) { return d.is_owner_view && (d.has_pending_completion || d.pending_completion_request); });
             return showcaseDreamsCache;
         }
+        var showcaseLoadRevision = 0;
         function loadShowcase() {
             var grid = document.getElementById('showcase-grid');
             var emptyEl = document.getElementById('showcase-empty');
@@ -5996,20 +6049,19 @@
             if (!grid) return;
             emptyEl.classList.add('hidden');
             errEl.classList.add('hidden');
-            var cached = getCachedDreamsForFilter(showcaseFilter);
-            if (cached.length > 0 || (currentUser && showcaseDreamsCache && showcaseDreamsCache.length > 0)) {
-                renderShowcase(cached);
-                if (cached.length === 0) emptyEl.classList.remove('hidden');
-            } else {
-                grid.innerHTML = '<p style="color:#666;">Загрузка...</p>';
-            }
+            var revision = ++showcaseLoadRevision;
+            grid.innerHTML = '<p style="color:#666;">Загрузка...</p>';
             var userId = currentUser ? currentUser.id : null;
             var url = API_BASE_URL + '/dreams/showcase?showcase_filter=' + (showcaseFilter || 'all');
             if (userId) url += '&user_id=' + userId;
             var fetchAbort = new AbortController();
             var timeoutId = setTimeout(function() { fetchAbort.abort(); }, 15000);
-            fetch(url, { cache: 'no-store', signal: fetchAbort.signal }).then(function(r) { return r.json(); }).then(function(data) {
+            fetch(url, { cache: 'no-store', signal: fetchAbort.signal }).then(function(r) {
+                if (!r.ok) throw new Error('showcase unavailable');
+                return r.json();
+            }).then(function(data) {
                 clearTimeout(timeoutId);
+                if (revision !== showcaseLoadRevision) return;
                 var counts = data.counts || {};
                 document.querySelectorAll('.showcase-count').forEach(function(el) {
                     var key = el.dataset.count;
@@ -6022,7 +6074,8 @@
                 if (showcaseDreamsCache.length === 0) emptyEl.classList.remove('hidden');
             }).catch(function(e) {
                 clearTimeout(timeoutId);
-                if (cached.length === 0) grid.innerHTML = '';
+                if (revision !== showcaseLoadRevision) return;
+                grid.innerHTML = '';
                 errEl.textContent = (e && e.name === 'AbortError') ? 'Превышено время ожидания. Проверьте интернет.' : 'Не удалось загрузить витрину.';
                 errEl.classList.remove('hidden');
             });
@@ -11333,6 +11386,22 @@
             el.classList.remove('island-date-field-invalid');
             islandCalRefreshFromTyping(el);
         }
+        function updateShowcaseContactHint(toggleId, isPrivate) {
+            var hint = document.getElementById(toggleId + '-contact-hint');
+            if (!hint) return;
+            var revision = Number(hint.dataset.revision || '0') + 1;
+            hint.dataset.revision = revision;
+            hint.classList.add('hidden');
+            if (isPrivate || !currentUser) return;
+            if (toggleId === 'edit-dream-visibility-toggle' && dreamEditContext.viewerId) return;
+            var userId = currentUser.id;
+            fetch(API_BASE_URL + '/users/me/showcase-contact', {cache: 'no-store'})
+                .then(function(response) { return response.ok ? response.json() : null; })
+                .then(function(data) {
+                    if (data && data.available === false && currentUser && currentUser.id === userId &&
+                        Number(hint.dataset.revision) === revision) hint.classList.remove('hidden');
+                }).catch(function() {});
+        }
         function setVisibilityToggleState(toggleId, isPrivate) {
             var wrap = document.getElementById(toggleId);
             if (!wrap) return;
@@ -11341,6 +11410,7 @@
                 opt.classList.toggle('active', optPrivate === isPrivate);
                 opt.setAttribute('aria-pressed', optPrivate === isPrivate ? 'true' : 'false');
             });
+            updateShowcaseContactHint(toggleId, isPrivate);
         }
         function getVisibilityTogglePrivate(toggleId) {
             var wrap = document.getElementById(toggleId);
