@@ -2351,6 +2351,7 @@ def users_me(request: Request, user_id: Optional[int] = None):
                 out["contact_whatsapp"] = user_data.get("contact_whatsapp") or ""
             if "email" in user_data:
                 out["email"] = user_data.get("email") or ""
+            out["phone_visible"] = resident_profile.phone_visible_for_residents(cur, user_id)
             out["profile_books_visible"] = resident_profile.books_visible(cur, user_id)
             return out
     except HTTPException:
@@ -2371,6 +2372,129 @@ class ProfileUpdateBody(BaseModel):
     contact_max: Optional[str] = None
     contact_whatsapp: Optional[str] = None
     email: Optional[str] = None
+
+
+_CONTACT_COLUMNS = {
+    "telegram": "telegram",
+    "vk": "vk",
+    "contact_max": "contact_max",
+    "max": "contact_max",
+    "contact_whatsapp": "contact_whatsapp",
+    "whatsapp": "contact_whatsapp",
+    "email": "email",
+}
+
+
+def _contact_digits(value: str) -> str:
+    return "".join(ch for ch in str(value or "") if ch.isdigit())
+
+
+def _contact_is_phone(value: str) -> bool:
+    digits = _contact_digits(value)
+    return 10 <= len(digits) <= 15
+
+
+def contact_format_error(channel: str, value: str) -> str:
+    raw = (value or "").strip()
+    if not raw:
+        return "Заполните поле"
+    if channel == "email":
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", raw):
+            return "Укажите корректный email"
+        return ""
+    if channel in ("contact_whatsapp", "whatsapp"):
+        return "" if _contact_is_phone(raw) else "Укажите номер WhatsApp"
+    if channel == "telegram":
+        if re.fullmatch(r"@?[A-Za-z0-9_]{5,32}", raw):
+            return ""
+        if re.fullmatch(r"(https?://)?(t\.me|telegram\.me)/[A-Za-z0-9_]{5,32}/?", raw, flags=re.I):
+            return ""
+        return "" if _contact_is_phone(raw) else "Укажите имя пользователя Telegram, ссылку t.me или номер"
+    if channel in ("contact_max", "max"):
+        if re.fullmatch(r"(https?://)?(www\.)?max\.ru/.+", raw, flags=re.I):
+            return ""
+        return "" if _contact_is_phone(raw) else "Укажите ссылку max.ru или номер"
+    if channel == "vk":
+        if re.fullmatch(r"(https?://)?(m\.)?(vk\.com|vk\.ru)/[A-Za-z0-9_.]+/?", raw, flags=re.I):
+            return ""
+        if re.fullmatch(r"@?[A-Za-z0-9_.]{2,64}", raw) or re.fullmatch(r"id\d+", raw, flags=re.I):
+            return ""
+        return "Укажите ссылку на профиль ВКонтакте"
+    return "Неизвестный способ связи"
+
+
+class ContactSaveBody(BaseModel):
+    channel: str
+    value: str
+
+
+class PhoneVisibleBody(BaseModel):
+    visible: bool
+
+
+@app.patch("/users/me/contact")
+def save_my_contact(body: ContactSaveBody, request: Request):
+    """Сохранить один подтверждённый способ связи текущего жителя."""
+    user_id = _require_session_user(request)
+    column = _CONTACT_COLUMNS.get((body.channel or "").strip())
+    if not column:
+        raise HTTPException(status_code=400, detail="Неизвестный способ связи")
+    error = contact_format_error(body.channel, body.value)
+    if error:
+        raise HTTPException(status_code=400, detail=error)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE users SET " + column + " = %s WHERE id = %s",
+                ((body.value or "").strip(), user_id),
+            )
+        conn.commit()
+        return {"ok": True, "channel": body.channel}
+    except HTTPException:
+        raise
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        if conn:
+            _return_conn(conn)
+
+
+@app.patch("/users/me/phone-visible")
+def save_my_phone_visible(body: PhoneVisibleBody, request: Request):
+    """Разрешение показывать телефон другим жителям. По умолчанию выключено."""
+    user_id = _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor() as cur:
+            try:
+                cur.execute(
+                    "UPDATE users SET phone_visible = %s WHERE id = %s",
+                    (bool(body.visible), user_id),
+                )
+            except Exception as exc:
+                if getattr(exc, "pgcode", None) != "42703":
+                    raise
+                conn.rollback()
+                raise HTTPException(
+                    status_code=409,
+                    detail="Разрешение на показ телефона ещё не включено в базе",
+                )
+        conn.commit()
+        return {"ok": True, "phone_visible": bool(body.visible)}
+    except HTTPException:
+        raise
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        if conn:
+            _return_conn(conn)
 
 
 @app.patch("/users/me")

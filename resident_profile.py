@@ -262,13 +262,32 @@ def _filled(value):
     return bool(str(value or "").strip())
 
 
+def phone_visible_for_residents(cur, user_id):
+    """Телефон виден другим жителям только при явном разрешении. Нет колонки — скрыт."""
+    try:
+        cur.execute(
+            "SELECT phone_visible FROM users WHERE id = %s",
+            (user_id,),
+        )
+    except Exception as exc:
+        if getattr(exc, "pgcode", None) != "42703":
+            raise
+        cur.connection.rollback()
+        return False
+    row = cur.fetchone()
+    if not row:
+        return False
+    value = row.get("phone_visible") if isinstance(row, dict) else row[0]
+    return value is True
+
+
 def public_contact_channels(cur, user_id):
     """Каналы с заполненным значением. Сами контакты в профиль не отдаём."""
     channels = []
     try:
         cur.execute(
             """
-            SELECT telegram, vk, contact_max, contact_whatsapp, email
+            SELECT telegram, vk, contact_max, contact_whatsapp, email, phone, phone_visible
             FROM users WHERE id = %s
             """,
             (user_id,),
@@ -277,7 +296,19 @@ def public_contact_channels(cur, user_id):
         if getattr(exc, "pgcode", None) != "42703":
             raise
         cur.connection.rollback()
-        return channels
+        try:
+            cur.execute(
+                """
+                SELECT telegram, vk, contact_max, contact_whatsapp, email
+                FROM users WHERE id = %s
+                """,
+                (user_id,),
+            )
+        except Exception as inner:
+            if getattr(inner, "pgcode", None) != "42703":
+                raise
+            cur.connection.rollback()
+            return channels
     row = cur.fetchone()
     if not row:
         return channels
@@ -292,6 +323,9 @@ def public_contact_channels(cur, user_id):
         value = row.get(field) if isinstance(row, dict) else None
         if _filled(value):
             channels.append({"channel": channel})
+    phone_allowed = isinstance(row, dict) and row.get("phone_visible") is True
+    if phone_allowed and _filled(row.get("phone")):
+        channels.append({"channel": "phone"})
     return channels
 
 

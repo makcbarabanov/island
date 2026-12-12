@@ -4,7 +4,7 @@
 }
 .island-contacts-label {
     margin: 0 0 8px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: #546e7a;
 }
@@ -91,10 +91,17 @@
     font-weight: 600;
     color: #333;
 }
+.island-contact-confirm-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
 .island-contact-panel input[type="text"],
 .island-contact-panel input[type="tel"],
 .island-contact-panel input[type="email"] {
-    width: 100%;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
     max-width: 100%;
     box-sizing: border-box;
     padding: 8px 10px;
@@ -115,16 +122,18 @@
     cursor: pointer;
 }
 .island-contact-confirm {
-    width: auto;
-    max-width: 100%;
-    margin-top: 10px;
-    padding: 8px 12px;
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
     border: 0;
-    border-radius: 6px;
+    border-radius: 50%;
     background: #4CAF50;
     color: #fff;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 36px;
     cursor: pointer;
 }
 .island-contact-panel-error {

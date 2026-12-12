@@ -39,14 +39,48 @@
         return String(value || '').trim().length > 0;
     }
 
+    function digitsOf(value) {
+        return String(value || '').replace(/\D/g, '');
+    }
+
+    function isPhone(value) {
+        var digits = digitsOf(value);
+        return digits.length >= 10 && digits.length <= 15;
+    }
+
+    function isTelegram(value) {
+        var v = String(value || '').trim();
+        if (/^@?[A-Za-z0-9_]{5,32}$/.test(v)) return true;
+        if (/^(https?:\/\/)?(t\.me|telegram\.me)\/[A-Za-z0-9_]{5,32}\/?$/i.test(v)) return true;
+        return isPhone(v);
+    }
+
+    function isMax(value) {
+        var v = String(value || '').trim();
+        if (/^(https?:\/\/)?(www\.)?max\.ru\/.+/i.test(v)) return true;
+        return isPhone(v);
+    }
+
+    function isVk(value) {
+        var v = String(value || '').trim();
+        if (/^(https?:\/\/)?(m\.)?(vk\.com|vk\.ru)\/[A-Za-z0-9_.]+\/?$/i.test(v)) return true;
+        if (/^@?[A-Za-z0-9_.]{2,64}$/.test(v)) return true;
+        if (/^id\d+$/i.test(v)) return true;
+        return false;
+    }
+
+    function isEmail(value) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
+    }
+
     function validate(key, value) {
         var v = String(value || '').trim();
-        if (!v) return 'Заполните поле или закройте способ связи';
-        if (key === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Укажите корректный email';
-        if (key === 'contact_whatsapp') {
-            var digits = v.replace(/\D/g, '');
-            if (digits.length < 10) return 'Укажите номер WhatsApp';
-        }
+        if (!v) return 'Заполните поле';
+        if (key === 'email' && !isEmail(v)) return 'Укажите корректный email';
+        if (key === 'contact_whatsapp' && !isPhone(v)) return 'Укажите номер WhatsApp';
+        if (key === 'telegram' && !isTelegram(v)) return 'Укажите имя пользователя Telegram, ссылку t.me или номер';
+        if ((key === 'contact_max' || key === 'max') && !isMax(v)) return 'Укажите ссылку max.ru или номер';
+        if (key === 'vk' && !isVk(v)) return 'Укажите ссылку на профиль ВКонтакте';
         return '';
     }
 
@@ -68,6 +102,7 @@
         }, options.values || {});
         var phoneSource = options.phoneSource || null;
         var activeKey = null;
+        var saving = false;
 
         host.classList.add('island-contacts');
         host.innerHTML = ''
@@ -115,9 +150,11 @@
             panel.hidden = false;
             panel.innerHTML = ''
                 + '<label for="island-contact-input">' + esc(meta.label) + '</label>'
+                + '<div class="island-contact-confirm-row">'
                 + '<input id="island-contact-input" type="' + esc(meta.type) + '" placeholder="' + esc(meta.placeholder) + '" value="' + esc(values[key] || '') + '">'
+                + '<button type="button" class="island-contact-confirm" data-contact-confirm aria-label="Сохранить">✓</button>'
+                + '</div>'
                 + waBlock
-                + '<button type="button" class="island-contact-confirm" data-contact-confirm>Подтвердить</button>'
                 + '<p class="island-contact-panel-error" data-contact-error></p>';
 
             var input = panel.querySelector('input:not([type="checkbox"])');
@@ -152,22 +189,44 @@
             });
         }
 
+        function showFieldError(msg) {
+            var input = panel.querySelector('input:not([type="checkbox"])');
+            var err = panel.querySelector('[data-contact-error]');
+            if (input) input.classList.add('is-invalid');
+            if (err) err.textContent = msg;
+            var btn = row.querySelector('.island-contact-btn[data-contact-key="' + activeKey + '"]');
+            if (btn) paint(btn, 'invalid');
+        }
+
         function confirmActive() {
-            if (!activeKey) return true;
+            if (!activeKey || saving) return Promise.resolve(false);
             var input = panel.querySelector('input:not([type="checkbox"])');
             var err = panel.querySelector('[data-contact-error]');
             var value = input ? input.value : '';
             var msg = validate(activeKey, value);
             if (msg) {
-                if (input) input.classList.add('is-invalid');
-                if (err) err.textContent = msg;
-                var btn = row.querySelector('.island-contact-btn[data-contact-key="' + activeKey + '"]');
-                if (btn) paint(btn, 'invalid');
-                return false;
+                showFieldError(msg);
+                return Promise.resolve(false);
             }
-            values[activeKey] = String(value || '').trim();
-            closePanelKeepFilled();
-            return true;
+            if (input) input.classList.remove('is-invalid');
+            if (err) err.textContent = '';
+            var key = activeKey;
+            var saved = String(value || '').trim();
+            var save = typeof options.saveContact === 'function'
+                ? options.saveContact(key, saved)
+                : Promise.resolve();
+            saving = true;
+            return Promise.resolve(save).then(function () {
+                values[key] = saved;
+                saving = false;
+                closePanelKeepFilled();
+                if (typeof options.onSaved === 'function') options.onSaved(key, saved);
+                return true;
+            }).catch(function (error) {
+                saving = false;
+                showFieldError((error && error.message) || 'Не удалось сохранить');
+                return false;
+            });
         }
 
         host.addEventListener('click', function (event) {
@@ -183,19 +242,11 @@
                 closePanelKeepFilled();
                 return;
             }
-            if (activeKey && !confirmActive()) return;
             openPanel(key);
         });
 
         return {
             getValues: function () {
-                if (activeKey) {
-                    var input = panel.querySelector('input:not([type="checkbox"])');
-                    if (input && String(input.value || '').trim()) {
-                        var msg = validate(activeKey, input.value);
-                        if (!msg) values[activeKey] = String(input.value || '').trim();
-                    }
-                }
                 return {
                     telegram: values.telegram || null,
                     contact_max: values.contact_max || null,
@@ -208,9 +259,11 @@
                 values = Object.assign(values, next || {});
                 closePanelKeepFilled();
             },
-            confirmOpen: confirmActive
+            confirmOpen: function () {
+                return Promise.resolve(true);
+            }
         };
     }
 
-    root.IslandContactChannels = { mount: mount, normalizePhone: normalizePhone };
+    root.IslandContactChannels = { mount: mount, normalizePhone: normalizePhone, validate: validate };
 })(window);

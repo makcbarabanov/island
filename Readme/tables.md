@@ -26,6 +26,7 @@
 | `contact_max`   | TEXT NULL | MAX: ссылка `max.ru/u/…` и/или номер. Добровольно. Миграция `applied_20261212_users_contacts_and_resident_status.sql`. |
 | `contact_whatsapp` | VARCHAR(32) NULL | WhatsApp-номер (может совпадать с `phone`). Добровольно. Та же миграция. |
 | `email`         | VARCHAR(255) NULL | Электронная почта. Добровольно. Та же миграция. |
+| `phone_visible` | BOOLEAN NOT NULL DEFAULT false | Показывать телефон другим жителям. Предложено в `_sql/proposed_mig_users_phone_visible.sql`. На production колонка не создавалась. Пока колонки нет, профиль считает телефон скрытым. |
 | `resident_status_code` | TEXT NOT NULL DEFAULT `'island_resident'` | Отображаемый статус жителя (`island_resident` / `dream_creator`). FK → `resident_status_codes`. Не админ-права. Та же миграция. |
 | `gender`        | VARCHAR(1) NULL   | Пол: `'m'` — мальчик, `'f'` — девочка. Для фильтра в модалке «Добавить бадди». Миграция mig_users_gender. |
 | `buddy_alert_daily_at` | TIME NOT NULL DEFAULT '23:00:00' | Время ежедневного digest для бадди (пропущенные шаги / отчёт не отправлен). Миграция mig_buddy_alerts. |
