@@ -1191,6 +1191,8 @@
         .cabinet-picker-avatar { width: 36px; height: 36px; border-radius: 50%; background: #e8e8e8; overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #555; }
         .cabinet-picker-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .cabinet-picker-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .cabinet-picker-buddy { display: grid; min-width: 0; }
+        .cabinet-picker-buddy-label { text-align: center; font-size: 11px; line-height: 1.25; color: #bd4e00; }
         .cabinet-picker-sep { height: 1px; background: #eee; margin: 4px 0; }
         .cabinet-picker-settings { color: #666; font-size: 13px; }
         .app-header-avatar.cabinet-picker-open { box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.35); }
@@ -3677,7 +3679,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">549</span>
+                    <span class="app-version" aria-hidden="true">550</span>
                 </div>
             </footer>
         </div>
@@ -4294,7 +4296,7 @@
             title.className = 'cabinet-picker-title';
             title.textContent = 'Смотрю кабинет';
             picker.appendChild(title);
-            (viewableUsersCache || []).forEach(function(u) {
+            list.forEach(function(u) {
                 var btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'cabinet-picker-item' + (u.id === activeId ? ' active' : '');
@@ -4302,7 +4304,7 @@
                 btn.dataset.subjectId = String(u.id);
                 var av = document.createElement('div');
                 av.className = 'cabinet-picker-avatar';
-                var label = u.is_self ? 'Мой кабинет' : (u.full_name || ('#' + u.id));
+                var label = u.full_name || ('#' + u.id);
                 if (u.avatar_path) {
                     var img = document.createElement('img');
                     img.src = buildMediaUrl(u.avatar_path, '');
@@ -4314,8 +4316,13 @@
                 var nm = document.createElement('span');
                 nm.className = 'cabinet-picker-name';
                 nm.textContent = label;
-                btn.appendChild(av);
-                btn.appendChild(nm);
+                var caption = document.createElement('span');
+                caption.className = 'cabinet-picker-buddy-label';
+                caption.textContent = 'бадди';
+                var nameGroup = document.createElement('span');
+                nameGroup.className = 'cabinet-picker-buddy';
+                nameGroup.append(nm, caption);
+                btn.append(av, nameGroup);
                 btn.addEventListener('click', function(e) {
                     e.stopPropagation();
                     selectCabinetSubject(parseInt(btn.dataset.subjectId, 10));
@@ -4332,8 +4339,12 @@
             settingsBtn.innerHTML = '<span class="cabinet-picker-avatar" style="font-size:16px;">⚙️</span><span class="cabinet-picker-name">Личный кабинет</span>';
             settingsBtn.addEventListener('click', function(e) {
                 e.stopPropagation();
-                closeCabinetPicker();
-                openProfileSettings();
+                if (headerView === 'buddy') {
+                    selectCabinetSubject(currentUser.id);
+                } else {
+                    closeCabinetPicker();
+                    openProfileSettings();
+                }
             });
             picker.appendChild(settingsBtn);
             var rect = anchorEl.getBoundingClientRect();
