@@ -1280,13 +1280,80 @@
       setError("Сначала заполни поле, потом галочку.");
       return;
     }
+    const formatError = timContactFormatError(channel, kind, val);
+    if (formatError) {
+      setError(formatError);
+      return;
+    }
     setError("");
-    if (!state.fieldConfirmed) state.fieldConfirmed = {};
-    state.fieldConfirmed[fieldKey] = true;
-    if (!state.channelConfirmed) state.channelConfirmed = {};
-    state.channelConfirmed[channel] = true;
-    saveContactsDraft();
-    renderCard();
+    saveConfirmedContact(channel, kind, val).then(function (ok) {
+      if (!ok) return;
+      if (!state.fieldConfirmed) state.fieldConfirmed = {};
+      state.fieldConfirmed[fieldKey] = true;
+      if (!state.channelConfirmed) state.channelConfirmed = {};
+      state.channelConfirmed[channel] = true;
+      saveContactsDraft();
+      renderCard();
+    });
+  }
+
+  function timContactFormatError(channel, kind, value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "Сначала заполни поле, потом галочку.";
+    const digits = raw.replace(/\D/g, "");
+    const phoneOk = digits.length >= 10 && digits.length <= 15;
+    if (channel === "email") {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw) ? "" : "Укажите корректный email";
+    }
+    if (channel === "whatsapp" || kind === "phone") {
+      return phoneOk ? "" : "Укажите номер телефона";
+    }
+    if (channel === "telegram") {
+      if (/^@?[A-Za-z0-9_]{5,32}$/.test(raw)) return "";
+      if (/^(https?:\/\/)?(t\.me|telegram\.me)\/[A-Za-z0-9_]{5,32}\/?$/i.test(raw)) return "";
+      return phoneOk ? "" : "Укажите имя пользователя Telegram, ссылку t.me или номер";
+    }
+    if (channel === "max") {
+      if (/^(https?:\/\/)?(www\.)?max\.ru\/.+/i.test(raw)) return "";
+      return phoneOk ? "" : "Укажите ссылку max.ru или номер";
+    }
+    if (channel === "vk") {
+      if (/^(https?:\/\/)?(m\.)?(vk\.com|vk\.ru)\/[A-Za-z0-9_.]+\/?$/i.test(raw)) return "";
+      if (/^@?[A-Za-z0-9_.]{2,64}$/.test(raw) || /^id\d+$/i.test(raw)) return "";
+      return "Укажите ссылку на профиль ВКонтакте";
+    }
+    return "";
+  }
+
+  async function saveConfirmedContact(channel, kind, value) {
+    const user = state.user || readSavedUser();
+    if (!user || !user.id) {
+      setError("Сначала завершите регистрацию");
+      return false;
+    }
+    const body = { user_id: user.id };
+    if (channel === "telegram") body.telegram = contactValueForApi("telegram") || value;
+    else if (channel === "vk") body.vk = value;
+    else if (channel === "max") body.contact_max = value;
+    else if (channel === "whatsapp") body.contact_whatsapp = value;
+    else if (channel === "email") body.email = value;
+    else return true;
+    if (channel === "telegram" && kind === "phone" && !body.telegram) body.telegram = value;
+    try {
+      const res = await fetch(apiBase() + "/users/me?user_id=" + encodeURIComponent(user.id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        setError("Не удалось сохранить");
+        return false;
+      }
+      return true;
+    } catch (_) {
+      setError("Не удалось сохранить");
+      return false;
+    }
   }
 
   function bindSocialInputs() {
@@ -1706,9 +1773,15 @@
     const body = { user_id: user.id };
     const tg = contactValueForApi("telegram");
     const vk = contactValueForApi("vk");
+    const mx = contactValueForApi("max");
+    const wa = contactValueForApi("whatsapp");
+    const em = contactValueForApi("email");
     if (tg) body.telegram = tg;
     if (vk) body.vk = vk;
-    if (!body.telegram && !body.vk) return;
+    if (mx) body.contact_max = mx;
+    if (wa) body.contact_whatsapp = wa;
+    if (em) body.email = em;
+    if (!body.telegram && !body.vk && !body.contact_max && !body.contact_whatsapp && !body.email) return;
     try {
       await fetch(apiBase() + "/users/me?user_id=" + encodeURIComponent(user.id), {
         method: "PATCH",
