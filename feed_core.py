@@ -805,6 +805,33 @@ def _public_ids(cur, ids: set) -> set:
     return {int(row["id"]) for row in cur.fetchall()}
 
 
+def _live_help_snapshots(cur, user_ids: set[int]) -> dict[int, dict[str, int]]:
+    """Current confirmed-help totals for authors, independent of old payloads."""
+    if not user_ids:
+        return {}
+    cur.execute(
+        f"""
+        SELECT u.id AS user_id,
+               count(DISTINCT l.dream_id) AS dreams,
+               count(DISTINCT l.owner_id) AS residents
+        FROM users u
+        LEFT JOIN dream_fulfillment_helpers h ON h.user_id = u.id
+        LEFT JOIN dreams_log l ON l.id = h.fulfillment_id
+             AND {_fulfillment_core().CONFIRMED_HELP}
+        WHERE u.id = ANY(%s)
+        GROUP BY u.id
+        """,
+        (list(user_ids),),
+    )
+    return {
+        int(row["user_id"]): {
+            "dreams": int(row["dreams"]),
+            "residents": int(row["residents"]),
+        }
+        for row in cur.fetchall()
+    }
+
+
 def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None, before=None, after=None) -> list:
     """Опубликованные посты для любого вошедшего. Закрытые мечты в ответ не попадают."""
     if not public:
@@ -833,6 +860,7 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
         params,
     )
     rows = cur.fetchall()
+    live_help = _live_help_snapshots(cur, {int(row["user_id"]) for row in rows if row["user_id"]})
     wanted = set()
     for row in rows:
         payload = row["payload"] or {}
@@ -896,6 +924,12 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
         if payload is None:
             continue
         payload=copy.deepcopy(payload)
+        if row["post_type"] in {"day", "fulfillment"} and isinstance(payload.get("help_snapshot"), dict):
+            current_help = live_help.get(int(row["user_id"]), {"dreams": 0, "residents": 0})
+            if current_help["dreams"] > 0 and current_help["residents"] > 0:
+                payload["help_snapshot"] = current_help
+            else:
+                payload.pop("help_snapshot", None)
         snapshots=row.get('media_snapshot') or {}
         for group in ([payload] if row['post_type'] in {'achievement','fulfillment'} else payload.get('dreams',[])):
             gid=group.get('dream_id',group.get('id'))

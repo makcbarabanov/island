@@ -97,7 +97,7 @@ function formatShowcasePrice(price) {
                 html = html.replace(/<div class="feed-kind">[\s\S]*?<\/div>/, '<div class="feed-kind">' + escapeHtml(demoDateLabel(payload.fulfilled_on)) + '</div>');
             }
             var help = payload.help_snapshot;
-            if (post.type === 'day' && help) {
+            if (post.type === 'day' && help && Number(help.dreams) > 0 && Number(help.residents) > 0) {
                 var word = dreamCountWord(help.dreams);
                 if (word === 'мечта') word = 'мечту';
                 var phrase = 'Помог исполнить ' + help.dreams + ' ' + word + ' ' + help.residents + ' ' + (({1: 'жителю'}[help.residents % 10] && help.residents % 100 !== 11) ? 'жителю' : 'жителям');
