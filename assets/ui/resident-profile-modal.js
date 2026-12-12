@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
 
-    var ASSET_V = '545';
+    var ASSET_V = '546';
     var overlay = null;
     var bodyEl = null;
     var openResidentId = null;
@@ -11,7 +11,7 @@
     var ICONS = {
         crown: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4.2 16.8 5.6 9.2l3.7 3.2L12 6.5l2.7 5.9 3.7-3.2 1.4 7.6H4.2z"/><path fill="#fff" d="M5 18.2h14v1.6H5z"/></svg>',
         pin: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s6-5.2 6-10.2A6 6 0 0 0 6 10.8C6 15.8 12 21 12 21z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10.5" r="2.2" stroke="currentColor" stroke-width="1.8"/></svg>',
-        back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.4 4.6a1.2 1.2 0 0 1 0 1.7L10.7 11l4.7 4.7a1.2 1.2 0 1 1-1.7 1.7l-5.5-5.5a1.2 1.2 0 0 1 0-1.7l5.5-5.5a1.2 1.2 0 0 1 1.7 0z"/></svg>',
+        close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg>',
         help: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.5a3 3 0 0 0-3 3v1H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7.5a2 2 0 0 0-2-2h-1V4.5a3 3 0 0 0-3-3zm-1.5 3a1.5 1.5 0 1 1 3 0v1h-3v-1z"/></svg>',
         chevUp: '<span class="irp-chev irp-chev-up" aria-hidden="true"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M3.2 10.3a1 1 0 0 1 0-1.4L7.2 5a1.1 1.1 0 0 1 1.6 0l4 3.9a1 1 0 1 1-1.4 1.4L8 6.8l-3.4 3.5a1 1 0 0 1-1.4 0z"/></svg></span>',
         chevDown: '<span class="irp-chev irp-chev-down" aria-hidden="true"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M3.2 5.7a1 1 0 0 1 1.4 0L8 9.2l3.4-3.5a1 1 0 1 1 1.4 1.4L8.8 11a1.1 1.1 0 0 1-1.6 0L3.2 7.1a1 1 0 0 1 0-1.4z"/></svg></span>',
@@ -53,7 +53,7 @@
         overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true');
         overlay.setAttribute('aria-label', 'Профиль жителя');
-        overlay.innerHTML = '<div class="irp-window"><div class="irp-scroll" data-irp-body></div></div>';
+        overlay.innerHTML = '<div class="irp-window"><button type="button" class="irp-close" data-irp-close aria-label="Закрыть">' + ICONS.close + '</button><div class="irp-scroll" data-irp-body></div></div>';
         document.body.appendChild(overlay);
         bodyEl = overlay.querySelector('[data-irp-body]');
 
@@ -218,16 +218,14 @@
         }
 
         var html = ''
-            + '<div class="irp-topbar">'
-            + '<button type="button" class="irp-back" data-irp-close aria-label="Закрыть">' + ICONS.back + '</button>'
-            + '</div>'
             + '<div class="irp-head"><div class="irp-avatar-wrap">' + avatarInner + crownBadge + '</div>'
-            + '<div class="irp-head-text"><h2>' + esc(fullName) + '</h2>' + statusHtml + cityHtml + '</div></div>';
+            + '<div class="irp-head-text"><h2>' + esc(fullName) + '</h2>'
+            + '<div class="irp-status-row">' + statusHtml + contactsHtml(data.public_contacts) + '</div>'
+            + cityHtml + '</div></div>';
 
         if (data.newcomer) {
             html += '<p class="irp-newcomer">Наш новый житель только осваивается на Острове, размышляет о своих мечтах и выбирает, какую исполнить первой</p>';
         }
-        html += contactsHtml(data.public_contacts);
         html += '<div class="irp-stack">' + sections.map(accordionHtml).join('') + '</div>';
         html += '<div class="irp-ok-wrap"><button type="button" class="irp-ok" data-irp-close>Ок</button></div>';
         bodyEl.innerHTML = html;
@@ -246,9 +244,6 @@
     function renderInvite() {
         ensureDom();
         bodyEl.innerHTML = ''
-            + '<div class="irp-topbar">'
-            + '<button type="button" class="irp-back" data-irp-close aria-label="Закрыть">' + ICONS.back + '</button>'
-            + '</div>'
             + '<div class="irp-invite">'
             + '<h2>Профиль жителя</h2>'
             + '<p>Профили жителей Острова доступны после регистрации. Зарегистрируйся, чтобы открывать страницы жителей, смотреть их мечты и поддерживать путь друг друга.</p>'
@@ -301,9 +296,6 @@
             })
             .catch(function () {
                 bodyEl.innerHTML = ''
-                    + '<div class="irp-topbar">'
-                    + '<button type="button" class="irp-back" data-irp-close aria-label="Закрыть">' + ICONS.back + '</button>'
-                    + '</div>'
                     + '<p class="irp-empty">Профиль недоступен.</p>'
                     + '<div class="irp-ok-wrap"><button type="button" class="irp-ok" data-irp-close>Ок</button></div>';
             });
