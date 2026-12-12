@@ -313,10 +313,13 @@
                 ? options.saveContact(key, saved)
                 : Promise.resolve();
             saving = true;
-            return Promise.resolve(save).then(function () {
-                values[key] = saved;
-                renderPreferred();
+            return Promise.resolve(save).then(function (result) {
                 saving = false;
+                if (result === false) return false;
+                if (typeof result === 'string') saved = result;
+                values[key] = saved;
+                if (key === 'phone' && input) input.value = saved;
+                renderPreferred();
                 if (key !== 'phone') closePanelKeepFilled();
                 if (typeof options.onSaved === 'function') options.onSaved(key, saved);
                 return true;

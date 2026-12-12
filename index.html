@@ -307,6 +307,8 @@
         .step-batch-progress-track { height: 10px; background: #e8e8e8; border-radius: 5px; overflow: hidden; margin: 16px 0 10px; }
         .step-batch-progress-bar { height: 100%; width: 0; background: linear-gradient(90deg, #2e7d32, #43a047); border-radius: 5px; transition: width 0.35s ease; }
         .step-batch-hint { margin: 0; font-size: 0.85rem; color: #666; }
+        #phone-change-dialog { width: min(400px, calc(100% - 32px)); min-width: 0; box-sizing: border-box; }
+        #phone-change-dialog::backdrop { background: rgba(0, 0, 0, .45); }
         .modal { background: var(--island-surface); padding: 24px; border-radius: 12px; min-width: 320px; max-width: 90%; box-shadow: 0 8px 32px rgba(46, 83, 60, 0.18); border: 1px solid rgba(165, 214, 167, 0.45); }
         #modal-archive-dream { z-index: 140; }
         #modal-archive-dream > .modal { width: min(420px, calc(100vw - 32px)); min-width: 0; box-sizing: border-box; }
@@ -2671,6 +2673,8 @@
                         <button type="button" class="tg-btn-primary" id="register-btn" onclick="register()">Зарегистрироваться</button>
                         <p class="tg-link-row"><a href="#" onclick="regShowStep1(); return false;">← Назад</a></p>
                     </div>
+                    <p class="tg-link-row"><a href="#registration-support-menu" id="registration-support" aria-expanded="false" aria-controls="registration-support-menu">Техподдержка</a></p>
+                    <div id="registration-support-menu" class="hidden" aria-label="Техподдержка"></div>
                     <div id="register-error" class="error hidden"></div>
                 </div>
                 <!-- Модальное окно: выбор страны (Telegram-style) -->
@@ -3125,6 +3129,18 @@
                 </div>
             </div>
             <!-- Модалка: подтверждение массового действия по серии -->
+            <dialog id="phone-change-dialog" class="modal" aria-labelledby="phone-change-title" aria-describedby="phone-change-instructions phone-change-login">
+                <form method="dialog">
+                    <h3 id="phone-change-title">Смена номера телефона</h3>
+                    <p id="phone-change-instructions">Проверьте, пожалуйста, правильно ли указан номер телефона</p>
+                    <p><strong id="phone-change-number"></strong></p>
+                    <p id="phone-change-login">Теперь он будет использоваться для входа на сайт</p>
+                    <div class="modal-actions">
+                        <button type="submit" value="cancel" class="secondary" autofocus>Отмена</button>
+                        <button type="submit" value="confirm">Подтвердить</button>
+                    </div>
+                </form>
+            </dialog>
             <div id="modal-buddy-remove" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-buddy-remove-title">
                 <div class="modal">
                     <h3 id="modal-buddy-remove-title">Удалить бадди?</h3>
@@ -3679,7 +3695,7 @@
 
     <script src="/assets/ui/feed-cards.js?v=547"></script>
     <script src="/assets/ui/resident-profile-modal.js?v=548"></script>
-    <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone"></script>
+    <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone-confirm"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -5811,6 +5827,18 @@
         var profileContactsApi = null;
         var registerContactsApi = null;
 
+        function confirmAccountPhoneChange(value) {
+            var dialog = document.getElementById('phone-change-dialog');
+            document.getElementById('phone-change-number').textContent = value;
+            dialog.returnValue = '';
+            return new Promise(function (resolve) {
+                dialog.addEventListener('close', function () {
+                    resolve(dialog.returnValue === 'confirm');
+                }, {once: true});
+                dialog.showModal();
+            });
+        }
+
         function mountProfileContacts(values, preferred, phoneVisible) {
             var host = document.getElementById('profile-edit-contacts');
             if (!host || !window.IslandContactChannels) return;
@@ -5856,20 +5884,27 @@
                         return data.phone_visible;
                     });
                 },
-                saveContact: function (key, value) {
-                    if (!currentUser || !currentUser.id) return Promise.reject(new Error('Нужно войти'));
-                    var body = { channel: key, value: value };
-                    return fetch(API_BASE_URL + '/users/me/contact', {
+                saveContact: async function (key, value) {
+                    var user = currentUser;
+                    if (!user || !user.id) throw new Error('Нужно войти');
+                    var body = {channel: key, value: value};
+                    if (key === 'phone' && value !== (user.phone || '')) {
+                        if (!await confirmAccountPhoneChange(value) || currentUser !== user) return false;
+                        body.confirmed = true;
+                    }
+                    var response = await fetch(API_BASE_URL + '/users/me/contact', {
                         method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: {'Content-Type': 'application/json'},
                         body: JSON.stringify(body)
-                    }).then(function (r) {
-                        if (!r.ok) return parseApiErrorResponse(r, 'Не удалось сохранить').then(function (msg) { throw new Error(msg); });
-                        return r.json();
-                    }).then(function () {
-                        currentUser[key] = value;
-                        try { localStorage.setItem('savedUser', JSON.stringify(currentUser)); } catch (e) {}
                     });
+                    if (!response.ok) throw new Error(await parseApiErrorResponse(response, 'Не удалось сохранить'));
+                    var data = await response.json();
+                    var saved = key === 'phone' ? data.value : value;
+                    if (currentUser === user) {
+                        user[key] = saved;
+                        try { localStorage.setItem('savedUser', JSON.stringify(user)); } catch (e) {}
+                    }
+                    return saved;
                 },
                 onSaved: function (key) {
                     showToast(key === 'phone' ? 'Телефон сохранён' : 'Ссылка сохранена', { duration: 2000 });
@@ -8287,6 +8322,29 @@
             if (event.key !== 'Escape' || footerSupportMenu.classList.contains('hidden')) return;
             setFooterSupportOpen(false);
             footerSupport.focus();
+        });
+        var registrationSupport = document.getElementById('registration-support');
+        var registrationSupportMenu = document.getElementById('registration-support-menu');
+        Array.from(footerSupportMenu.querySelectorAll('a')).reverse().forEach(function (link) {
+            var item = link.cloneNode(true);
+            registrationSupportMenu.appendChild(item);
+        });
+        function setRegistrationSupportOpen(open) {
+            registrationSupportMenu.classList.toggle('hidden', !open);
+            registrationSupport.setAttribute('aria-expanded', String(open));
+        }
+        registrationSupport.addEventListener('click', function (event) {
+            event.preventDefault();
+            setRegistrationSupportOpen(registrationSupportMenu.classList.contains('hidden'));
+        });
+        document.addEventListener('click', function (event) {
+            if (registrationSupport.contains(event.target)) return;
+            if (!registrationSupportMenu.contains(event.target) || (event.target instanceof Element && event.target.closest('a'))) setRegistrationSupportOpen(false);
+        });
+        document.getElementById('register-form').addEventListener('keydown', function (event) {
+            if (event.key !== 'Escape' || registrationSupportMenu.classList.contains('hidden')) return;
+            setRegistrationSupportOpen(false);
+            registrationSupport.focus();
         });
         if (headerLinkSteps) {
             headerLinkSteps.addEventListener('click', function() { if (headerView === 'buddy') switchMenu('steps-buddy'); else switchMenu('steps'); });

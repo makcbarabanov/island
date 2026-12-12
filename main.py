@@ -2114,6 +2114,98 @@ def temp_page():
     """Временный визуальный полигон UX (локальный)."""
     return FileResponse(Path(__file__).parent / "temp.html")
 
+def _normalize_account_phone(value):
+    raw = (value or "").strip()
+    if not re.fullmatch(r"\+?[0-9\s().-]+", raw):
+        return None
+    digits = re.sub(r"[^0-9]", "", raw)
+    # The older country selector can send an extra "7" for Kazakhstan.
+    if raw.startswith("+7-7") and len(digits) == 12:
+        digits = "7" + digits[2:]
+    if raw.startswith("+"):
+        return "+" + digits if 7 <= len(digits) <= 15 else None
+    if len(digits) == 10:
+        return "+7" + digits
+    if len(digits) == 11 and digits.startswith(("7", "8")):
+        return "+7" + digits[1:]
+    return None
+
+
+def _phone_login_identifiers(value):
+    identifiers = [value]
+    canonical = _normalize_account_phone(value)
+    if canonical:
+        identifiers.append(canonical)
+        if canonical.startswith("+7") and len(canonical) == 12:
+            identifiers.append("8" + canonical[2:])
+            if canonical.startswith(("+76", "+77")):
+                identifiers.append("+7-7" + canonical[2:])
+    return list(dict.fromkeys(identifiers))
+
+
+def _login_password_matches(password, stored):
+    stored = stored or ""
+    if stored.startswith(("$2b$", "$2a$")):
+        return bcrypt.verify(_bcrypt_password(password), stored)
+    return hmac.compare_digest(stored.encode(), password.encode())
+
+
+def _phone_has_current_owner(cur, canonical, exclude_user_id=None):
+    digits = [_contact_digits(number) for number in _phone_login_identifiers(canonical)]
+    if canonical.startswith("+7") and len(canonical) == 12:
+        digits.append(canonical[2:])
+    cur.execute(
+        """SELECT phone FROM users WHERE id IS DISTINCT FROM %s
+           AND regexp_replace(phone, '[^0-9]', '', 'g') = ANY(%s)""",
+        (exclude_user_id, digits),
+    )
+    return any(_normalize_account_phone(row["phone"]) == canonical for row in cur.fetchall())
+
+
+def _prior_phone_login(cur, phone, password):
+    canonical = _normalize_account_phone(phone)
+    if not canonical or not password or _phone_has_current_owner(cur, canonical):
+        return
+    cur.execute("SELECT to_regclass('public.user_phone_change_history') IS NOT NULL AS available")
+    if not cur.fetchone()["available"]:
+        return
+    cur.execute(
+        """SELECT DISTINCT ON (u.id) u.password_hash,
+               (h.changed_at AT TIME ZONE 'Europe/Moscow')::date AS change_date
+           FROM user_phone_change_history h JOIN users u ON u.id = h.user_id
+           WHERE h.previous_phone = %s
+           ORDER BY u.id, h.changed_at DESC, h.id DESC""",
+        (canonical,),
+    )
+    matches = [
+        row["change_date"] for row in cur.fetchall()
+        if row["password_hash"] and _login_password_matches(password, row["password_hash"])
+    ]
+    if len(matches) == 1:
+        changed = matches[0].strftime("%d.%m.%Y")
+        raise HTTPException(400, f"Вы изменили номер телефона {changed}. Для входа используйте новый номер телефона")
+
+
+def _save_account_phone(cur, user_id, value, confirmed):
+    if not value:
+        raise HTTPException(400, "Укажите номер телефона с кодом страны")
+    cur.execute("SELECT phone FROM users WHERE id = %s FOR UPDATE", (user_id,))
+    user = cur.fetchone()
+    if not user:
+        raise HTTPException(404, "Пользователь не найден")
+    previous = _normalize_account_phone(user["phone"])
+    if previous != value and not confirmed:
+        raise HTTPException(409, "Подтвердите смену номера телефона")
+    if _phone_has_current_owner(cur, value, user_id):
+        raise HTTPException(409, "Телефон уже занят")
+    cur.execute("UPDATE users SET phone = %s WHERE id = %s", (value, user_id))
+    if previous and previous != value:
+        cur.execute(
+            "INSERT INTO user_phone_change_history (user_id, previous_phone) VALUES (%s, %s)",
+            (user_id, previous),
+        )
+
+
 # --- Эндпоинт 1: АВТОРИЗАЦИЯ ---
 @app.post("/login")
 def login_user(user_login: UserLogin, response: Response):
@@ -2125,33 +2217,27 @@ def login_user(user_login: UserLogin, response: Response):
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            phone_alt = ("+7" + user_login.phone[1:]) if user_login.phone.startswith("8") and len(user_login.phone) >= 11 else user_login.phone
+            identifiers = _phone_login_identifiers(user_login.phone)
             try:
                 cur.execute("""
                     SELECT id, name, surname, city, phone, password_hash, avatar_path, buddy_id, buddy_trust, telegram, vk, gender
                     FROM users
-                    WHERE phone = %s OR phone = %s
-                """, (user_login.phone, phone_alt))
+                    WHERE phone = ANY(%s) ORDER BY array_position(%s, phone) LIMIT 1
+                """, (identifiers, identifiers))
             except psycopg2.ProgrammingError:
                 conn.rollback()
                 cur.execute("""
                     SELECT id, name, surname, city, phone, password_hash, avatar_path, buddy_id, buddy_trust, telegram, vk
                     FROM users
-                    WHERE phone = %s OR phone = %s
-                """, (user_login.phone, phone_alt))
+                    WHERE phone = ANY(%s) ORDER BY array_position(%s, phone) LIMIT 1
+                """, (identifiers, identifiers))
             user_data = cur.fetchone()
 
             if user_data is None:
+                _prior_phone_login(cur, user_login.phone, user_login.password)
                 raise HTTPException(status_code=400, detail="Пользователь с таким телефоном не найден")
-
-            stored = user_data["password_hash"] or ""
-            # Поддержка и bcrypt-хеша, и старого пароля в открытом виде (для уже существующих пользователей)
-            if stored.startswith("$2b$") or stored.startswith("$2a$"):
-                if not bcrypt.verify(_bcrypt_password(user_login.password), stored):
-                    raise HTTPException(status_code=400, detail="Неверный пароль")
-            else:
-                if stored != user_login.password:
-                    raise HTTPException(status_code=400, detail="Неверный пароль")
+            if not _login_password_matches(user_login.password, user_data["password_hash"]):
+                raise HTTPException(status_code=400, detail="Неверный пароль")
 
             full_name = f"{user_data['name'] or ''} {user_data['surname'] or ''}".strip() or "Пользователь"
             avatar_path = user_data.get("avatar_path")
@@ -2372,6 +2458,7 @@ class ProfileUpdateBody(BaseModel):
     telegram: Optional[str] = None
     vk: Optional[str] = None
     phone: Optional[str] = None
+    phone_confirmed: bool = False
     contact_max: Optional[str] = None
     contact_whatsapp: Optional[str] = None
     email: Optional[str] = None
@@ -2432,6 +2519,7 @@ def contact_format_error(channel: str, value: str) -> str:
 class ContactSaveBody(BaseModel):
     channel: str
     value: str
+    confirmed: bool = False
 
 
 class PhoneVisibleBody(BaseModel):
@@ -2445,20 +2533,26 @@ def save_my_contact(body: ContactSaveBody, request: Request):
     column = _CONTACT_COLUMNS.get((body.channel or "").strip())
     if not column:
         raise HTTPException(status_code=400, detail="Неизвестный способ связи")
-    value = body.value.strip()
+    value = _normalize_account_phone(body.value) if column == "phone" else body.value.strip()
     error = contact_format_error(body.channel, value) if value or column == "phone" else ""
     if error:
         raise HTTPException(status_code=400, detail=error)
     conn = None
     try:
         conn = get_db_connection()
-        with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE users SET " + column + " = %s WHERE id = %s",
-                (value or None, user_id),
-            )
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            if column == "phone":
+                _save_account_phone(cur, user_id, value, body.confirmed)
+            else:
+                cur.execute(
+                    "UPDATE users SET " + column + " = %s WHERE id = %s",
+                    (value or None, user_id),
+                )
         conn.commit()
-        return {"ok": True, "channel": body.channel}
+        result = {"ok": True, "channel": body.channel}
+        if column == "phone":
+            result["value"] = value
+        return result
     except psycopg2.IntegrityError as exc:
         if conn:
             conn.rollback()
@@ -2536,8 +2630,10 @@ def save_my_phone_visible(body: PhoneVisibleBody, request: Request):
 
 
 @app.patch("/users/me")
-def update_profile(body: ProfileUpdateBody):
+def update_profile(body: ProfileUpdateBody, request: Request):
     """Обновить профиль: пароль (нужен current_password), telegram, vk, phone. Только свои данные (user_id = текущий)."""
+    if body.phone is not None:
+        _require_session_user(request, body.user_id)
     conn = None
     try:
         conn = get_db_connection()
@@ -2572,8 +2668,7 @@ def update_profile(body: ProfileUpdateBody):
                 updates.append("vk = %s")
                 params.append((body.vk or "").strip() or None)
             if body.phone is not None:
-                updates.append("phone = %s")
-                params.append((body.phone or "").strip() or None)
+                _save_account_phone(cur, body.user_id, _normalize_account_phone(body.phone), body.phone_confirmed)
             if body.contact_max is not None:
                 updates.append("contact_max = %s")
                 params.append((body.contact_max or "").strip() or None)
@@ -2583,15 +2678,15 @@ def update_profile(body: ProfileUpdateBody):
             if body.email is not None:
                 updates.append("email = %s")
                 params.append((body.email or "").strip() or None)
-            if not updates:
-                return {"ok": True}
-            params.append(body.user_id)
-            cur.execute(
-                "UPDATE users SET " + ", ".join(updates) + " WHERE id = %s",
-                params,
-            )
+            if updates:
+                params.append(body.user_id)
+                cur.execute("UPDATE users SET " + ", ".join(updates) + " WHERE id = %s", params)
         conn.commit()
         return {"ok": True}
+    except psycopg2.errors.UniqueViolation:
+        if conn:
+            conn.rollback()
+        raise HTTPException(409, "Телефон уже занят")
     except HTTPException:
         raise
     except Exception as e:
