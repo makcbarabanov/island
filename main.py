@@ -2378,6 +2378,7 @@ class ProfileUpdateBody(BaseModel):
 
 
 _CONTACT_COLUMNS = {
+    "phone": "phone",
     "telegram": "telegram",
     "vk": "vk",
     "contact_max": "contact_max",
@@ -2401,6 +2402,8 @@ def contact_format_error(channel: str, value: str) -> str:
     raw = (value or "").strip()
     if not raw:
         return "Заполните поле"
+    if channel == "phone":
+        return "" if _contact_is_phone(raw) else "Укажите номер телефона"
     if channel == "email":
         if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", raw):
             return "Укажите корректный email"
@@ -2443,7 +2446,7 @@ def save_my_contact(body: ContactSaveBody, request: Request):
     if not column:
         raise HTTPException(status_code=400, detail="Неизвестный способ связи")
     value = body.value.strip()
-    error = contact_format_error(body.channel, value) if value else ""
+    error = contact_format_error(body.channel, value) if value or column == "phone" else ""
     if error:
         raise HTTPException(status_code=400, detail=error)
     conn = None
@@ -2456,6 +2459,12 @@ def save_my_contact(body: ContactSaveBody, request: Request):
             )
         conn.commit()
         return {"ok": True, "channel": body.channel}
+    except psycopg2.IntegrityError as exc:
+        if conn:
+            conn.rollback()
+        if column == "phone" and exc.pgcode == "23505":
+            raise HTTPException(409, "Телефон уже занят")
+        raise
     except HTTPException:
         raise
     except Exception as e:
@@ -2468,7 +2477,7 @@ def save_my_contact(body: ContactSaveBody, request: Request):
 
 
 class PreferredContactBody(BaseModel):
-    channel: Literal["telegram", "vk", "contact_max", "contact_whatsapp", "email"]
+    channel: Literal["phone", "telegram", "vk", "contact_max", "contact_whatsapp", "email"]
 
 
 @app.patch("/users/me/preferred-contact")

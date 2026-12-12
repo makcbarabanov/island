@@ -1135,10 +1135,6 @@
         .profile-accordion-head:hover { background: #f3f3f3; }
         .profile-accordion-chevron { font-size: 12px; color: #888; transition: transform 0.2s; flex-shrink: 0; }
         .profile-accordion-body { display: none; padding: 14px; border-top: 1px solid #eee; }
-        .profile-phone-row { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
-        .profile-phone-icon { flex: 0 0 auto; width: 20px; height: 20px; color: #546e7a; display: grid; place-items: center; }
-        .profile-phone-icon svg { display: block; }
-        .profile-phone-row input { flex: 1 1 auto; min-width: 0; width: auto; padding: 8px; box-sizing: border-box; }
         .profile-phone-visible { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; font-size: 14px; color: #444; cursor: pointer; line-height: 1.35; }
         .profile-phone-visible input { margin-top: 3px; flex-shrink: 0; }
         .profile-contacts-sep { height: 1px; margin: 4px 0 14px; background: #e6e6e6; border: 0; }
@@ -2255,6 +2251,10 @@
             /* Трёхсекционная раскладка: хедер сверху, контент по центру, футер снизу */
             #profile-view { display: flex; flex-direction: column; min-height: 100vh; box-sizing: border-box; }
             .app-content { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+            #profile-view > .app-content:has(> #profile-edit-block:not(.hidden)) {
+                box-sizing: border-box;
+                max-height: calc(100dvh - var(--app-sticky-h, 180px) - 64px - env(safe-area-inset-bottom));
+            }
             /* Футер: на мобиле на всю ширину */
             .app-footer { display: block; width: 100%; left: 0; transform: none; border-radius: 0; }
             .dreams-mobile-card { margin: 0; }
@@ -2863,14 +2863,6 @@
                                         <p style="font-size:12px;color:#888;margin-top:4px;">jpg, png, webp, gif, до 20 МБ</p>
                                     </div>
                                 </div>
-                                <div class="profile-phone-row">
-                                    <span class="profile-phone-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M7.2 3.8c.4-.4 1-.5 1.5-.2l2.1 1.3c.5.3.7.9.5 1.4l-.8 2.1c-.2.5-.1 1 .3 1.4l2.4 2.4c.4.4.9.5 1.4.3l2.1-.8c.5-.2 1.1 0 1.4.5l1.3 2.1c.3.5.2 1.1-.2 1.5l-1.3 1.3c-.5.5-1.2.7-1.9.5-2.3-.6-4.7-2.2-6.8-4.3S5.3 9.2 4.7 6.9c-.2-.7 0-1.4.5-1.9L7.2 3.8z"/></svg></span>
-                                    <input type="tel" id="profile-edit-phone" placeholder="+7 ..." autocomplete="tel">
-                                </div>
-                                <label class="profile-phone-visible">
-                                    <input type="checkbox" id="profile-edit-phone-visible">
-                                    <span>Показывать телефон жителям</span>
-                                </label>
                                 <div id="profile-edit-contacts" class="island-contacts"></div>
                                 <div class="profile-contacts-sep" aria-hidden="true"></div>
                                 <input type="hidden" id="profile-edit-telegram" value="">
@@ -3687,7 +3679,7 @@
 
     <script src="/assets/ui/feed-cards.js?v=547"></script>
     <script src="/assets/ui/resident-profile-modal.js?v=548"></script>
-    <script src="/assets/ui/contact-channels.js?v=preferred-contact"></script>
+    <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -5819,7 +5811,7 @@
         var profileContactsApi = null;
         var registerContactsApi = null;
 
-        function mountProfileContacts(values, preferred) {
+        function mountProfileContacts(values, preferred, phoneVisible) {
             var host = document.getElementById('profile-edit-contacts');
             if (!host || !window.IslandContactChannels) return;
             profileContactsApi = IslandContactChannels.mount(host, {
@@ -5846,9 +5838,23 @@
                 onPreferenceError: function (error) {
                     showToast(error.message || 'Не удалось сохранить выбор');
                 },
-                phoneSource: function () {
-                    var phoneEl = document.getElementById('profile-edit-phone');
-                    return phoneEl ? phoneEl.value : '';
+                includePhone: true,
+                phoneVisible: phoneVisible,
+                savePhoneVisible: function (visible) {
+                    var user = currentUser;
+                    return fetch(API_BASE_URL + '/users/me/phone-visible', {
+                        method: 'PATCH', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({visible: visible})
+                    }).then(function (response) {
+                        if (!response.ok) return parseApiErrorResponse(response, 'Не удалось сохранить').then(function (msg) { throw new Error(msg); });
+                        return response.json();
+                    }).then(function (data) {
+                        if (currentUser === user) {
+                            user.phone_visible = data.phone_visible;
+                            try { localStorage.setItem('savedUser', JSON.stringify(user)); } catch (e) {}
+                        }
+                        return data.phone_visible;
+                    });
                 },
                 saveContact: function (key, value) {
                     if (!currentUser || !currentUser.id) return Promise.reject(new Error('Нужно войти'));
@@ -5865,8 +5871,8 @@
                         try { localStorage.setItem('savedUser', JSON.stringify(currentUser)); } catch (e) {}
                     });
                 },
-                onSaved: function () {
-                    showToast('Ссылка сохранена', { duration: 2000 });
+                onSaved: function (key) {
+                    showToast(key === 'phone' ? 'Телефон сохранён' : 'Ссылка сохранена', { duration: 2000 });
                 }
             });
         }
@@ -5875,7 +5881,6 @@
             if (!currentUser || !currentUser.id) return;
             var telegramEl = document.getElementById('profile-edit-telegram');
             var vkEl = document.getElementById('profile-edit-vk');
-            var phoneEl = document.getElementById('profile-edit-phone');
             var previewEl = document.getElementById('profile-edit-avatar-preview');
             var errEl = document.getElementById('profile-edit-error');
             var curPw = document.getElementById('profile-edit-current-password');
@@ -5889,38 +5894,14 @@
             syncProfileReportDiaryCommentsCheckbox();
             if (telegramEl) telegramEl.value = (currentUser.telegram || '').trim();
             if (vkEl) vkEl.value = (currentUser.vk || '').trim();
-            if (phoneEl) phoneEl.value = (currentUser.phone || '').trim();
-            var phoneVisibleEl = document.getElementById('profile-edit-phone-visible');
-            if (phoneVisibleEl) {
-                phoneVisibleEl.checked = currentUser.phone_visible === true;
-                if (phoneVisibleEl.dataset.bound !== '1') {
-                    phoneVisibleEl.dataset.bound = '1';
-                    phoneVisibleEl.addEventListener('change', function () {
-                        var want = !!phoneVisibleEl.checked;
-                        fetch(API_BASE_URL + '/users/me/phone-visible', {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ visible: want })
-                        }).then(function (r) {
-                            if (!r.ok) return parseApiErrorResponse(r, 'Не удалось сохранить').then(function (msg) { throw new Error(msg); });
-                            return r.json();
-                        }).then(function () {
-                            currentUser.phone_visible = want;
-                            try { localStorage.setItem('savedUser', JSON.stringify(currentUser)); } catch (e) {}
-                        }).catch(function (err) {
-                            phoneVisibleEl.checked = !want;
-                            showToast((err && err.message) || 'Не удалось сохранить');
-                        });
-                    });
-                }
-            }
             mountProfileContacts({
+                phone: currentUser.phone || '',
                 telegram: currentUser.telegram || '',
                 vk: currentUser.vk || '',
                 contact_max: currentUser.contact_max || '',
                 contact_whatsapp: currentUser.contact_whatsapp || '',
                 email: currentUser.email || ''
-            }, currentUser.preferred_contact_channel);
+            }, currentUser.preferred_contact_channel, currentUser.phone_visible);
             if (previewEl) {
                 previewEl.innerHTML = '';
                 if (currentUser.avatar_path) {
@@ -5938,17 +5919,17 @@
                 .then(function(data) {
                     if (telegramEl) telegramEl.value = (data.telegram || '').trim();
                     if (vkEl) vkEl.value = (data.vk || '').trim();
-                    if (phoneEl) phoneEl.value = (data.phone || '').trim();
-                    if (phoneVisibleEl) phoneVisibleEl.checked = data.phone_visible === true;
+                    currentUser.phone = data.phone || null;
                     currentUser.phone_visible = data.phone_visible === true;
                     currentUser.preferred_contact_channel = data.preferred_contact_channel;
                     mountProfileContacts({
+                        phone: data.phone || '',
                         telegram: data.telegram || '',
                         vk: data.vk || '',
                         contact_max: data.contact_max || '',
                         contact_whatsapp: data.contact_whatsapp || '',
                         email: data.email || ''
-                    }, data.preferred_contact_channel);
+                    }, data.preferred_contact_channel, data.phone_visible);
                     var booksVisible = document.getElementById('profile-books-visible');
                     if (booksVisible) booksVisible.checked = data.profile_books_visible !== false;
                     if (data.avatar_path && previewEl) {
@@ -8703,7 +8684,6 @@
             if (!currentUser || !currentUser.id) return;
             var curPw = document.getElementById('profile-edit-current-password');
             var newPw = document.getElementById('profile-edit-new-password');
-            var phoneEl = document.getElementById('profile-edit-phone');
             var fileInput = document.getElementById('profile-edit-avatar-file');
             var errEl = document.getElementById('profile-edit-error');
             var currentPassword = (curPw && curPw.value) ? curPw.value : null;
@@ -8711,14 +8691,12 @@
             var contacts = profileContactsApi && profileContactsApi.getValues ? profileContactsApi.getValues() : {};
             var telegram = (contacts.telegram || '').trim();
             var vk = (contacts.vk || '').trim();
-            var phone = phoneEl ? (phoneEl.value || '').trim() : '';
             if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
             function doPatch() {
                 var body = {
                     user_id: currentUser.id,
                     telegram: telegram || null,
                     vk: vk || null,
-                    phone: phone || null,
                     contact_max: contacts.contact_max || null,
                     contact_whatsapp: contacts.contact_whatsapp || null,
                     email: contacts.email || null
@@ -8736,7 +8714,6 @@
             function onSuccess() {
                 currentUser.telegram = telegram || null;
                 currentUser.vk = vk || null;
-                currentUser.phone = phone || null;
                 currentUser.contact_max = contacts.contact_max || null;
                 currentUser.contact_whatsapp = contacts.contact_whatsapp || null;
                 currentUser.email = contacts.email || null;

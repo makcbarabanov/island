@@ -3,6 +3,7 @@
     'use strict';
 
     var ICONS = {
+        phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.2 3.8c.4-.4 1-.5 1.5-.2l2.1 1.3c.5.3.7.9.5 1.4l-.8 2.1c-.2.5-.1 1 .3 1.4l2.4 2.4c.4.4.9.5 1.4.3l2.1-.8c.5-.2 1.1 0 1.4.5l1.3 2.1c.3.5.2 1.1-.2 1.5l-1.3 1.3c-.5.5-1.2.7-1.9.5-2.3-.6-4.7-2.2-6.8-4.3S5.3 9.2 4.7 6.9c-.2-.7 0-1.4.5-1.9L7.2 3.8z"/></svg>',
         telegram: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>',
         whatsapp: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.435 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg>',
         vk: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m9.489.004.729-.003h3.564l.73.003.914.01.433.007.418.011.403.014.388.016.374.021.36.025.345.03.333.033c1.74.196 2.933.616 3.833 1.516s1.32 2.092 1.516 3.833l.034.333.029.346.025.36.02.373.025.588.012.41.013.644.009.915.004.98-.001 3.313-.003.73-.01.914-.007.433-.011.418-.014.403-.016.388-.021.374-.025.36-.03.345-.033.333c-.196 1.74-.616 2.933-1.516 3.833s-2.092 1.32-3.833 1.516l-.333.034-.346.029-.36.025-.373.02-.588.025-.41.012-.644.013-.915.009-.98.004-3.313-.001-.73-.003-.914-.01-.433-.007-.418-.011-.403-.014-.388-.016-.374-.021-.36-.025-.345-.03-.333-.033c-1.74-.196-2.933-.616-3.833-1.516S.367 20.221.171 18.48l-.034-.333-.029-.346-.025-.36-.02-.373-.025-.588-.012-.41-.013-.644-.009-.915-.004-.98.001-3.313.003-.73.01-.914.007-.433.011-.418.014-.403.016-.388.021-.374.025-.36.03-.345.033-.333c.196-1.74.616-2.933 1.516-3.833S3.779.367 5.52.171l.333-.034.346-.029.36-.025.373-.02.588-.025.41-.012.644-.013zM6.79 7.3H4.05c.13 6.24 3.25 9.99 8.72 9.99h.31v-3.57c2.01.2 3.53 1.67 4.14 3.57h2.84c-.78-2.84-2.83-4.41-4.11-5.01 1.28-.74 3.08-2.54 3.51-4.98h-2.58c-.56 1.98-2.22 3.78-3.8 3.95V7.3H10.5v6.92c-1.6-.4-3.62-2.34-3.71-6.92"/></svg>',
@@ -76,6 +77,7 @@
     function validate(key, value) {
         var v = String(value || '').trim();
         if (!v) return 'Заполните поле';
+        if (key === 'phone' && !isPhone(v)) return 'Укажите номер телефона';
         if (key === 'email' && !isEmail(v)) return 'Укажите корректный email';
         if (key === 'contact_whatsapp' && !isPhone(v)) return 'Укажите номер WhatsApp';
         if (key === 'telegram' && !isTelegram(v)) return 'Укажите имя пользователя Telegram, ссылку t.me или номер';
@@ -93,6 +95,9 @@
     function mount(host, options) {
         if (!host) return null;
         options = options || {};
+        var channels = options.includePhone
+            ? [{key: 'phone', label: 'Телефон', placeholder: '+7 ...', type: 'tel'}].concat(META)
+            : META;
         var values = Object.assign({
             telegram: '',
             contact_max: '',
@@ -101,6 +106,7 @@
             email: ''
         }, options.values || {});
         var phoneSource = options.phoneSource || null;
+        var phoneVisible = options.phoneVisible === true;
         var activeKey = null;
         var saving = false;
         var savingPreference = false;
@@ -120,7 +126,7 @@
         var row = host.querySelector('[data-contacts-row]');
         var panel = host.querySelector('[data-contacts-panel]');
 
-        META.forEach(function (meta) {
+        channels.forEach(function (meta) {
             var iconKey = meta.icon || meta.key;
             var btn = document.createElement('button');
             btn.type = 'button';
@@ -145,7 +151,7 @@
                 var key = btn.dataset.contactKey;
                 var selected = key === preferred && isFilled(values[key]);
                 btn.classList.toggle('is-preferred', selected);
-                var label = META.find(function (meta) { return meta.key === key; }).label;
+                var label = channels.find(function (meta) { return meta.key === key; }).label;
                 btn.setAttribute('aria-label', label + (selected ? ', предпочитаемый способ связи' : ''));
             });
         }
@@ -195,13 +201,14 @@
         }
 
         function primaryPhone() {
+            if (options.includePhone) return normalizePhone(values.phone);
             if (typeof phoneSource === 'function') return normalizePhone(phoneSource());
             if (typeof phoneSource === 'string') return normalizePhone(phoneSource);
             return '';
         }
 
-        function openPanel(key) {
-            var meta = META.filter(function (m) { return m.key === key; })[0];
+        function openPanel(key, focus) {
+            var meta = channels.filter(function (m) { return m.key === key; })[0];
             if (!meta) return;
             activeKey = key;
             row.querySelectorAll('.island-contact-btn').forEach(function (btn) {
@@ -209,6 +216,9 @@
                 if (k === key) paint(btn, 'active');
                 else paint(btn, isFilled(values[k]) ? 'filled' : 'neutral');
             });
+            var phoneBlock = key === 'phone'
+                ? '<label class="profile-phone-visible"><input type="checkbox" data-phone-visible><span>Показывать телефон жителям</span></label>'
+                : '';
             var waBlock = '';
             if (key === 'contact_whatsapp') {
                 waBlock = '<label class="island-contact-wa-row">'
@@ -222,10 +232,29 @@
                 + '<input id="island-contact-input" type="' + esc(meta.type) + '" placeholder="' + esc(meta.placeholder) + '" value="' + esc(values[key] || '') + '">'
                 + '<button type="button" class="island-contact-confirm" data-contact-confirm aria-label="Сохранить">✓</button>'
                 + '</div>'
-                + waBlock
+                + waBlock + phoneBlock
                 + '<p class="island-contact-panel-error" data-contact-error></p>';
 
             var input = panel.querySelector('input:not([type="checkbox"])');
+            var phoneToggle = panel.querySelector('[data-phone-visible]');
+            if (phoneToggle) {
+                input.autocomplete = 'tel';
+                phoneToggle.checked = phoneVisible;
+                phoneToggle.addEventListener('change', function () {
+                    phoneToggle.disabled = true;
+                    options.savePhoneVisible(phoneToggle.checked).then(function (value) {
+                        phoneVisible = value;
+                    }).catch(function (error) {
+                        if (options.onPreferenceError) options.onPreferenceError(error);
+                    }).finally(function () {
+                        var currentToggle = panel.querySelector('[data-phone-visible]');
+                        if (currentToggle) {
+                            currentToggle.checked = phoneVisible;
+                            currentToggle.disabled = false;
+                        }
+                    });
+                });
+            }
             var same = panel.querySelector('[data-wa-same]');
             if (same) {
                 var phone = primaryPhone();
@@ -245,7 +274,7 @@
                     }
                 });
             }
-            input.focus();
+            if (focus !== false) input.focus();
         }
 
         function closePanelKeepFilled() {
@@ -271,7 +300,7 @@
             var input = panel.querySelector('input:not([type="checkbox"])');
             var err = panel.querySelector('[data-contact-error]');
             var value = input ? input.value : '';
-            var msg = options.allowClear && !String(value).trim() ? '' : validate(activeKey, value);
+            var msg = options.allowClear && activeKey !== 'phone' && !String(value).trim() ? '' : validate(activeKey, value);
             if (msg) {
                 showFieldError(msg);
                 return Promise.resolve(false);
@@ -288,7 +317,7 @@
                 values[key] = saved;
                 renderPreferred();
                 saving = false;
-                closePanelKeepFilled();
+                if (key !== 'phone') closePanelKeepFilled();
                 if (typeof options.onSaved === 'function') options.onSaved(key, saved);
                 return true;
             }).catch(function (error) {
@@ -315,6 +344,8 @@
             }
             openPanel(key);
         });
+
+        if (options.includePhone) openPanel('phone', false);
 
         return {
             getValues: function () {
