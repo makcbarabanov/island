@@ -354,10 +354,14 @@ def public_contact_channels(cur, user_id):
     for channel, field in mapping:
         value = row.get(field) if isinstance(row, dict) else None
         if _filled(value):
-            channels.append({"channel": channel, "url": _public_contact_url(channel, value)})
+            url = _public_contact_url(channel, value)
+            if url:
+                channels.append({"channel": channel, "url": url})
     phone_allowed = isinstance(row, dict) and row.get("phone_visible") is True
     if phone_allowed and _filled(row.get("phone")):
-        channels.append({"channel": "phone", "url": _public_contact_url("phone", row.get("phone"))})
+        url = _public_contact_url("phone", row.get("phone"))
+        if url:
+            channels.append({"channel": "phone", "url": url})
     return channels
 
 
