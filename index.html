@@ -2541,7 +2541,7 @@
 <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=547">
 <link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=548">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
-<link rel="stylesheet" href="/assets/ui/contact-channels.css?v=549">
+<link rel="stylesheet" href="/assets/ui/contact-channels.css?v=preferred-contact">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3687,7 +3687,7 @@
 
     <script src="/assets/ui/feed-cards.js?v=547"></script>
     <script src="/assets/ui/resident-profile-modal.js?v=548"></script>
-    <script src="/assets/ui/contact-channels.js?v=549.1"></script>
+    <script src="/assets/ui/contact-channels.js?v=preferred-contact"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -5819,12 +5819,33 @@
         var profileContactsApi = null;
         var registerContactsApi = null;
 
-        function mountProfileContacts(values) {
+        function mountProfileContacts(values, preferred) {
             var host = document.getElementById('profile-edit-contacts');
             if (!host || !window.IslandContactChannels) return;
             profileContactsApi = IslandContactChannels.mount(host, {
                 allowClear: true,
                 values: values || {},
+                preferred: preferred,
+                savePreferred: function (key) {
+                    var user = currentUser;
+                    return fetch(API_BASE_URL + '/users/me/preferred-contact', {
+                        method: 'PATCH',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({channel: key})
+                    }).then(function (response) {
+                        if (!response.ok) return parseApiErrorResponse(response, 'Не удалось сохранить выбор').then(function (msg) { throw new Error(msg); });
+                        return response.json();
+                    }).then(function (data) {
+                        if (currentUser === user) {
+                            user.preferred_contact_channel = data.preferred_contact_channel;
+                            try { localStorage.setItem('savedUser', JSON.stringify(user)); } catch (e) {}
+                        }
+                        return data.preferred_contact_channel;
+                    });
+                },
+                onPreferenceError: function (error) {
+                    showToast(error.message || 'Не удалось сохранить выбор');
+                },
                 phoneSource: function () {
                     var phoneEl = document.getElementById('profile-edit-phone');
                     return phoneEl ? phoneEl.value : '';
@@ -5899,7 +5920,7 @@
                 contact_max: currentUser.contact_max || '',
                 contact_whatsapp: currentUser.contact_whatsapp || '',
                 email: currentUser.email || ''
-            });
+            }, currentUser.preferred_contact_channel);
             if (previewEl) {
                 previewEl.innerHTML = '';
                 if (currentUser.avatar_path) {
@@ -5920,13 +5941,14 @@
                     if (phoneEl) phoneEl.value = (data.phone || '').trim();
                     if (phoneVisibleEl) phoneVisibleEl.checked = data.phone_visible === true;
                     currentUser.phone_visible = data.phone_visible === true;
+                    currentUser.preferred_contact_channel = data.preferred_contact_channel;
                     mountProfileContacts({
                         telegram: data.telegram || '',
                         vk: data.vk || '',
                         contact_max: data.contact_max || '',
                         contact_whatsapp: data.contact_whatsapp || '',
                         email: data.email || ''
-                    });
+                    }, data.preferred_contact_channel);
                     var booksVisible = document.getElementById('profile-books-visible');
                     if (booksVisible) booksVisible.checked = data.profile_books_visible !== false;
                     if (data.avatar_path && previewEl) {

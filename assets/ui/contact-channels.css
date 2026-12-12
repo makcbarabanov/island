@@ -142,3 +142,17 @@
     color: #c62828;
     min-height: 1em;
 }
+
+.island-contacts-row-preference { user-select: none; -webkit-touch-callout: none; }
+.island-contact-btn.is-preferred { background: #fff6d6; border-color: #d5a138; }
+.island-contact-btn.is-preferred .island-contact-check { display: none; }
+.island-contact-star { display: none; }
+.island-contact-btn.is-preferred .island-contact-star {
+    display: block;
+    position: absolute;
+    right: 3px;
+    bottom: 2px;
+    font-size: 13px;
+    line-height: 1;
+    color: #9b6400;
+}

@@ -103,11 +103,17 @@
         var phoneSource = options.phoneSource || null;
         var activeKey = null;
         var saving = false;
+        var savingPreference = false;
+        var preferred = options.preferred || null;
+        var hold = null;
+        var suppressClick = null;
 
         host.classList.add('island-contacts');
         host.innerHTML = ''
             + '<p class="island-contacts-label">Способы связи</p>'
-            + '<p class="island-contacts-hint">Дополнительно, по желанию. Не мешает регистрации.</p>'
+            + '<p class="island-contacts-hint">' + (options.savePreferred
+                ? 'Зажми на 1 с, чтобы выделить предпочитаемый способ связи'
+                : 'Дополнительно, по желанию. Не мешает регистрации.') + '</p>'
             + '<div class="island-contacts-row" data-contacts-row></div>'
             + '<div class="island-contact-panel" data-contacts-panel hidden></div>';
 
@@ -123,8 +129,70 @@
             btn.setAttribute('aria-label', meta.label);
             btn.innerHTML = ICONS[iconKey] + '<span class="island-contact-check" aria-hidden="true">✓</span>';
             if (isFilled(values[meta.key])) paint(btn, 'filled');
+            if (options.savePreferred) {
+                var star = document.createElement('span');
+                star.className = 'island-contact-star';
+                star.setAttribute('aria-hidden', 'true');
+                star.textContent = '★';
+                btn.appendChild(star);
+            }
             row.appendChild(btn);
         });
+
+        function renderPreferred() {
+            if (!options.savePreferred) return;
+            row.querySelectorAll('.island-contact-btn').forEach(function (btn) {
+                var key = btn.dataset.contactKey;
+                var selected = key === preferred && isFilled(values[key]);
+                btn.classList.toggle('is-preferred', selected);
+                var label = META.find(function (meta) { return meta.key === key; }).label;
+                btn.setAttribute('aria-label', label + (selected ? ', предпочитаемый способ связи' : ''));
+            });
+        }
+        renderPreferred();
+
+        function finishHold() {
+            if (hold) clearTimeout(hold.timer);
+            hold = null;
+        }
+
+        if (options.savePreferred) {
+            row.classList.add('island-contacts-row-preference');
+            row.addEventListener('pointerdown', function (event) {
+                if (!event.isPrimary || event.button !== 0) return;
+                finishHold();
+                suppressClick = null;
+                var btn = event.target.closest('.island-contact-btn');
+                var key = btn && btn.dataset.contactKey;
+                if (!key || !isFilled(values[key])) return;
+                hold = {
+                    id: event.pointerId,
+                    x: event.clientX,
+                    y: event.clientY,
+                    timer: setTimeout(function () {
+                        suppressClick = btn;
+                        if (savingPreference || preferred === key) return;
+                        savingPreference = true;
+                        options.savePreferred(key).then(function (saved) {
+                            preferred = saved;
+                            renderPreferred();
+                        }).catch(function (error) {
+                            if (options.onPreferenceError) options.onPreferenceError(error);
+                        }).finally(function () { savingPreference = false; });
+                    }, 1000)
+                };
+            });
+            row.addEventListener('pointermove', function (event) {
+                if (hold && event.pointerId === hold.id &&
+                    Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 12) finishHold();
+            });
+            ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (type) {
+                row.addEventListener(type, finishHold);
+            });
+            row.addEventListener('contextmenu', function (event) {
+                if (hold || suppressClick) event.preventDefault();
+            });
+        }
 
         function primaryPhone() {
             if (typeof phoneSource === 'function') return normalizePhone(phoneSource());
@@ -218,6 +286,7 @@
             saving = true;
             return Promise.resolve(save).then(function () {
                 values[key] = saved;
+                renderPreferred();
                 saving = false;
                 closePanelKeepFilled();
                 if (typeof options.onSaved === 'function') options.onSaved(key, saved);
@@ -235,6 +304,10 @@
         row.addEventListener('click', function (event) {
             var btn = event.target.closest('.island-contact-btn');
             if (!btn || !row.contains(btn)) return;
+            if (suppressClick === btn && event.detail !== 0) {
+                suppressClick = null;
+                return;
+            }
             var key = btn.dataset.contactKey;
             if (activeKey === key) {
                 closePanelKeepFilled();
@@ -255,6 +328,7 @@
             },
             setValues: function (next) {
                 values = Object.assign(values, next || {});
+                renderPreferred();
                 closePanelKeepFilled();
             },
             confirmOpen: function () {

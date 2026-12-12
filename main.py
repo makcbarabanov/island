@@ -2303,14 +2303,15 @@ def users_me(request: Request, user_id: Optional[int] = None):
             try:
                 cur.execute(
                     """SELECT id, name, surname, city, phone, avatar_path, buddy_id, buddy_trust,
-                              telegram, vk, gender, contact_max, contact_whatsapp, email
+                              telegram, vk, gender, contact_max, contact_whatsapp, email,
+                              to_jsonb(users)->>'preferred_contact_channel' AS preferred_contact_channel
                        FROM users WHERE id = %s""",
                     (user_id,),
                 )
             except psycopg2.ProgrammingError:
                 conn.rollback()
                 cur.execute(
-                    """SELECT id, name, surname, city, phone, avatar_path, buddy_id, buddy_trust, telegram, vk
+                    """SELECT id, name, surname, city, phone, avatar_path, buddy_id, buddy_trust, telegram, vk, to_jsonb(users)->>'preferred_contact_channel' AS preferred_contact_channel
                        FROM users WHERE id = %s""",
                     (user_id,),
                 )
@@ -2352,6 +2353,7 @@ def users_me(request: Request, user_id: Optional[int] = None):
                 out["contact_whatsapp"] = user_data.get("contact_whatsapp") or ""
             if "email" in user_data:
                 out["email"] = user_data.get("email") or ""
+            out["preferred_contact_channel"] = user_data.get("preferred_contact_channel")
             out["phone_visible"] = resident_profile.phone_visible_for_residents(cur, user_id)
             out["profile_books_visible"] = resident_profile.books_visible(cur, user_id)
             return out
@@ -2463,6 +2465,31 @@ def save_my_contact(body: ContactSaveBody, request: Request):
     finally:
         if conn:
             _return_conn(conn)
+
+
+class PreferredContactBody(BaseModel):
+    channel: Literal["telegram", "vk", "contact_max", "contact_whatsapp", "email"]
+
+
+@app.patch("/users/me/preferred-contact")
+def save_preferred_contact(body: PreferredContactBody, request: Request):
+    user_id = _require_session_user(request)
+    column = _CONTACT_COLUMNS[body.channel]
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute(
+                f"""UPDATE users SET preferred_contact_channel = %s
+                    WHERE id = %s AND COALESCE({column}, '') ~ '[^[:space:]]'""",
+                (body.channel, user_id),
+            )
+            if not cur.rowcount:
+                raise HTTPException(409, "Сначала сохраните контакт")
+        return {"preferred_contact_channel": body.channel}
+    except psycopg2.errors.UndefinedColumn:
+        raise HTTPException(409, "Выбор предпочитаемого контакта пока недоступен")
+    finally:
+        _return_conn(conn)
 
 
 @app.patch("/users/me/phone-visible")
