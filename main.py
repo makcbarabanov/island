@@ -62,6 +62,7 @@ from feed_core import (
     set_feed_reaction,
     unread_support_count,
 )
+import showcase_contacts
 from feed_demo import bell_keeps, list_collective_samples, list_day_finale_samples, list_demo, set_demo_reaction
 from feed_demo_data import REACTIONS as DEMO_REACTIONS
 from support_phrases import FAVORITE_JUBILEE_PHRASES
@@ -2439,7 +2440,8 @@ def save_my_contact(body: ContactSaveBody, request: Request):
     column = _CONTACT_COLUMNS.get((body.channel or "").strip())
     if not column:
         raise HTTPException(status_code=400, detail="Неизвестный способ связи")
-    error = contact_format_error(body.channel, body.value)
+    value = body.value.strip()
+    error = contact_format_error(body.channel, value) if value else ""
     if error:
         raise HTTPException(status_code=400, detail=error)
     conn = None
@@ -2448,7 +2450,7 @@ def save_my_contact(body: ContactSaveBody, request: Request):
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE users SET " + column + " = %s WHERE id = %s",
-                ((body.value or "").strip(), user_id),
+                (value or None, user_id),
             )
         conn.commit()
         return {"ok": True, "channel": body.channel}
@@ -3660,35 +3662,36 @@ def delete_dream_photo(dream_id: int, request: Request):
 @app.get("/dreams/showcase/counts")
 def get_dreams_showcase_counts(user_id: Optional[int] = None):
     """Счётчики витрины: new, helping, favorites, all. Для отображения при просмотре своих мечт."""
+    contact_filter = showcase_contacts.has_contact_sql("u")
     conn = None
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                "SELECT COUNT(*) AS n FROM dreams WHERE COALESCE(is_public, true) = true AND deleted_at IS NULL AND status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')"
+                f"""SELECT COUNT(*) AS n FROM dreams d JOIN users u ON u.id = d.user_id WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed') AND {contact_filter}"""
             )
             count_all = cur.fetchone()["n"] or 0
             count_new = count_all
             count_favorites = 0
             if user_id:
                 cur.execute(
-                    """SELECT COUNT(*) AS n FROM dreams d
-                       WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
+                    f"""SELECT COUNT(*) AS n FROM dreams d JOIN users u ON u.id = d.user_id
+                       WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed') AND {contact_filter}
                        AND NOT EXISTS (SELECT 1 FROM user_dream_views v WHERE v.user_id = %s AND v.dream_id = d.id)""",
                     (user_id,),
                 )
                 count_new = cur.fetchone()["n"] or 0
                 cur.execute(
-                    """SELECT COUNT(*) AS n FROM user_dream_favorites f
+                    f"""SELECT COUNT(*) AS n FROM user_dream_favorites f
                        JOIN dreams d ON d.id = f.dream_id AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
-                       WHERE f.user_id = %s""",
+                       JOIN users u ON u.id = d.user_id WHERE {contact_filter} AND f.user_id = %s""",
                     (user_id,),
                 )
                 count_favorites = cur.fetchone()["n"] or 0
                 cur.execute(
-                    """SELECT COUNT(*) AS n FROM user_dream_likes l
+                    f"""SELECT COUNT(*) AS n FROM user_dream_likes l
                        JOIN dreams d ON d.id = l.dream_id AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
-                       WHERE l.user_id = %s""",
+                       JOIN users u ON u.id = d.user_id WHERE {contact_filter} AND l.user_id = %s""",
                     (user_id,),
                 )
                 count_likes = cur.fetchone()["n"] or 0
@@ -3739,6 +3742,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
             _require_session_user(request, user_id)
         return {"dreams": [], "counts": {"helping": 0, "helped": 0, "in_progress": 0, "pending_completion": 0}}
     include_contacts = _session_user_id(request, required=False) is not None
+    contact_filter = showcase_contacts.has_contact_sql("u")
     conn = None
     try:
         conn = get_db_connection()
@@ -3754,35 +3758,39 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                     fav_ids = []
                 if not fav_ids:
                     try:
-                        cur.execute("SELECT COUNT(*) AS n FROM dreams WHERE COALESCE(is_public, true) = true AND deleted_at IS NULL AND status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')")
+                        cur.execute(f"""SELECT COUNT(*) AS n FROM dreams d JOIN users u ON u.id = d.user_id WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed') AND {contact_filter}""")
                         count_all = cur.fetchone()["n"] or 0
-                        cur.execute("SELECT COUNT(*) AS n FROM user_dream_favorites WHERE user_id = %s", (user_id,))
+                        cur.execute(f"""SELECT COUNT(*) AS n FROM user_dream_favorites f
+                            JOIN dreams d ON d.id = f.dream_id JOIN users u ON u.id = d.user_id
+                            WHERE f.user_id = %s AND COALESCE(d.is_public, true) = true
+                              AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
+                              AND {contact_filter}""", (user_id,))
                         count_favorites = cur.fetchone()["n"] or 0
                     except Exception:
                         count_all = count_favorites = 0
                     counts = {"new": 0, "helping": 0, "helped": 0, "favorites": count_favorites, "all": count_all}
                     return {"dreams": [], "counts": counts}
                 try:
-                    cur.execute("""
+                    cur.execute(f"""
                         SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                                COALESCE(s.code, 'planned') AS status_code, s.label_ru AS status_label,
                                u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
-                               u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
+                               u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                         FROM dreams d
                         JOIN users u ON u.id = d.user_id
                         LEFT JOIN dreams_statuses s ON d.status_id = s.id
-                        WHERE d.id = ANY(%s) AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
+                        WHERE d.id = ANY(%s) AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed') AND {contact_filter}
                         ORDER BY d.date DESC NULLS LAST, d.id DESC
                     """, (fav_ids,))
                     rows = cur.fetchall()
                 except psycopg2.ProgrammingError:
                     conn.rollback()
-                    cur.execute("""
+                    cur.execute(f"""
                         SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                                u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
-                               u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
+                               u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                         FROM dreams d JOIN users u ON u.id = d.user_id
-                        WHERE d.id = ANY(%s) AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
+                        WHERE d.id = ANY(%s) AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed') AND {contact_filter}
                         ORDER BY d.date DESC NULLS LAST, d.id DESC
                     """, (fav_ids,))
                     rows = cur.fetchall()
@@ -3839,37 +3847,41 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                     }
                     result.append(item)
                 try:
-                    cur.execute("SELECT COUNT(*) AS n FROM dreams WHERE COALESCE(is_public, true) = true AND deleted_at IS NULL AND status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')")
+                    cur.execute(f"""SELECT COUNT(*) AS n FROM dreams d JOIN users u ON u.id = d.user_id WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed') AND {contact_filter}""")
                     count_all = cur.fetchone()["n"] or 0
-                    cur.execute("SELECT COUNT(*) AS n FROM user_dream_favorites WHERE user_id = %s", (user_id,))
+                    cur.execute(f"""SELECT COUNT(*) AS n FROM user_dream_favorites f
+                            JOIN dreams d ON d.id = f.dream_id JOIN users u ON u.id = d.user_id
+                            WHERE f.user_id = %s AND COALESCE(d.is_public, true) = true
+                              AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
+                              AND {contact_filter}""", (user_id,))
                     count_favorites = cur.fetchone()["n"] or 0
                 except Exception:
                     count_all = count_favorites = 0
                 counts = {"new": 0, "helping": 0, "helped": 0, "favorites": count_favorites, "all": count_all}
                 return {"dreams": result, "counts": counts}
             try:
-                cur.execute("""
+                cur.execute(f"""
                     SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                            COALESCE(s.code, 'planned') AS status_code,
                            s.label_ru AS status_label,
                            u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
-                           u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
+                           u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                     FROM dreams d
                     JOIN users u ON u.id = d.user_id
                     LEFT JOIN dreams_statuses s ON d.status_id = s.id
-                    WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
+                    WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed') AND {contact_filter}
                     ORDER BY d.id DESC
                 """)
                 rows = cur.fetchall()
             except psycopg2.ProgrammingError:
                 conn.rollback()
-                cur.execute("""
+                cur.execute(f"""
                     SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                            u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
-                           u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
+                           u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                     FROM dreams d
                     JOIN users u ON u.id = d.user_id
-                    WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
+                    WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed') AND {contact_filter}
                     ORDER BY d.id DESC
                 """)
                 rows = cur.fetchall()
@@ -3996,7 +4008,8 @@ def get_dream_contact(dream_id: int, request: Request):
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("""
-                SELECT u.name, u.surname, u.city, u.telegram, u.vk, u.phone
+                SELECT u.name, u.surname, u.city, u.telegram, u.vk,
+                       CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS phone
                 FROM dreams d JOIN users u ON u.id = d.user_id
                 WHERE d.id = %s AND COALESCE(d.is_public, true) = true
             """, (dream_id,))
@@ -4294,11 +4307,41 @@ def get_dreams_notifications(user_id: int, request: Request):
                 conn.rollback()
             visible = [item for item in out if bell_keeps(item.get("type"))]
             visible.sort(key=lambda x: x.get("_at") or "", reverse=True)
+            with conn:
+                reminder = showcase_contacts.get_reminder(cur, user_id, visible)
             for item in visible:
                 item.pop("_at", None)
-            return {"notifications": visible}
+            return {"notifications": visible, "contact_reminder": reminder}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        _return_conn(conn)
+
+
+@app.get("/users/me/showcase-contact")
+def get_my_showcase_contact(request: Request):
+    user_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            return {"available": showcase_contacts.has_contact(cur, user_id)}
+    finally:
+        _return_conn(conn)
+
+
+class ContactReminderBody(BaseModel):
+    shown_at: datetime
+    action: Literal["go", "later", "dismiss"]
+
+
+@app.post("/dreams/notifications/contact-reminder")
+def acknowledge_contact_reminder(body: ContactReminderBody, request: Request):
+    user_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor() as cur:
+            showcase_contacts.complete_reminder(cur, user_id, body.shown_at, body.action == "dismiss")
+        return {"ok": True}
     finally:
         _return_conn(conn)
 

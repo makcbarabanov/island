@@ -161,7 +161,7 @@
             var same = panel.querySelector('[data-wa-same]');
             if (same) {
                 var phone = primaryPhone();
-                if (phone && (!values[key] || normalizePhone(values[key]) === phone)) {
+                if (phone && values[key] && normalizePhone(values[key]) === phone) {
                     same.checked = true;
                     input.value = phone;
                     input.readOnly = true;
@@ -203,7 +203,7 @@
             var input = panel.querySelector('input:not([type="checkbox"])');
             var err = panel.querySelector('[data-contact-error]');
             var value = input ? input.value : '';
-            var msg = validate(activeKey, value);
+            var msg = options.allowClear && !String(value).trim() ? '' : validate(activeKey, value);
             if (msg) {
                 showFieldError(msg);
                 return Promise.resolve(false);
@@ -229,14 +229,12 @@
             });
         }
 
-        host.addEventListener('click', function (event) {
-            var confirm = event.target.closest('[data-contact-confirm]');
-            if (confirm) {
-                confirmActive();
-                return;
-            }
+        panel.addEventListener('click', function (event) {
+            if (event.target.closest('[data-contact-confirm]')) confirmActive();
+        });
+        row.addEventListener('click', function (event) {
             var btn = event.target.closest('.island-contact-btn');
-            if (!btn || !host.contains(btn)) return;
+            if (!btn || !row.contains(btn)) return;
             var key = btn.dataset.contactKey;
             if (activeKey === key) {
                 closePanelKeepFilled();
