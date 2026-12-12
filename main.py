@@ -3643,7 +3643,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                         SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                                COALESCE(s.code, 'planned') AS status_code, s.label_ru AS status_label,
                                u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
-                               u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
+                               u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                         FROM dreams d
                         JOIN users u ON u.id = d.user_id
                         LEFT JOIN dreams_statuses s ON d.status_id = s.id
@@ -3656,7 +3656,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                     cur.execute("""
                         SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                                u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
-                               u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
+                               u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                         FROM dreams d JOIN users u ON u.id = d.user_id
                         WHERE d.id = ANY(%s) AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
                         ORDER BY d.date DESC NULLS LAST, d.id DESC
@@ -3729,7 +3729,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                            COALESCE(s.code, 'planned') AS status_code,
                            s.label_ru AS status_label,
                            u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
-                           u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
+                           u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                     FROM dreams d
                     JOIN users u ON u.id = d.user_id
                     LEFT JOIN dreams_statuses s ON d.status_id = s.id
@@ -3742,7 +3742,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                 cur.execute("""
                     SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                            u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
-                           u.telegram AS user_telegram, u.vk AS user_vk, u.phone AS user_phone
+                           u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                     FROM dreams d
                     JOIN users u ON u.id = d.user_id
                     WHERE COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed')
@@ -3872,7 +3872,8 @@ def get_dream_contact(dream_id: int, request: Request):
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("""
-                SELECT u.name, u.surname, u.city, u.telegram, u.vk, u.phone
+                SELECT u.name, u.surname, u.city, u.telegram, u.vk,
+                       CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS phone
                 FROM dreams d JOIN users u ON u.id = d.user_id
                 WHERE d.id = %s AND COALESCE(d.is_public, true) = true
             """, (dream_id,))
@@ -6843,18 +6844,23 @@ def roadmap_delete(item_id: int):
         _return_conn(conn)
 
 # --- Админ API (схема БД: name, surname) ---
+def _resident_visible_phone(row, signed_in):
+    return row["phone"] if signed_in and row["phone_visible"] == "true" else None
+
+
 @app.get("/admin/users")
-def admin_list_users():
+def admin_list_users(request: Request):
+    signed_in = _session_user_id(request, required=False) is not None
     conn = None
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("SELECT id, name, surname, phone, city, created_at FROM users ORDER BY id")
+            cur.execute("SELECT id, name, surname, phone, city, created_at, to_jsonb(users)->>'phone_visible' AS phone_visible FROM users ORDER BY id")
             rows = cur.fetchall()
             return [{
                 "id": r["id"],
                 "full_name": _full_name(r),
-                "phone": r["phone"],
+                "phone": _resident_visible_phone(r, signed_in),
                 "city": r["city"],
                 "created_at": r["created_at"].isoformat() if r.get("created_at") else None,
             } for r in rows]
@@ -6862,19 +6868,20 @@ def admin_list_users():
         _return_conn(conn)
 
 @app.get("/admin/users/{user_id}")
-def admin_get_user(user_id: int):
+def admin_get_user(user_id: int, request: Request):
+    signed_in = _session_user_id(request, required=False) is not None
     conn = None
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("SELECT id, name, surname, phone, city, created_at FROM users WHERE id = %s", (user_id,))
+            cur.execute("SELECT id, name, surname, phone, city, created_at, to_jsonb(users)->>'phone_visible' AS phone_visible FROM users WHERE id = %s", (user_id,))
             row = cur.fetchone()
             if row is None:
                 raise HTTPException(status_code=404, detail="Пользователь не найден")
             return {
                 "id": row["id"],
                 "full_name": _full_name(row),
-                "phone": row["phone"],
+                "phone": _resident_visible_phone(row, signed_in),
                 "city": row["city"],
                 "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
             }
@@ -6904,7 +6911,8 @@ def admin_create_user(user: UserCreate):
         _return_conn(conn)
 
 @app.put("/admin/users/{user_id}")
-def admin_update_user(user_id: int, user: UserUpdate):
+def admin_update_user(user_id: int, user: UserUpdate, request: Request):
+    signed_in = _session_user_id(request, required=False) is not None
     conn = None
     try:
         conn = get_db_connection()
@@ -6920,11 +6928,12 @@ def admin_update_user(user_id: int, user: UserUpdate):
             password_hash = bcrypt.hash(_bcrypt_password(user.password)) if user.password else row["password_hash"]
             cur.execute("""
                 UPDATE users SET name = %s, surname = %s, phone = %s, city = %s, password_hash = %s
-                WHERE id = %s RETURNING id, name, surname, phone, city
+                WHERE id = %s RETURNING id, name, surname, phone, city,
+                    to_jsonb(users)->>'phone_visible' AS phone_visible
             """, (name, surname, phone, city, password_hash, user_id))
             updated = cur.fetchone()
             conn.commit()
-            return {"id": updated["id"], "full_name": _full_name(updated), "phone": updated["phone"], "city": updated["city"]}
+            return {"id": updated["id"], "full_name": _full_name(updated), "phone": _resident_visible_phone(updated, signed_in), "city": updated["city"]}
     except psycopg2.IntegrityError:
         conn.rollback()
         raise HTTPException(status_code=400, detail="Телефон уже занят")
