@@ -9,6 +9,7 @@
     var prevOverflow = '';
 
     var ICONS = {
+        phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.2 3.8c.4-.4 1-.5 1.5-.2l2.1 1.3c.5.3.7.9.5 1.4l-.8 2.1c-.2.5-.1 1 .3 1.4l2.4 2.4c.4.4.9.5 1.4.3l2.1-.8c.5-.2 1.1 0 1.4.5l1.3 2.1c.3.5.2 1.1-.2 1.5l-1.3 1.3c-.5.5-1.2.7-1.9.5-2.3-.6-4.7-2.2-6.8-4.3S5.3 9.2 4.7 6.9c-.2-.7 0-1.4.5-1.9L7.2 3.8z"/></svg>',
         crown: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4.2 16.8 5.6 9.2l3.7 3.2L12 6.5l2.7 5.9 3.7-3.2 1.4 7.6H4.2z"/><path fill="#fff" d="M5 18.2h14v1.6H5z"/></svg>',
         pin: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s6-5.2 6-10.2A6 6 0 0 0 6 10.8C6 15.8 12 21 12 21z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10.5" r="2.2" stroke="currentColor" stroke-width="1.8"/></svg>',
         close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -31,6 +32,7 @@
     };
 
     var CONTACT_META = [
+        { key: 'phone', label: 'Телефон', icon: 'phone' },
         { key: 'telegram', label: 'Telegram', icon: 'telegram' },
         { key: 'max', label: 'MAX', icon: 'max' },
         { key: 'vk', label: 'ВКонтакте', icon: 'vk' },
@@ -117,6 +119,7 @@
         var filled = {};
         (publicContacts || []).forEach(function (c) {
             var key = (c && (c.channel || c.key)) || '';
+            if (key === 'contact_phone') key = 'phone';
             if (key === 'contact_max') key = 'max';
             if (key === 'contact_whatsapp') key = 'whatsapp';
             if (key) filled[key] = c;
@@ -196,12 +199,7 @@
         var avatarInner = data.avatar_url
             ? '<img alt="" src="' + esc(data.avatar_url) + '" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'), {className: \'irp-avatar-fallback\', textContent: \'' + esc(fullName.slice(0, 1)) + '\'}))">'
             : '<span class="irp-avatar-fallback" aria-hidden="true">' + esc(fullName.slice(0, 1)) + '</span>';
-        var crownBadge = isCreator
-            ? '<span class="irp-avatar-crown" aria-hidden="true">' + ICONS.crown + '</span>'
-            : '';
-        var statusHtml = isCreator
-            ? '<span class="irp-status-pill">' + esc(statusTitle) + '</span>'
-            : '<p class="irp-status-text">' + esc(statusTitle) + '</p>';
+        var statusBadge = '<span class="irp-avatar-status ' + (isCreator ? 'is-creator' : '') + '">' + esc(statusTitle) + '</span>';
         var city = (data.city || '').trim();
         var cityHtml = city
             ? '<p class="irp-city">' + ICONS.pin + '<span>' + esc(city) + '</span></p>'
@@ -218,10 +216,10 @@
         }
 
         var html = ''
-            + '<div class="irp-head"><div class="irp-avatar-wrap">' + avatarInner + crownBadge + '</div>'
+            + '<div class="irp-head"><div class="irp-avatar-wrap">' + avatarInner + statusBadge + '</div>'
             + '<div class="irp-head-text"><h2>' + esc(fullName) + '</h2>'
-            + '<div class="irp-status-row">' + statusHtml + contactsHtml(data.public_contacts) + '</div>'
-            + cityHtml + '</div></div>';
+            + '<div class="irp-head-bottom"><div class="irp-bottom-contacts">' + contactsHtml(data.public_contacts) + '</div>'
+            + cityHtml + '</div></div></div>';
 
         if (data.newcomer) {
             html += '<p class="irp-newcomer">Наш новый житель только осваивается на Острове, размышляет о своих мечтах и выбирает, какую исполнить первой</p>';
@@ -244,18 +242,15 @@
     }
 
     function fitProfileContacts() {
-        var row = bodyEl && bodyEl.querySelector('.irp-status-row');
+        var row = bodyEl && bodyEl.querySelector('.irp-bottom-contacts');
         if (!row) return;
-        var status = row.querySelector('.irp-status-pill, .irp-status-text');
         var icons = row.querySelectorAll('.irp-contact');
         var n = icons.length;
         row.style.setProperty('--irp-hit', '44px');
         row.style.setProperty('--irp-glyph', '24px');
-        if (!status || !n) return;
+        if (!n) return;
         var rowWidth = row.clientWidth;
-        var statusWidth = Math.ceil(status.getBoundingClientRect().width);
-        var gap = 6;
-        var free = rowWidth - statusWidth - gap;
+        var free = rowWidth;
         if (free >= n * 44) return;
         var hit = Math.max(1, Math.floor(free / n));
         var glyph = Math.min(24, hit);

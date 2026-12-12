@@ -56,9 +56,10 @@
 }
 
 .irp-head {
-    display: flex;
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
     gap: 12px;
-    align-items: flex-start;
+    align-items: stretch;
     min-height: 72px;
     margin: 0 0 12px;
     padding-right: 28px;
@@ -101,8 +102,38 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 .irp-avatar-crown svg { width: 12px; height: 12px; display: block; }
+.irp-avatar-status {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translate(-50%, 50%);
+    max-width: 72px;
+    padding: 2px 5px;
+    border: 1px solid #D1D5DB;
+    border-radius: 999px;
+    background: #FFFFFF;
+    color: #6B7280;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    z-index: 1;
+}
+.irp-avatar-status.is-creator {
+    border-color: var(--island-mark, #FF6D00);
+    color: var(--island-mark, #FF6D00);
+}
 
-.irp-head-text { min-width: 0; flex: 1; padding-top: 2px; }
+.irp-head-text {
+    min-width: 0;
+    min-height: 72px;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    padding-top: 2px;
+}
 .irp-head-text h2 {
     margin: 0;
     font-size: 18px;
@@ -138,14 +169,31 @@
     color: #6B7280;
     font-weight: 600;
 }
+.irp-head-bottom {
+    min-width: 0;
+    align-self: end;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+}
+.irp-bottom-contacts {
+    min-width: 0;
+    overflow: hidden;
+}
 .irp-city {
     display: flex;
     align-items: center;
     gap: 4px;
-    margin: 6px 0 0;
+    margin: 0;
     color: #6B7280;
     font-size: 13px;
     line-height: 1.3;
+    justify-content: flex-end;
+    max-width: 42%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .irp-city svg {
     width: 14px;
@@ -191,11 +239,22 @@
 .irp-contact.is-vk { color: #0077FF; }
 .irp-contact.is-whatsapp { color: #25D366; }
 .irp-contact.is-email { color: #90A4AE; }
+.irp-contact.is-phone { color: #546E7A; }
 .irp-contact.is-link {
     cursor: pointer;
 }
 .irp-contact:not(.is-link) {
     opacity: 0.92;
+}
+
+@media (max-width: 360px) {
+    .irp-scroll { padding-left: 16px; padding-right: 16px; }
+    .irp-head { grid-template-columns: 64px minmax(0, 1fr); gap: 8px; }
+    .irp-avatar-wrap,
+    .irp-avatar-wrap img,
+    .irp-avatar-fallback { width: 64px; height: 64px; }
+    .irp-head-text { min-height: 64px; }
+    .irp-avatar-status { max-width: 64px; }
 }
 
 .irp-stack {
