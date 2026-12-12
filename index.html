@@ -1051,7 +1051,7 @@
             --header-pair-row-height: 32px;
             display: grid;
             grid-template-columns: var(--header-avatar-size) 1fr;
-            grid-template-rows: var(--header-pair-row-height) var(--header-pair-row-height) auto;
+            grid-template-rows: var(--header-name-row-height, 36px) var(--header-icons-row-height, 36px) auto;
             column-gap: 12px;
             row-gap: 2px;
             padding-bottom: 8px;
@@ -1061,12 +1061,12 @@
         .app-header-avatar {
             position: relative;
             grid-column: 1;
-            grid-row: 1 / 3;
+            grid-row: 1 / 4;
             width: var(--header-avatar-size);
             min-width: var(--header-avatar-size);
-            height: var(--header-avatar-size);
-            min-height: var(--header-avatar-size);
-            align-self: center;
+            height: 100%;
+            min-height: 100%;
+            align-self: stretch;
             justify-self: center;
             border-radius: 50%;
             background: linear-gradient(145deg, #e8e8e8, #d0d0d0);
@@ -1083,6 +1083,39 @@
         }
         .app-header-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
         .app-header-avatar .avatar-placeholder-camera { font-size: 22px; color: #999; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+        /* Статус на аватарке (Творец мечты / Островитянин) */
+        .app-header-status {
+            position: absolute;
+            bottom: -2px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #fff;
+            border: 2px solid #fff;
+            border-radius: 12px;
+            padding: 2px 8px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #333;
+            white-space: nowrap;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            z-index: 10;
+        }
+        .app-header-status.is-creator { background: linear-gradient(135deg, #ffe066, #ffd54f); color: #7b5b00; }
+        .app-header-status.is-resident { background: linear-gradient(135deg, #a5d6a7, #81c784); color: #1b5e20; }
+
+        /* Иконки связи + город */
+        .app-header-icons-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: nowrap;
+            min-width: 0;
+        }
+        .app-header-icons { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+        .app-header-icon { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 14px; opacity: 0.7; color: #444; flex-shrink: 0; }
+        .app-header-icon.has-value { opacity: 1; color: #4CAF50; }
+        .app-header-city { margin-left: auto; font-size: 12px; color: #666; white-space: nowrap; flex-shrink: 0; }
+
         .app-header-top {
             grid-column: 2;
             grid-row: 1 / 3;
@@ -1102,7 +1135,22 @@
             min-width: 0;
             z-index: 1;
         }
+        .app-header-icons-row {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: nowrap;
+            min-width: 0;
+            z-index: 1;
+            padding-top: 4px;
+        }
         .app-header-name { font-family: 'kudryashevheadline', 'Kudryashev Headline', serif; font-size: 1.35em; font-weight: 600; color: #222; letter-spacing: 0.02em; line-height: 1.3; min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* Crash test: name row takes top half, icons row takes bottom half */
+        .app-header-top { grid-template-rows: 1fr 1fr; }
         .app-header-name-text { display: inline-block; white-space: nowrap; }
         .app-header-name.is-marquee { text-overflow: clip; }
         .app-header-name.is-marquee .app-header-name-text { animation: header-name-marquee var(--marquee-duration, 6s) ease-in-out infinite; }
@@ -1979,7 +2027,7 @@
         /* Иначе 200px перебивает .step-unified-inner .step-title-wrap { min-width: 0 } — центр наезжает на ✓ − при узкой строке. */
         .step-item-plain.step-unified-line .step-title-wrap { min-width: 0; }
         .step-item-plain .step-title-text { cursor: pointer; }
-        .step-item-plain .step-restore { font-size: 12px; color: #2196F3; cursor: pointer; flex: 0 0 auto; width: auto; align-self: center; }
+        .step-item-plain .step-restore { font-size: 12px; color: #2196F3; cursor: pointer; flex: 0 0 auto; width: auto; align-self: stretch; }
         .step-series-quality { display: inline-block; margin-right: 6px; font-size: 13px; vertical-align: middle; }
         .step-series-range { display: inline-block; margin-left: 8px; font-size: 11px; color: #607d8b; background: #edf4fa; border: 1px solid #d8e4ef; border-radius: 12px; padding: 1px 7px; vertical-align: middle; }
         .step-series-count { display: inline-block; margin-left: 6px; font-size: 11px; color: #546e7a; }
