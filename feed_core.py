@@ -262,7 +262,7 @@ def day_offer(cur, user_id: int, day=None) -> dict:
     }
 
 
-def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comments=False) -> dict:
+def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comments=False, photo=None) -> dict:
     if not real_publish_enabled():
         return {"ok": False, "reason": "not_launched"}
     day = day or moscow_today()
@@ -274,6 +274,8 @@ def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comm
         return {"ok": True, "already": True, "status": existing["status"]}
     if not day_is_explicit(groups):
         return {"ok": False, "reason": "unmarked_steps"}
+    if publish and photo:
+        _fulfillment_core().decode_fulfillment_photo(photo)
     status = "published" if publish else "declined"
     payload_groups = with_island_activity(cur, user_id, groups, day) if publish else groups
     payload = {"dreams": payload_groups}
@@ -301,6 +303,14 @@ def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comm
             cur.execute('SELECT image_url FROM dreams WHERE id=%s',(group['id'],))
             source=cur.fetchone()
             if source: _fulfillment_core().snapshot_photo(cur,row['id'],group['id'],source['image_url'])
+        if photo:
+            photo_url = _fulfillment_core().snapshot_day_photo(cur, row['id'], photo)
+            if photo_url:
+                cur.execute('SELECT payload FROM feed_posts WHERE id=%s', (row['id'],))
+                saved = cur.fetchone() or {}
+                payload = dict(saved.get('payload') or payload)
+                payload['photo_url'] = photo_url
+                cur.execute('UPDATE feed_posts SET payload=%s WHERE id=%s', (Json(payload), row['id']))
     return {"ok": True, "already": False, "status": row["status"], "id": row["id"]}
 
 

@@ -387,12 +387,16 @@ function formatShowcasePrice(price) {
                 var dreams = '<div class="feed-stat">' + demoIcon('flag') + '<div><b>' + escapeHtml(String(payload.dreams)) + '</b> мечт <span class="feed-up">' + escapeHtml(demoSigned(payload.dreams_delta)) + '</span></div></div>';
                 return '<div class="feed-slide">' + demoHero(payload.title || 'Сегодня Остров стал больше', 'Наше сообщество растёт. Спасибо, что вы здесь.', '', demo) + '<div class="feed-body feed-body-scroll"><div class="feed-stats">' + people + dreams + '</div></div></div>';
             }
-            var slides = (payload.dreams || []).map(function(dream) {
+            var slides = [];
+            if (post.type === 'day' && payload.photo_url) {
+                slides.push('<div class="feed-slide feed-day-photo"><div class="feed-hero is-whole"><img class="feed-hero-img" alt="" src="' + escapeHtml(payload.photo_url) + '"></div></div>');
+            }
+            slides = slides.concat((payload.dreams || []).map(function(dream) {
                 var steps = dream.steps || [];
                 var done = steps.filter(function(step) { return feedStepState(step) === 'done'; }).length;
                 var rows = steps.map(function(step) { return demoStepRow(step.title, feedStepState(step), '', step.comment); }).join('');
                 return '<div class="feed-slide">' + demoHero(dream.title || 'Мечта', '', demoPhoto(dream), demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + done + ' из ' + steps.length + ' выполнено</span></div>' + demoBar(done, steps.length) + islandActivityLine(dream) + '<div class="feed-steps">' + rows + '</div></div></div>';
-            });
+            }));
             var summary = payload.summary;
             if (!summary || summary.total == null) {
                 var total = 0;

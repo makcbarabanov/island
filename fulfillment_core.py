@@ -213,6 +213,30 @@ def snapshot_uploaded_photo(cur, post_id, dream_id, data_url):
     return f'/feed/posts/{post_id}/photos/{dream_id}'
 
 
+def snapshot_day_photo(cur, post_id, data_url):
+    """Store the single optional photo of a published day post."""
+    decoded = decode_fulfillment_photo(data_url)
+    if not decoded:
+        return None
+    content, ext = decoded
+    digest = hashlib.sha256(content).hexdigest()
+    relative = f'feed/{digest}{ext}'
+    target = ROOT / 'private_media' / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    created = False
+    try:
+        if not target.exists():
+            target.write_bytes(content)
+            created = True
+        cur.execute('''UPDATE feed_posts SET media_snapshot=jsonb_set(media_snapshot,ARRAY[%s],to_jsonb(%s::text))
+                       WHERE id=%s''', ('day_photo', relative, post_id))
+    except Exception:
+        if created:
+            target.unlink(missing_ok=True)
+        raise
+    return f'/feed/posts/{post_id}/day-photo'
+
+
 def publication_day(cur):
     cur.execute("SELECT (clock_timestamp() AT TIME ZONE 'Europe/Moscow')::date AS day")
     return cur.fetchone()['day']

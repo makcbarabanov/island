@@ -681,6 +681,7 @@ class FeedDayBody(BaseModel):
     publish: bool
     day: Optional[date] = None
     include_diary_comments: bool = False
+    photo: Optional[str] = None
 
 class FeedAchievementBody(BaseModel):
     dream_id: int
@@ -1899,6 +1900,23 @@ def _public_image_file(request: Request, view: str, path: Optional[str] = None):
                     cache = "private, no-store, max-age=0"
                 source = _dream_photo_file(dream.get("image_url"))
                 if source is None or not source.is_file():
+                    return None
+        elif path.startswith("/feed/posts/") and path.endswith("/day-photo"):
+            parts = path.strip("/").split("/")
+            if len(parts) != 4 or not parts[2].isdigit():
+                return None
+            post_id = int(parts[2])
+            conn = get_db_connection()
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """SELECT media_snapshot FROM feed_posts
+                       WHERE id = %s AND status = 'published' AND post_type = 'day'""",
+                    (post_id,),
+                )
+                row = cur.fetchone()
+                relative = ((row or {}).get("media_snapshot") or {}).get("day_photo", "")
+                source = (PRIVATE_MEDIA_DIR / relative).resolve()
+                if not relative.startswith("feed/") or not source.is_relative_to(PRIVATE_MEDIA_DIR.resolve()) or not source.is_file():
                     return None
         elif path.startswith("/feed/posts/") and "/photos/" in path:
             parts = path.strip("/").split("/")
@@ -4811,7 +4829,8 @@ def feed_day_decide(body: FeedDayBody, request: Request):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             ensure_feed_posts(cur)
             result = decide_day(cur, actor_id, bool(body.publish), day,
-                                include_diary_comments=body.include_diary_comments)
+                                include_diary_comments=body.include_diary_comments,
+                                photo=body.photo if body.publish else None)
             if result.get("reason") == "not_launched":
                 conn.rollback()
                 raise HTTPException(status_code=403, detail="Публикации ленты ещё не запущены")
@@ -4965,6 +4984,26 @@ def retained_post_photo(post_id: int, dream_id: int):
                 raise HTTPException(404,'Изображение не найдено')
             cache = "private, max-age=120" if row["is_public"] is True else "private, no-store"
             return FileResponse(path, headers={"Cache-Control": cache})
+    finally:
+        _return_conn(conn)
+
+
+@app.get('/feed/posts/{post_id}/day-photo', response_class=FileResponse)
+def retained_day_photo(post_id: int):
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """SELECT media_snapshot FROM feed_posts
+                   WHERE id = %s AND status = 'published' AND post_type = 'day'""",
+                (post_id,),
+            )
+            row = cur.fetchone()
+            relative = ((row or {}).get("media_snapshot") or {}).get("day_photo", "")
+            path = (PRIVATE_MEDIA_DIR / relative).resolve()
+            if not relative.startswith("feed/") or not path.is_relative_to(PRIVATE_MEDIA_DIR.resolve()) or not path.is_file():
+                raise HTTPException(404, "Изображение не найдено")
+            return FileResponse(path, headers={"Cache-Control": "private, max-age=120"})
     finally:
         _return_conn(conn)
 

@@ -39,6 +39,7 @@
         .feed-hero { position: relative; flex: 0 0 54%; min-height: 0; border-radius: 22px; overflow: hidden; background: linear-gradient(180deg, #f3c98a 0%, #d4844d 42%, #243044 100%); }
         .feed-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
         .feed-hero.is-whole .feed-hero-img { object-fit: contain; object-position: center center; }
+        .feed-day-photo .feed-hero { flex: 1 1 auto; height: auto; }
         .feed-hero.is-whole .feed-hero-shade { display: none; }
         .feed-welcome-text { margin: 0; white-space: pre-wrap; color: #17211c; font-size: 15px; line-height: 1.45; }
         .feed-hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 38%, rgba(12, 18, 16, .78) 100%); }
