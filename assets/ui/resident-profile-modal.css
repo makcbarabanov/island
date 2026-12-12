@@ -131,7 +131,7 @@
     min-width: 0;
     min-height: 72px;
     display: grid;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     padding-top: 2px;
 }
 .irp-head-text h2 {
@@ -180,6 +180,7 @@
 .irp-bottom-contacts {
     min-width: 0;
     overflow: visible;
+    align-self: end;
 }
 .irp-city {
     display: flex;
@@ -190,7 +191,7 @@
     font-size: 13px;
     line-height: 1.3;
     justify-content: flex-end;
-    max-width: none;
+    max-width: 100%;
     white-space: nowrap;
     overflow: visible;
 }
@@ -210,16 +211,17 @@
 
 /* Контакты справа от статуса: знак 24, зона нажатия 44, без плиток */
 .irp-contacts {
-    display: flex;
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     align-items: center;
+    width: 100%;
     gap: 0;
     margin: 0;
     min-width: 0;
 }
 .irp-contact {
-    width: var(--irp-hit, 44px);
-    height: var(--irp-hit, 44px);
+    width: 100%;
+    height: 44px;
     background: transparent;
     box-shadow: none;
     border-radius: 0;

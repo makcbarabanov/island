@@ -124,15 +124,15 @@
             if (key === 'contact_whatsapp') key = 'whatsapp';
             if (key) filled[key] = c;
         });
-        /* Краш-тест шапки: показываем весь утверждённый набор иконок.
-           Для отсутствующих каналов это только визуальный placeholder — данные не меняются. */
-        var items = CONTACT_META;
+        var items = CONTACT_META.filter(function (meta) { return filled[meta.key]; });
+        if (!items.length) return '';
         return '<div class="irp-contacts" role="list">' + items.map(function (meta) {
             var c = filled[meta.key] || {};
             var href = c.url || c.href || '';
             var icon = ICONS[meta.icon] || ICONS.email;
             if (href) {
-                return '<a class="irp-contact is-' + esc(meta.key) + ' is-link" role="listitem" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(meta.label) + '">' + icon + '</a>';
+                var external = /^(https?:)?\/\//i.test(href);
+                return '<a class="irp-contact is-' + esc(meta.key) + ' is-link" role="listitem" href="' + esc(href) + '"' + (external ? ' target="_blank" rel="noopener noreferrer"' : '') + ' aria-label="' + esc(meta.label) + '">' + icon + '</a>';
             }
             return '<span class="irp-contact is-' + esc(meta.key) + '" role="listitem" aria-label="' + esc(meta.label) + '">' + icon + '</span>';
         }).join('') + '</div>';
@@ -219,8 +219,8 @@
         var html = ''
             + '<div class="irp-head"><div class="irp-avatar-wrap">' + avatarInner + statusBadge + '</div>'
             + '<div class="irp-head-text"><h2>' + esc(fullName) + '</h2>'
-            + '<div class="irp-head-bottom"><div class="irp-bottom-contacts">' + contactsHtml(data.public_contacts) + '</div>'
-            + cityHtml + '</div></div></div>';
+            + cityHtml
+            + '<div class="irp-bottom-contacts">' + contactsHtml(data.public_contacts) + '</div></div></div>';
 
         if (data.newcomer) {
             html += '<p class="irp-newcomer">Наш новый житель только осваивается на Острове, размышляет о своих мечтах и выбирает, какую исполнить первой</p>';

@@ -262,6 +262,38 @@ def _filled(value):
     return bool(str(value or "").strip())
 
 
+def _public_contact_url(channel, value):
+    """Return a safe action URL without exposing the stored contact value."""
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    if channel == "phone":
+        digits = "".join(ch for ch in raw if ch.isdigit())
+        if len(digits) == 10:
+            digits = "7" + digits
+        elif len(digits) == 11 and digits.startswith("8"):
+            digits = "7" + digits[1:]
+        return "tel:+" + digits if 7 <= len(digits) <= 15 else None
+    if channel == "email":
+        return "mailto:" + raw
+    if raw.startswith(("https://", "http://")):
+        return raw
+    if channel == "telegram":
+        return "https://t.me/" + raw.lstrip("@/")
+    if channel == "max":
+        return "https://max.ru/" + raw.lstrip("@/")
+    if channel == "vk":
+        return "https://vk.com/" + raw.lstrip("@/")
+    if channel == "whatsapp":
+        digits = "".join(ch for ch in raw if ch.isdigit())
+        if len(digits) == 10:
+            digits = "7" + digits
+        elif len(digits) == 11 and digits.startswith("8"):
+            digits = "7" + digits[1:]
+        return "https://wa.me/" + digits if digits else None
+    return None
+
+
 def phone_visible_for_residents(cur, user_id):
     """Телефон виден другим жителям только при явном разрешении. Нет колонки — скрыт."""
     try:
@@ -322,10 +354,10 @@ def public_contact_channels(cur, user_id):
     for channel, field in mapping:
         value = row.get(field) if isinstance(row, dict) else None
         if _filled(value):
-            channels.append({"channel": channel})
+            channels.append({"channel": channel, "url": _public_contact_url(channel, value)})
     phone_allowed = isinstance(row, dict) and row.get("phone_visible") is True
     if phone_allowed and _filled(row.get("phone")):
-        channels.append({"channel": "phone"})
+        channels.append({"channel": "phone", "url": _public_contact_url("phone", row.get("phone"))})
     return channels
 
 
