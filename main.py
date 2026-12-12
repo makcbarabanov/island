@@ -2114,6 +2114,35 @@ def temp_page():
     """Временный визуальный полигон UX (локальный)."""
     return FileResponse(Path(__file__).parent / "temp.html")
 
+def _normalize_account_phone(value):
+    raw = (value or "").strip()
+    if not re.fullmatch(r"\+?[0-9\s().-]+", raw):
+        return None
+    digits = re.sub(r"[^0-9]", "", raw)
+    # The older country selector can send an extra "7" for Kazakhstan.
+    if raw.startswith("+7-7") and len(digits) == 12:
+        digits = "7" + digits[2:]
+    if raw.startswith("+"):
+        return "+" + digits if 7 <= len(digits) <= 15 else None
+    if len(digits) == 10:
+        return "+7" + digits
+    if len(digits) == 11 and digits.startswith(("7", "8")):
+        return "+7" + digits[1:]
+    return None
+
+
+def _phone_login_identifiers(value):
+    identifiers = [value]
+    canonical = _normalize_account_phone(value)
+    if canonical:
+        identifiers.append(canonical)
+        if canonical.startswith("+7") and len(canonical) == 12:
+            identifiers.append("8" + canonical[2:])
+            if canonical.startswith(("+76", "+77")):
+                identifiers.append("+7-7" + canonical[2:])
+    return list(dict.fromkeys(identifiers))
+
+
 # --- Эндпоинт 1: АВТОРИЗАЦИЯ ---
 @app.post("/login")
 def login_user(user_login: UserLogin, response: Response):
@@ -2125,20 +2154,20 @@ def login_user(user_login: UserLogin, response: Response):
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            phone_alt = ("+7" + user_login.phone[1:]) if user_login.phone.startswith("8") and len(user_login.phone) >= 11 else user_login.phone
+            identifiers = _phone_login_identifiers(user_login.phone)
             try:
                 cur.execute("""
                     SELECT id, name, surname, city, phone, password_hash, avatar_path, buddy_id, buddy_trust, telegram, vk, gender
                     FROM users
-                    WHERE phone = %s OR phone = %s
-                """, (user_login.phone, phone_alt))
+                    WHERE phone = ANY(%s) ORDER BY array_position(%s, phone) LIMIT 1
+                """, (identifiers, identifiers))
             except psycopg2.ProgrammingError:
                 conn.rollback()
                 cur.execute("""
                     SELECT id, name, surname, city, phone, password_hash, avatar_path, buddy_id, buddy_trust, telegram, vk
                     FROM users
-                    WHERE phone = %s OR phone = %s
-                """, (user_login.phone, phone_alt))
+                    WHERE phone = ANY(%s) ORDER BY array_position(%s, phone) LIMIT 1
+                """, (identifiers, identifiers))
             user_data = cur.fetchone()
 
             if user_data is None:
