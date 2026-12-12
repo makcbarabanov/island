@@ -179,7 +179,7 @@
 }
 .irp-bottom-contacts {
     min-width: 0;
-    overflow: hidden;
+    overflow: visible;
 }
 .irp-city {
     display: flex;
@@ -190,10 +190,9 @@
     font-size: 13px;
     line-height: 1.3;
     justify-content: flex-end;
-    max-width: 42%;
+    max-width: none;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
 }
 .irp-city svg {
     width: 14px;
@@ -245,16 +244,6 @@
 }
 .irp-contact:not(.is-link) {
     opacity: 0.92;
-}
-
-@media (max-width: 360px) {
-    .irp-scroll { padding-left: 16px; padding-right: 16px; }
-    .irp-head { grid-template-columns: 64px minmax(0, 1fr); gap: 8px; }
-    .irp-avatar-wrap,
-    .irp-avatar-wrap img,
-    .irp-avatar-fallback { width: 64px; height: 64px; }
-    .irp-head-text { min-height: 64px; }
-    .irp-avatar-status { max-width: 64px; }
 }
 
 .irp-stack {

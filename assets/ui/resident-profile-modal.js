@@ -124,8 +124,9 @@
             if (key === 'contact_whatsapp') key = 'whatsapp';
             if (key) filled[key] = c;
         });
-        var items = CONTACT_META.filter(function (meta) { return filled[meta.key]; });
-        if (!items.length) return '';
+        /* Краш-тест шапки: показываем весь утверждённый набор иконок.
+           Для отсутствующих каналов это только визуальный placeholder — данные не меняются. */
+        var items = CONTACT_META;
         return '<div class="irp-contacts" role="list">' + items.map(function (meta) {
             var c = filled[meta.key] || {};
             var href = c.url || c.href || '';
@@ -249,13 +250,8 @@
         row.style.setProperty('--irp-hit', '44px');
         row.style.setProperty('--irp-glyph', '24px');
         if (!n) return;
-        var rowWidth = row.clientWidth;
-        var free = rowWidth;
-        if (free >= n * 44) return;
-        var hit = Math.max(1, Math.floor(free / n));
-        var glyph = Math.min(24, hit);
-        row.style.setProperty('--irp-hit', hit + 'px');
-        row.style.setProperty('--irp-glyph', glyph + 'px');
+        /* Иконки остаются исходного размера 24 CSS px; наложение на узких экранах
+           является частью согласованного краш-теста. */
     }
 
     function renderInvite() {
