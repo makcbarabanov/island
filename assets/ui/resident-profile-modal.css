@@ -113,35 +113,30 @@
 }
 .irp-status-row {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 0 2px;
+    gap: 6px;
     margin: 6px 0 0;
     min-width: 0;
 }
-.irp-status-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin: 0;
-    padding: 3px 8px 3px 5px;
-    border-radius: 999px;
-    background: var(--island-mark, #FF6D00);
-    color: #fff;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.2;
-    max-width: 100%;
-    white-space: normal;
-}
-.irp-status-pill svg { width: 12px; height: 12px; display: block; flex-shrink: 0; }
+.irp-status-pill,
 .irp-status-text {
     margin: 0;
+    padding: 0;
+    background: none;
+    border-radius: 0;
     font-size: 12px;
-    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+.irp-status-pill {
+    color: var(--island-mark, #FF6D00);
+    font-weight: 700;
+}
+.irp-status-text {
     color: #6B7280;
-    line-height: 1.3;
-    max-width: 100%;
+    font-weight: 600;
 }
 .irp-city {
     display: flex;
@@ -169,16 +164,15 @@
 /* Контакты справа от статуса: знак 24, зона нажатия 44, без плиток */
 .irp-contacts {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 0;
     margin: 0;
     min-width: 0;
-    max-width: 100%;
 }
 .irp-contact {
-    width: 44px;
-    height: 44px;
+    width: var(--irp-hit, 44px);
+    height: var(--irp-hit, 44px);
     background: transparent;
     box-shadow: none;
     border-radius: 0;
@@ -191,7 +185,7 @@
     padding: 0;
     cursor: default;
 }
-.irp-contact svg { width: 24px; height: 24px; display: block; }
+.irp-contact svg { width: var(--irp-glyph, 24px); height: var(--irp-glyph, 24px); display: block; }
 .irp-contact.is-telegram { color: #2AABEE; }
 .irp-contact.is-max { color: #7B61FF; }
 .irp-contact.is-vk { color: #0077FF; }

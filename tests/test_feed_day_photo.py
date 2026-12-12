@@ -43,8 +43,13 @@ def test_gate_still_blocks_day_photo(monkeypatch):
 
 def test_posting_window_offers_one_photo_slot():
     html = open(os.path.join(os.path.dirname(__file__), "..", "index.html"), encoding="utf-8").read()
-    assert 'id="feed-post-photo"' in html
-    assert "Добавить фото" in html
-    assert 'id="feed-post-photo-replace"' in html
-    assert 'id="feed-post-photo-remove"' in html
-    assert "multiple" not in html[html.find('id="feed-post-photo-input"'):html.find('id="feed-post-photo-input"') + 180]
+    start = html.find('id="modal-feed-post"')
+    modal = html[start:html.find('id="modal-archive-dream"', start)]
+    assert 'id="feed-post-photo"' in modal
+    assert "Добавить фото" in modal
+    assert 'id="feed-post-photo-preview"' in modal
+    assert 'id="feed-post-photo-remove"' in modal
+    assert 'id="feed-post-photo-replace"' not in modal
+    assert ">Заменить<" not in modal
+    assert ">Удалить<" not in modal
+    assert "multiple" not in modal[modal.find('id="feed-post-photo-input"'):modal.find('id="feed-post-photo-input"') + 180]

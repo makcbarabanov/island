@@ -1250,16 +1250,18 @@
         #modal-feed-post .modal-actions button { width: 100%; min-height: 48px; margin: 0; border-radius: 14px; font-size: 18px; }
         #modal-feed-post #feed-post-no { background: #fff; color: #4e5652; border: 1px solid #d5d5d5; box-shadow: none; }
         #modal-feed-post .modal { max-height: calc(100dvh - 16px); overflow-y: auto; }
-        #modal-feed-post .feed-post-photo { margin: 0 0 14px; }
+        #modal-feed-post .feed-post-photo { margin: 0 0 14px; display: flex; flex-direction: column; align-items: center; }
         #modal-feed-post .feed-post-photo[hidden] { display: none; }
-        #modal-feed-post .feed-post-photo-add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin: 0; padding: 8px 12px; border: 1px solid #d7e3d8; border-radius: 14px; background: rgba(255,255,255,.9); color: #2e7d32; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: none; }
-        #modal-feed-post .feed-post-photo-add svg { width: 22px; height: 22px; flex: none; }
-        #modal-feed-post .feed-post-photo-preview.hidden, #modal-feed-post .feed-post-photo-add.hidden { display: none; }
-        #modal-feed-post .feed-post-photo-preview img { display: block; width: 100%; height: 96px; object-fit: cover; border-radius: 14px; background: #f4f6f4; }
-        #modal-feed-post .feed-post-photo-tools { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
-        #modal-feed-post .feed-post-photo-tools button { width: auto; min-height: 36px; margin: 0; padding: 6px 12px; border-radius: 12px; font-size: 14px; font-weight: 700; box-shadow: none; }
-        #modal-feed-post #feed-post-photo-replace { background: #fff; color: #2e7d32; border: 1px solid #cfe0d1; }
-        #modal-feed-post #feed-post-photo-remove { background: #fff; color: #c62828; border: 1px solid #efc9c9; }
+        #modal-feed-post .feed-post-photo-slot { position: relative; width: 112px; height: 112px; }
+        #modal-feed-post .feed-post-photo-add,
+        #modal-feed-post .feed-post-photo-preview { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 112px; height: 112px; margin: 0; padding: 0; border: 1px solid #dce1de; border-radius: 12px; background: #f1f3f2; color: #52635a; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; box-shadow: none; overflow: hidden; }
+        #modal-feed-post .feed-post-photo-add svg { width: 27px; height: 27px; }
+        #modal-feed-post .feed-post-photo-preview { border-color: transparent; background: #f1f3f2; }
+        #modal-feed-post .feed-post-photo-preview.hidden,
+        #modal-feed-post .feed-post-photo-add.hidden,
+        #modal-feed-post .feed-post-photo-remove.hidden { display: none; }
+        #modal-feed-post .feed-post-photo-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        #modal-feed-post .feed-post-photo-remove { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 34px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: rgba(255,255,255,.95); color: #c62828; font: inherit; font-size: 24px; line-height: 1; cursor: pointer; box-shadow: none; }
         #modal-feed-post .feed-post-photo-error { margin: 6px 0 0; color: #b42318; font-size: 13px; font-weight: 650; }
         #modal-feed-post .feed-post-photo-error[hidden] { display: none; }
         #modal-feed-post .feed-post-photo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -2528,7 +2530,7 @@
         }
     </style>
 <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=547">
-<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=546">
+<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=548">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
 <link rel="stylesheet" href="/assets/ui/contact-channels.css?v=542">
 </head>
@@ -3285,16 +3287,15 @@
                     <p class="feed-post-lead">Поделись своим движением к мечте с жителями Острова.</p>
                     <p class="feed-post-slogan">Мечты реальнее вместе!</p>
                     <div class="feed-post-photo" id="feed-post-photo" hidden>
-                        <button type="button" class="feed-post-photo-add" id="feed-post-photo-add">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.3"/></svg>
-                            <span>Добавить фото</span>
-                        </button>
-                        <div class="feed-post-photo-preview hidden" id="feed-post-photo-preview">
-                            <img alt="" id="feed-post-photo-img">
-                            <div class="feed-post-photo-tools">
-                                <button type="button" id="feed-post-photo-replace">Заменить</button>
-                                <button type="button" id="feed-post-photo-remove">Удалить</button>
-                            </div>
+                        <div class="feed-post-photo-slot">
+                            <button type="button" class="feed-post-photo-add" id="feed-post-photo-add">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.3"/></svg>
+                                <span>Добавить фото</span>
+                            </button>
+                            <button type="button" class="feed-post-photo-preview hidden" id="feed-post-photo-preview" aria-label="Заменить фото">
+                                <img alt="" id="feed-post-photo-img">
+                            </button>
+                            <button type="button" class="feed-post-photo-remove hidden" id="feed-post-photo-remove" aria-label="Удалить фото">×</button>
                         </div>
                         <input class="feed-post-photo-input" id="feed-post-photo-input" type="file" accept="image/jpeg,image/png,image/webp" tabindex="-1">
                         <p class="feed-post-photo-error" id="feed-post-photo-error" hidden></p>
@@ -3660,14 +3661,14 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">547</span>
+                    <span class="app-version" aria-hidden="true">548</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=547"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=546"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=548"></script>
     <script src="/assets/ui/contact-channels.js?v=542"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
@@ -14133,15 +14134,18 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         function syncFeedPostPhoto() {
             var add = document.getElementById('feed-post-photo-add');
             var preview = document.getElementById('feed-post-photo-preview');
+            var remove = document.getElementById('feed-post-photo-remove');
             var img = document.getElementById('feed-post-photo-img');
-            if (!add || !preview || !img) return;
+            if (!add || !preview || !remove || !img) return;
             if (feedPostPhoto) {
                 add.classList.add('hidden');
                 preview.classList.remove('hidden');
+                remove.classList.remove('hidden');
                 img.src = feedPostPhoto;
             } else {
                 add.classList.remove('hidden');
                 preview.classList.add('hidden');
+                remove.classList.add('hidden');
                 img.removeAttribute('src');
             }
         }
@@ -14231,12 +14235,16 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         if (feedYes) feedYes.addEventListener('click', function() { answerFeedPrompt(true); });
         if (feedNo) feedNo.addEventListener('click', function() { answerFeedPrompt(false); });
         var feedPhotoAdd = document.getElementById('feed-post-photo-add');
-        var feedPhotoReplace = document.getElementById('feed-post-photo-replace');
+        var feedPhotoPreview = document.getElementById('feed-post-photo-preview');
         var feedPhotoRemove = document.getElementById('feed-post-photo-remove');
         var feedPhotoInput = document.getElementById('feed-post-photo-input');
         if (feedPhotoAdd) feedPhotoAdd.addEventListener('click', openFeedPostPhotoPicker);
-        if (feedPhotoReplace) feedPhotoReplace.addEventListener('click', openFeedPostPhotoPicker);
-        if (feedPhotoRemove) feedPhotoRemove.addEventListener('click', function() { resetFeedPostPhoto(); });
+        if (feedPhotoPreview) feedPhotoPreview.addEventListener('click', openFeedPostPhotoPicker);
+        if (feedPhotoRemove) feedPhotoRemove.addEventListener('click', function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            resetFeedPostPhoto();
+        });
         if (feedPhotoInput) feedPhotoInput.addEventListener('change', function() {
             var file = feedPhotoInput.files && feedPhotoInput.files[0];
             if (!file) return;

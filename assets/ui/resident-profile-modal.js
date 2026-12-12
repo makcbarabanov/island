@@ -190,8 +190,8 @@
         var fullName = [data.name, data.surname].filter(Boolean).join(' ') || 'Житель Острова';
         var status = data.status || {};
         var statusCode = status.code || 'island_resident';
-        var statusTitle = status.title || 'Житель Острова';
         var isCreator = statusCode === 'dream_creator';
+        var statusTitle = isCreator ? (status.title || 'Творец мечты') : 'Островитянин';
 
         var avatarInner = data.avatar_url
             ? '<img alt="" src="' + esc(data.avatar_url) + '" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'), {className: \'irp-avatar-fallback\', textContent: \'' + esc(fullName.slice(0, 1)) + '\'}))">'
@@ -200,7 +200,7 @@
             ? '<span class="irp-avatar-crown" aria-hidden="true">' + ICONS.crown + '</span>'
             : '';
         var statusHtml = isCreator
-            ? '<span class="irp-status-pill">' + ICONS.crown + '<span>' + esc(statusTitle) + '</span></span>'
+            ? '<span class="irp-status-pill">' + esc(statusTitle) + '</span>'
             : '<p class="irp-status-text">' + esc(statusTitle) + '</p>';
         var city = (data.city || '').trim();
         var cityHtml = city
@@ -229,6 +229,8 @@
         html += '<div class="irp-stack">' + sections.map(accordionHtml).join('') + '</div>';
         html += '<div class="irp-ok-wrap"><button type="button" class="irp-ok" data-irp-close>Ок</button></div>';
         bodyEl.innerHTML = html;
+        fitProfileContacts();
+        requestAnimationFrame(fitProfileContacts);
 
         var currentCount = Number(counts.current || 0);
         if (currentCount >= 1 && currentCount <= 3) {
@@ -239,6 +241,26 @@
                 loadSection(first);
             }
         }
+    }
+
+    function fitProfileContacts() {
+        var row = bodyEl && bodyEl.querySelector('.irp-status-row');
+        if (!row) return;
+        var status = row.querySelector('.irp-status-pill, .irp-status-text');
+        var icons = row.querySelectorAll('.irp-contact');
+        var n = icons.length;
+        row.style.setProperty('--irp-hit', '44px');
+        row.style.setProperty('--irp-glyph', '24px');
+        if (!status || !n) return;
+        var rowWidth = row.clientWidth;
+        var statusWidth = Math.ceil(status.getBoundingClientRect().width);
+        var gap = 6;
+        var free = rowWidth - statusWidth - gap;
+        if (free >= n * 44) return;
+        var hit = Math.max(1, Math.floor(free / n));
+        var glyph = Math.min(24, hit);
+        row.style.setProperty('--irp-hit', hit + 'px');
+        row.style.setProperty('--irp-glyph', glyph + 'px');
     }
 
     function renderInvite() {
@@ -330,6 +352,10 @@
         if (!id) return;
         event.preventDefault();
         open(id);
+    });
+
+    window.addEventListener('resize', function () {
+        if (overlay && !overlay.hidden) fitProfileContacts();
     });
 
     root.IslandResidentProfile = {
