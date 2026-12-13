@@ -1,6 +1,7 @@
 """Публичный профиль жителя: только открытые данные и согласованные счётчики."""
 
 from datetime import date, datetime
+import re
 
 from fulfillment_core import CONFIRMED_HELP
 
@@ -292,6 +293,11 @@ def _public_contact_url(channel, value):
     if channel == "max":
         return "https://max.ru/" + raw.lstrip("@/")
     if channel == "vk":
+        # Values entered as vk.com/name (without a scheme) already contain
+        # the host. Do not prepend vk.com a second time.
+        hostless = re.sub(r"^https?://", "", raw, flags=re.I)
+        if re.match(r"^(?:m\.)?(?:vk\.com|vk\.ru)/", hostless, flags=re.I):
+            return "https://" + hostless
         return "https://vk.com/" + raw.lstrip("@/")
     if channel == "whatsapp":
         digits = "".join(ch for ch in raw if ch.isdigit())
