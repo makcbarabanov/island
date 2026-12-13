@@ -23,7 +23,7 @@ alwaysApply: true
    ```bash
    ssh makc@188.225.44.48 'cd /home/makc/Apps/island && ./scripts/release_disk_guard.sh cleanup --smoke-ok'
    ```
-   Если smoke не прошёл, эту очистку не делать. Guard не трогает volumes, build cache, контейнеры, PostgreSQL, медиа и резервные копии. `docker image prune -a` и `docker system prune` не использовать.
+   Если smoke не прошёл, эту очистку не делать. Guard проверяет отсутствие активных сборок и ограничивает BuildKit cache 512 MiB; volumes, контейнеры, PostgreSQL, медиа и резервные копии не трогает. `docker image prune`, `docker image prune -a` и `docker system prune` не использовать.
 6. **Отчёт** — коротко: коммит (`hash`), версия `.app-version`, smoke OK/нет.
 
 Откат на сохранённый образ, без новой сборки:

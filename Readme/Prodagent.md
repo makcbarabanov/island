@@ -54,7 +54,9 @@ curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/
 
 ### Контроль диска при релизе
 
-Если Продагент вынужден выполнить согласованный релизный цикл, после `git pull --ff-only origin main` запускается `./scripts/release_disk_guard.sh preflight`. Guard предупреждает при свободном месте менее 4 GiB, блокирует релиз менее 2 GiB и сохраняет текущий плюс два предыдущих проверенных образа (`rollback-1`, `rollback-2`). После успешного smoke запускается `./scripts/release_disk_guard.sh cleanup --smoke-ok`. Он удаляет только незащищённые образы `island-app` и отмеченные временные каталоги собственных сборок; volumes, cache, контейнеры, PostgreSQL, медиа и бэкапы не трогаются.
+Если Продагент вынужден выполнить согласованный релизный цикл, после `git pull --ff-only origin main` запускается `./scripts/release_disk_guard.sh preflight`. Guard предупреждает при свободном месте менее 4 GiB, блокирует релиз менее 2 GiB и сохраняет текущий плюс два предыдущих проверенных образа (`rollback-1`, `rollback-2`). После успешного smoke запускается `./scripts/release_disk_guard.sh cleanup --smoke-ok`; при активной сборке cleanup блокируется, BuildKit cache удерживается в пределах 512 MiB. Он удаляет только незащищённые образы `island-app` и отмеченные временные каталоги собственных сборок; volumes, контейнеры, PostgreSQL, медиа и бэкапы не трогаются.
+
+Для контрольного восстановления использовать `bash scripts/verify_restore_tmpfs.sh <dump>`: контейнер и tmpfs удаляются автоматически даже при ошибке, существующие volumes не меняются.
 
 ## Bootstrap Bloom (марафон Telegram)
 
