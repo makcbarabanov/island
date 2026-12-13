@@ -24,3 +24,14 @@ def test_feed_ui_has_two_independent_groups_and_help_context():
     assert "feed-reaction-group" in js
     assert "data-feed-help=\"dream\"" in js
     assert "data-feed-help=\"final\"" in js
+
+
+def test_day_post_actions_share_one_row_and_selected_label_is_synced():
+    js = Path("assets/ui/feed-cards.js").read_text(encoding="utf-8")
+    html = Path("index.html").read_text(encoding="utf-8")
+    assert "reactionActionRow(post, helpButton(dream))" in js
+    assert "feed-reactions-inline" in js
+    assert "var footerReactions = post.type === 'day' ? ''" in js
+    assert "data-reaction-group" in js
+    assert "syncFeedReactionGroup(button, optimistic)" in html
+    assert "other.open = false" in html

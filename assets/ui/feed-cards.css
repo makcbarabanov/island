@@ -108,6 +108,21 @@
         .feed-reactions button.is-mine { background: #149144; color: #fff; }
         .feed-reactions button.is-mine svg { color: #fff; }
         .feed-reactions button:hover { opacity: 1; }
+        .feed-reaction-group { position: relative; display: inline-block; min-width: 0; }
+        .feed-reaction-group-summary { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 36px; box-sizing: border-box; padding: 6px 4px; border: 0; border-radius: 999px; background: #e7f8ee; color: #173026; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; list-style: none; }
+        .feed-reaction-group-summary::-webkit-details-marker { display: none; }
+        .feed-reaction-group-summary.is-mine { background: #149144; color: #fff; }
+        .feed-reaction-group-summary.is-mine svg { color: #fff; }
+        .feed-reaction-group-summary svg { width: 13px; height: 13px; flex: 0 0 13px; }
+        .feed-reaction-group[open] .feed-reaction-group-summary { background: #dff0e1; }
+        .feed-reaction-options { position: absolute; z-index: 8; left: 0; bottom: calc(100% + 4px); display: grid; grid-template-columns: repeat(2, minmax(100px, 1fr)); gap: 3px; padding: 5px; border: 1px solid #dce7de; border-radius: 10px; background: #fff; box-shadow: 0 3px 12px rgba(0,0,0,.12); }
+        .feed-reaction-option { display: flex !important; align-items: center; justify-content: space-between; gap: 5px; min-height: 30px; padding: 4px 7px !important; border: 0 !important; border-radius: 7px !important; background: #f7faf7 !important; color: #36543d !important; font: inherit; font-size: 11px !important; white-space: nowrap; cursor: pointer; }
+        .feed-reaction-option.is-mine { background: #cce8cf !important; font-weight: 700; }
+        .feed-reaction-option .feed-count { color: #5b6d60; font-size: 10px; }
+        .feed-reactions-inline { width: 100%; margin-top: 8px; }
+        .feed-reactions-inline .feed-reaction-group { width: 100%; }
+        .feed-reactions-inline .feed-help-link { width: 100%; min-height: 36px; box-sizing: border-box; margin: 0; padding: 6px 4px; border: 0; border-radius: 999px; background: #e7f8ee; color: #173026; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+        .feed-reactions-inline .feed-help-link:hover { background: #d9f2e2; }
         .feed-reactions.is-island { grid-template-columns: minmax(0, 1fr); }
         .feed-reactions.is-island button { width: 100%; font-size: 14px; padding: 10px 16px; gap: 8px; }
         .feed-post.feed-collective { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; color: #fff; background-color: #163024; background-image: var(--collective-photo); background-position: center 42%; background-size: cover; overflow: hidden; }

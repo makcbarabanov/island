@@ -115,7 +115,8 @@ function formatShowcasePrice(price) {
                     var mine = selected.indexOf(key) >= 0 ? ' is-mine' : '';
                     return '<button type="button" class="feed-reaction feed-reaction-option' + mine + '" data-post="' + post.id + '" data-reaction="' + key + '"><span>' + ({proud:'Горжусь',believe:'Верю',support:'Поддерживаю',admire:'Восхищаюсь',joy:'Радуюсь',inspired:'Вдохновляюсь',hug:'Обнимаю',gather:'Соберись',act:'Действуй',push:'Дожимай',continue:'Продолжай',risk:'Рискни',dare:'Дерзай',breakthrough:'Прорвись'}[key] || key) + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
                 }).join('');
-                return '<details class="feed-reaction-group"><summary class="feed-reaction-group-summary">' + demoIcon(glyph) + '<span>' + title + '</span></summary><div class="feed-reaction-options">' + options + '</div></details>';
+                var summaryOn = keys.some(function(key) { return selected.indexOf(key) >= 0; }) ? ' is-mine' : '';
+                return '<details class="feed-reaction-group" data-post="' + escapeAttr(post.id) + '" data-reaction-group="' + escapeAttr(title) + '" data-default-title="' + escapeAttr(title) + '"><summary class="feed-reaction-group-summary' + summaryOn + '">' + demoIcon(glyph) + '<span class="feed-reaction-group-label">' + escapeHtml(label) + '</span></summary><div class="feed-reaction-options">' + options + '</div></details>';
             }
             if (post.payload && post.payload.single_personal) {
                 return { className: 'feed-reactions', html: personalGroup(['proud','believe','support','admire','joy','inspired','hug'], 'Горжусь', 'heart') + personalGroup(['gather','act','push','continue','risk','dare','breakthrough'], 'Соберись', 'flame') };
@@ -236,7 +237,8 @@ function formatShowcasePrice(price) {
                 }).join('') + '</div>' : '';
                 var beach = post.beach_own_reactions === true ? ' data-beach-own' : '';
                 if (post.beach_mark === true) beach += ' data-beach-mark';
-                return '<article class="feed-post"' + beach + '>' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
+                var footerReactions = post.type === 'day' ? '' : '<div class="' + reactions.className + '">' + reactions.html + '</div>';
+                return '<article class="feed-post"' + beach + '>' + feedAuthorHtml(post, demo) + '<div class="feed-stage"><div class="feed-carousel">' + slides + '</div>' + dots + '</div>' + footerReactions + '</article>';
             }).join('');
         }
 
@@ -348,7 +350,7 @@ function formatShowcasePrice(price) {
                 ? '<p class="feed-step-comment">' + escapeHtml(step.waiver_comment) + '</p>' : '';
             return '<div class="feed-step"><span class="feed-tick ' + kind + '">' + demoIcon(state === 'done' ? 'check' : 'circle') + '</span><div><b>' + escapeHtml((step && step.title) || 'Шаг') + '</b>' + comment + '</div></div>';
         }
-        function dayFinaleSlide(post, summary) {
+        function dayFinaleSlide(post, summary, actionsHtml) {
             var payload = post.payload || {};
             var dreams = payload.dreams || [];
             var done = Number(summary && summary.done) || 0;
@@ -367,7 +369,12 @@ function formatShowcasePrice(price) {
                 + '<div class="feed-glass"><b>' + percent + '%</b><span>выполнения</span><div class="feed-glass-progress"><div class="feed-bar"><i style="width:' + percent + '%"></i></div></div></div>'
                 + '</div>'
                 + list
+                + (actionsHtml || '')
                 + '</div>';
+        }
+        function reactionActionRow(post, helpHtml) {
+            var reactions = feedReactionHtml(post);
+            return '<div class="' + reactions.className + ' feed-reactions-inline">' + reactions.html + (helpHtml || '') + '</div>';
         }
         function islandActivityLine(dream) {
             var mark = dream && dream.island_activity;
@@ -412,7 +419,7 @@ function formatShowcasePrice(price) {
                 var steps = dream.steps || [];
                 var done = steps.filter(function(step) { return feedStepState(step) === 'done'; }).length;
                 var rows = steps.map(function(step) { return demoStepRow(step.title, feedStepState(step), '', step.comment); }).join('');
-                return '<div class="feed-slide">' + demoHero(dream.title || 'Мечта', '', demoPhoto(dream), demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + done + ' из ' + steps.length + ' выполнено</span></div>' + demoBar(done, steps.length) + islandActivityLine(dream) + '<div class="feed-steps">' + rows + '</div>' + helpButton(dream) + '</div></div>';
+                return '<div class="feed-slide">' + demoHero(dream.title || 'Мечта', '', demoPhoto(dream), demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + done + ' из ' + steps.length + ' выполнено</span></div>' + demoBar(done, steps.length) + islandActivityLine(dream) + '<div class="feed-steps">' + rows + '</div>' + reactionActionRow(post, helpButton(dream)) + '</div></div>';
             }));
             var summary = payload.summary;
             if (!summary || summary.total == null) {
@@ -426,7 +433,8 @@ function formatShowcasePrice(price) {
                 });
                 summary = { done: doneAll, total: total };
             }
-            slides.push(dayFinaleSlide(post, summary) + (post.author_id && post.can_help !== false ? '<button type="button" class="feed-help-link feed-help-final" data-feed-help="final" data-owner-id="' + escapeAttr(post.author_id) + '" data-dream-owner="' + escapeAttr(post.author || '') + '">Помочь</button>' : ''));
+            var finalHelp = post.author_id && post.can_help !== false ? '<button type="button" class="feed-help-link feed-help-final" data-feed-help="final" data-owner-id="' + escapeAttr(post.author_id) + '" data-dream-owner="' + escapeAttr(post.author || '') + '">Помочь</button>' : '';
+            slides.push(dayFinaleSlide(post, summary, reactionActionRow(post, finalHelp)));
             return slides.join('');
         }
 
