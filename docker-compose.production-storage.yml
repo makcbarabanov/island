@@ -1,0 +1,6 @@
+services:
+  app:
+    volumes:
+      - /home/makc/Apps/island/media:/app/media
+      - /home/makc/Apps/island/private_media:/app/private_media
+      - /home/makc/Apps/island/logs:/app/logs
