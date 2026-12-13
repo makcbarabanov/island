@@ -46,10 +46,11 @@ def journey_day_number(cur, user_id, day, groups):
         return None
     if not any(step["completed"] for dream in groups for step in dream["steps"]):
         return None
-    cur.execute("""
+    cur.execute(f"""
         SELECT count(DISTINCT s.deadline) AS n
-        FROM dreams_steps s JOIN dreams d ON d.id = s.dream_id
+        FROM dreams_steps s JOIN dreams d ON d.id = s.dream_id JOIN users u ON u.id = d.user_id
         WHERE d.user_id = %s AND d.is_public IS TRUE
+          AND {showcase_contacts.has_contact_sql("u")}
           AND s.completed IS TRUE AND NOT COALESCE(s.deleted, FALSE)
           AND s.deadline BETWEEN %s AND %s
     """, (user_id, JOURNEY_START, day))
@@ -99,8 +100,10 @@ def record_day_activity_if_complete(cur, user_id: int, marked_day) -> bool:
                COUNT(*) FILTER (WHERE s.completed IS TRUE OR s.waived IS TRUE) AS marked
         FROM dreams d
         JOIN dreams_steps s ON s.dream_id = d.id
+        JOIN users u ON u.id = d.user_id
         WHERE d.user_id = %s
           AND d.is_public IS TRUE
+          AND {showcase_contacts.has_contact_sql("u")}
           AND COALESCE(d.archived, false) = false
           AND COALESCE(s.deleted, false) = false
           AND s.deadline = %s
@@ -194,6 +197,7 @@ def day_groups(cur, user_id: int, day, *, include_diary_comments=False, comment_
                s.completed, s.waived, diary.event_type, diary.message
         FROM dreams d
         JOIN dreams_steps s ON s.dream_id = d.id
+        JOIN users u ON u.id = d.user_id
         LEFT JOIN LATERAL (
             SELECT e.event_type, e.message
             FROM dreams_steps_events e
@@ -208,6 +212,7 @@ def day_groups(cur, user_id: int, day, *, include_diary_comments=False, comment_
         ) diary ON true
         WHERE d.user_id = %s
           AND d.is_public IS TRUE
+          AND {showcase_contacts.has_contact_sql("u")}
           AND COALESCE(d.archived, false) = false
           AND COALESCE(s.deleted, false) = false
           AND s.deadline = %s
@@ -437,8 +442,10 @@ def _collective_rows(cur, day):
         f"""
         SELECT d.user_id, d.id AS dream_id, s.completed, s.waived
         FROM dreams d
+        JOIN users u ON u.id = d.user_id
         JOIN dreams_steps s ON s.dream_id = d.id
         WHERE d.is_public IS TRUE
+          AND {showcase_contacts.has_contact_sql("u")}
           AND COALESCE(d.archived, false) = false
           AND COALESCE(s.deleted, false) = false
           AND s.deadline = %s
