@@ -1367,6 +1367,7 @@
         .showcase-cover img { width:72px; height:72px; object-fit:contain; object-position:center; display:block; background:#edf0ec; }
         .showcase-cover-empty { display:flex; align-items:center; justify-content:center; }
         .showcase-card .showcase-author { font-size:13px; color:#7a8490; margin:0 0 2px; line-height:1.3; overflow-wrap:break-word; word-break:normal; }
+        .showcase-card .showcase-author-avatar { width:24px; height:24px; margin-right:5px; border-radius:50%; object-fit:cover; vertical-align:middle; background:#f3f3f3; }
         .showcase-card .showcase-author a { color:inherit; text-decoration:none; }
         .showcase-card .showcase-author a:hover { text-decoration:underline; }
         .showcase-created { color:#8b939c; font-size:11px; font-weight:500; line-height:1.2; white-space:nowrap; }
@@ -6266,7 +6267,16 @@
                 } else {
                 var author = document.createElement('div');
                 author.className = 'showcase-author';
-                author.appendChild(document.createTextNode('👤 '));
+                if (d.user_avatar_path) {
+                    var authorAvatar = document.createElement('img');
+                    authorAvatar.className = 'showcase-author-avatar';
+                    authorAvatar.alt = '';
+                    authorAvatar.src = API_BASE_URL + '/public-media/' + String(d.user_avatar_path).replace(/^\/+/, '') + '?view=avatar&v=' + encodeURIComponent(String(d.user_id || ''));
+                    authorAvatar.addEventListener('error', function() { this.remove(); });
+                    author.appendChild(authorAvatar);
+                } else {
+                    author.appendChild(document.createTextNode('👤 '));
+                }
                 var authorLink = document.createElement('a');
                 authorLink.href = '/island/resident/' + encodeURIComponent(d.user_id);
                 authorLink.dataset.residentProfile = String(d.user_id);

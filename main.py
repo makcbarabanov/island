@@ -3906,6 +3906,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                         SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                                COALESCE(s.code, 'planned') AS status_code, s.label_ru AS status_label,
                                u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
+                               u.avatar_path AS user_avatar_path,
                                u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                         FROM dreams d
                         JOIN users u ON u.id = d.user_id
@@ -3919,6 +3920,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                     cur.execute(f"""
                         SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                                u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
+                               u.avatar_path AS user_avatar_path,
                                u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                         FROM dreams d JOIN users u ON u.id = d.user_id
                         WHERE d.id = ANY(%s) AND COALESCE(d.is_public, true) = true AND d.deleted_at IS NULL AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code='failed') AND {contact_filter}
@@ -3962,6 +3964,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                         "date": str(r["date"]) if r.get("date") else None,
                         "user_id": r["user_id"],
                         "user_name": full_name,
+                        "user_avatar_path": (r.get("user_avatar_path") or "").strip() or None,
                         "city": (r.get("user_city") or "").strip() or None,
                         "status": r.get("status_code") or "planned",
                         "status_label": r.get("status_label") or "Запланировано",
@@ -3996,6 +3999,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                            COALESCE(s.code, 'planned') AS status_code,
                            s.label_ru AS status_label,
                            u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
+                           u.avatar_path AS user_avatar_path,
                            u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                     FROM dreams d
                     JOIN users u ON u.id = d.user_id
@@ -4009,6 +4013,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                 cur.execute(f"""
                     SELECT d.id, d.dream, d.deadline, d.price, d.date, d.user_id, d.image_url,
                            u.name AS user_name, u.surname AS user_surname, u.city AS user_city,
+                           u.avatar_path AS user_avatar_path,
                            u.telegram AS user_telegram, u.vk AS user_vk, CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS user_phone
                     FROM dreams d
                     JOIN users u ON u.id = d.user_id
@@ -4080,6 +4085,7 @@ def get_dreams_showcase(request: Request, user_id: Optional[int] = None, showcas
                     "date": str(r["date"]) if r.get("date") else None,
                     "user_id": r["user_id"],
                     "user_name": full_name,
+                    "user_avatar_path": (r.get("user_avatar_path") or "").strip() or None,
                     "city": (r.get("user_city") or "").strip() or None,
                     "status": r.get("status_code") or "planned",
                     "status_label": r.get("status_label") or "Запланировано",
