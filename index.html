@@ -1251,6 +1251,7 @@
                 url('/assets/ui/feed-post-ask.png?v=467') center 62% / cover no-repeat;
         }
         #modal-feed-post h3 { margin: 0 0 8px; color: #1b5e20; font-size: clamp(28px, 8vw, 36px); font-weight: 800; line-height: 1.1; }
+        #modal-feed-post .feed-post-question { margin: 2px 0 12px; color: #1b5e20; font-size: clamp(24px, 7vw, 32px); font-weight: 800; line-height: 1.1; text-align: center; }
         #modal-feed-post .feed-post-lead { margin: 0 auto 8px; max-width: 22em; color: #5c6560; font-size: clamp(15px, 4.2vw, 18px); line-height: 1.35; font-weight: 650; }
         #modal-feed-post .feed-post-slogan { margin: 0 0 16px; color: #2e9d3a; font-size: clamp(16px, 4.6vw, 20px); font-weight: 800; line-height: 1.3; }
         #modal-feed-post .modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
@@ -1260,8 +1261,9 @@
         #modal-feed-post .feed-post-photos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-height: min(46vh, 360px); margin: 0 0 14px; padding: 2px; overflow-y: auto; }
         #modal-feed-post .feed-post-photos[hidden] { display: none; }
         #modal-feed-post .feed-post-photo-item { min-width: 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 14px; }
-        #modal-feed-post .feed-post-photo-title { width: 100%; margin: 0; color: #111; font-size: clamp(18px, 5vw, 25px); line-height: 1.35; font-weight: 700; overflow-wrap: anywhere; }
+        #modal-feed-post .feed-post-photo-title { grid-column: 2; grid-row: 1; align-self: center; width: 100%; max-height: 112px; overflow: hidden; margin: 0; color: #111; font-size: clamp(16px, 4.7vw, 22px); line-height: 1.3; font-weight: 400; overflow-wrap: normal; word-break: normal; hyphens: none; }
         #modal-feed-post .feed-post-photo-slot { position: relative; width: 112px; height: 112px; }
+        #modal-feed-post .feed-post-photo-item > .feed-post-photo-slot { grid-column: 1; grid-row: 1; }
         #modal-feed-post .feed-post-photo-add,
         #modal-feed-post .feed-post-photo-preview { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 112px; height: 112px; margin: 0; padding: 0; border: 1px solid #dce1de; border-radius: 12px; background: #f1f3f2; color: #68736b; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; box-shadow: none; overflow: hidden; }
         #modal-feed-post .feed-post-photo-add svg { width: 32px; height: 32px; }
@@ -3317,13 +3319,12 @@
             </div>
             <div id="modal-feed-post" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-feed-post-title">
                 <div class="modal">
-                    <h3 id="modal-feed-post-title">Постим?</h3>
-                    <p class="feed-post-lead">Поделись своим движением к мечте с жителями Острова.</p>
-                    <p class="feed-post-slogan">Мечты реальнее вместе!</p>
+                    <h3 id="modal-feed-post-title">Поделись своим движением к мечте</h3>
                     <div class="feed-post-photos" id="feed-post-photos" hidden></div>
                     <input class="feed-post-photo-input" id="feed-post-photo-input" type="file" accept="image/jpeg,image/png,image/webp" tabindex="-1">
                     <input class="feed-post-photo-input" id="feed-post-photo-camera-input" type="file" accept="image/*" capture="environment" tabindex="-1">
                     <p class="feed-post-photo-error" id="feed-post-photo-error" hidden></p>
+                    <p class="feed-post-question">Постим?</p>
                     <div class="modal-actions">
                         <button type="button" id="feed-post-no">Нет</button>
                         <button type="button" id="feed-post-yes">Да</button>

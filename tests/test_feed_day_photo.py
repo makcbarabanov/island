@@ -49,6 +49,8 @@ def test_posting_window_offers_per_dream_photo_slots():
     assert 'id="feed-post-photo-input"' in modal
     assert 'id="feed-post-photo-camera-input"' in modal
     assert 'capture="environment"' in modal
+    assert 'Поделись своим движением к мечте' in modal
+    assert 'class="feed-post-question">Постим?</p>' in modal
     assert "feedPostPhotoDreams" in html
     assert "feed-post-photo-tool" in html
     assert 'data-photo-source="camera"' in html
@@ -56,6 +58,8 @@ def test_posting_window_offers_per_dream_photo_slots():
     assert html.count("function openFeedPostPhotoPicker") == 1
     assert "feedPostPhotoDreamId = String(dreamId)" in html
     assert "feed-post-photo-pencil" not in html
+    assert "font-weight: 400" in html
+    assert "grid-column: 2" in html
     assert ">Заменить<" not in modal
     assert ">Удалить<" not in modal
     assert "day_photo" not in html[html.find("async function answerFeedPrompt"):html.find("async function maybeOfferDayPost")]
