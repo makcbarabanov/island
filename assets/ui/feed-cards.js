@@ -405,7 +405,7 @@ function formatShowcasePrice(price) {
                 slides.push('<div class="feed-slide feed-day-photo"><div class="feed-hero is-whole"><img class="feed-hero-img" alt="" src="' + escapeHtml(payload.photo_url) + '"></div></div>');
             }
             function helpButton(dream) {
-                if (!post.author_id || !dream) return '';
+                if (!post.author_id || post.can_help === false || !dream) return '';
                 return '<button type="button" class="feed-help-link" data-feed-help="dream" data-owner-id="' + escapeAttr(post.author_id || '') + '" data-dream-id="' + escapeAttr(dream.dream_id || dream.id || '') + '" data-dream-title="' + escapeAttr(dream.title || '') + '" data-dream-owner="' + escapeAttr(post.author || '') + '">Помочь</button>';
             }
             slides = slides.concat((payload.dreams || []).map(function(dream) {
@@ -426,7 +426,7 @@ function formatShowcasePrice(price) {
                 });
                 summary = { done: doneAll, total: total };
             }
-            slides.push(dayFinaleSlide(post, summary) + (post.author_id ? '<button type="button" class="feed-help-link feed-help-final" data-feed-help="final" data-owner-id="' + escapeAttr(post.author_id) + '" data-dream-owner="' + escapeAttr(post.author || '') + '">Помочь</button>' : ''));
+            slides.push(dayFinaleSlide(post, summary) + (post.author_id && post.can_help !== false ? '<button type="button" class="feed-help-link feed-help-final" data-feed-help="final" data-owner-id="' + escapeAttr(post.author_id) + '" data-dream-owner="' + escapeAttr(post.author || '') + '">Помочь</button>' : ''));
             return slides.join('');
         }
 

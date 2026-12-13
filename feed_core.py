@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from psycopg2.extras import Json
 
 from support_phrases import SUPPORT_PHRASES, PERSONAL_REACTIONS, REACTION_CATEGORY
+import showcase_contacts
 
 MOSCOW = ZoneInfo("Europe/Moscow")
 
@@ -71,7 +72,7 @@ def ensure_feed_posts(cur) -> None:
         """
     )
     cur.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS feed_day_activity (
             id BIGSERIAL PRIMARY KEY,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -867,10 +868,12 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
             selection = " AND f.id > %s"
             params = (after,)
     ordering = (" ORDER BY f.id ASC LIMIT 40" if after is not None else " ORDER BY f.id DESC LIMIT 40") if public else " ORDER BY f.created_at DESC, f.id DESC"
+    contact_predicate = showcase_contacts.has_contact_sql("u")
     cur.execute(
-        """
+        f"""
         SELECT f.id, f.user_id, f.post_type, f.post_date, f.payload, f.created_at, f.retained_dream_ids, f.media_snapshot,
-               u.name, u.surname, u.avatar_path
+               u.name, u.surname, u.avatar_path,
+               CASE WHEN u.id IS NOT NULL THEN {contact_predicate} ELSE FALSE END AS author_has_contact
         FROM feed_posts f
         LEFT JOIN users u ON u.id = f.user_id
         WHERE f.status = 'published'
@@ -976,6 +979,7 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
             "payload": payload,
             "reactions": counts.get(row["id"], {}),
             "my_reactions": mine.get(row["id"], []),
+            "can_help": bool(row.get("author_has_contact")) if row.get("user_id") else False,
         })
         if row["id"] in beach_ids:
             posts[-1]["beach_mark"] = True
