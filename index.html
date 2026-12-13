@@ -1257,21 +1257,23 @@
         #modal-feed-post .modal-actions button { width: 100%; min-height: 48px; margin: 0; border-radius: 14px; font-size: 18px; }
         #modal-feed-post #feed-post-no { background: #fff; color: #4e5652; border: 1px solid #d5d5d5; box-shadow: none; }
         #modal-feed-post .modal { max-height: calc(100dvh - 16px); overflow-y: auto; }
-        #modal-feed-post .feed-post-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; max-height: min(46vh, 360px); margin: 0 0 14px; padding: 2px; overflow-y: auto; }
+        #modal-feed-post .feed-post-photos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-height: min(46vh, 360px); margin: 0 0 14px; padding: 2px; overflow-y: auto; }
         #modal-feed-post .feed-post-photos[hidden] { display: none; }
-        #modal-feed-post .feed-post-photo-item { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-        #modal-feed-post .feed-post-photo-title { width: 100%; margin: 0; color: #52635a; font-size: 12px; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }
+        #modal-feed-post .feed-post-photo-item { min-width: 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 14px; }
+        #modal-feed-post .feed-post-photo-title { width: 100%; margin: 0; color: #111; font-size: clamp(18px, 5vw, 25px); line-height: 1.35; font-weight: 700; overflow-wrap: anywhere; }
         #modal-feed-post .feed-post-photo-slot { position: relative; width: 112px; height: 112px; }
         #modal-feed-post .feed-post-photo-add,
-        #modal-feed-post .feed-post-photo-preview { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 112px; height: 112px; margin: 0; padding: 0; border: 1px solid #dce1de; border-radius: 12px; background: #f1f3f2; color: #52635a; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; box-shadow: none; overflow: hidden; }
-        #modal-feed-post .feed-post-photo-add svg { width: 27px; height: 27px; }
+        #modal-feed-post .feed-post-photo-preview { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 112px; height: 112px; margin: 0; padding: 0; border: 1px solid #dce1de; border-radius: 12px; background: #f1f3f2; color: #68736b; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; box-shadow: none; overflow: hidden; }
+        #modal-feed-post .feed-post-photo-add svg { width: 32px; height: 32px; }
         #modal-feed-post .feed-post-photo-preview { border-color: transparent; background: #f1f3f2; }
         #modal-feed-post .feed-post-photo-preview.hidden,
         #modal-feed-post .feed-post-photo-add.hidden,
         #modal-feed-post .feed-post-photo-remove.hidden { display: none; }
         #modal-feed-post .feed-post-photo-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
-        #modal-feed-post .feed-post-photo-remove { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 34px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: rgba(255,255,255,.95); color: #c62828; font: inherit; font-size: 24px; line-height: 1; cursor: pointer; box-shadow: none; }
-        #modal-feed-post .feed-post-photo-pencil { position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: rgba(255,255,255,.95); color: #52635a; font-size: 17px; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.14); pointer-events: none; }
+        #modal-feed-post .feed-post-photo-tools { position: absolute; left: 4px; right: 4px; bottom: 4px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+        #modal-feed-post .feed-post-photo-tool { display: grid; place-items: center; width: 34px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.96); color: #555; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.12); pointer-events: auto; }
+        #modal-feed-post .feed-post-photo-tool svg { width: 22px; height: 22px; }
+        #modal-feed-post .feed-post-photo-tool:hover { background: #fff; color: #222; }
         #modal-feed-post .feed-post-photo-error { margin: 6px 0 0; color: #b42318; font-size: 13px; font-weight: 650; }
         #modal-feed-post .feed-post-photo-error[hidden] { display: none; }
         #modal-feed-post .feed-post-photo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -3320,6 +3322,7 @@
                     <p class="feed-post-slogan">Мечты реальнее вместе!</p>
                     <div class="feed-post-photos" id="feed-post-photos" hidden></div>
                     <input class="feed-post-photo-input" id="feed-post-photo-input" type="file" accept="image/jpeg,image/png,image/webp" tabindex="-1">
+                    <input class="feed-post-photo-input" id="feed-post-photo-camera-input" type="file" accept="image/*" capture="environment" tabindex="-1">
                     <p class="feed-post-photo-error" id="feed-post-photo-error" hidden></p>
                     <div class="modal-actions">
                         <button type="button" id="feed-post-no">Нет</button>
@@ -3682,7 +3685,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">563</span>
+                    <span class="app-version" aria-hidden="true">565</span>
                 </div>
             </footer>
         </div>
@@ -14388,9 +14391,9 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             return feedPostPrompt && feedPostPrompt.kind === 'day' && feedPostPrompt.preview && Array.isArray(feedPostPrompt.preview.dreams)
                 ? feedPostPrompt.preview.dreams : [];
         }
-        function openFeedPostPhotoPicker(dreamId) {
+        function openFeedPostPhotoPicker(dreamId, source) {
             feedPostPhotoDreamId = String(dreamId);
-            var input = document.getElementById('feed-post-photo-input');
+            var input = document.getElementById(source === 'camera' ? 'feed-post-photo-camera-input' : 'feed-post-photo-input');
             if (input) input.click();
         }
         function syncFeedPostPhotos() {
@@ -14407,18 +14410,21 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 item.innerHTML = '<p class="feed-post-photo-title">' + escapeHtml(dream.title || 'Мечта') + '</p>'
                     + '<div class="feed-post-photo-slot">'
                     + (source
-                        ? '<button type="button" class="feed-post-photo-preview" aria-label="Заменить фото"><img alt="" src="' + escapeHtml(source) + '"><span class="feed-post-photo-pencil" aria-hidden="true">✎</span></button>'
-                        : '<button type="button" class="feed-post-photo-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.3"/></svg><span>Добавить фото</span></button>')
-                    + (custom ? '<button type="button" class="feed-post-photo-remove" aria-label="Удалить выбранное фото">×</button>' : '')
+                        ? '<button type="button" class="feed-post-photo-preview" aria-label="Заменить фото"><img alt="" src="' + escapeHtml(source) + '"></button>'
+                        : '<button type="button" class="feed-post-photo-add" aria-label="Добавить фото"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.3"/></svg><span>Добавить фото</span></button>')
+                    + '<span class="feed-post-photo-tools">'
+                    + '<button type="button" class="feed-post-photo-tool" data-photo-source="camera" aria-label="Сделать фото камерой"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.3"/></svg></button>'
+                    + '<button type="button" class="feed-post-photo-tool" data-photo-source="gallery" aria-label="Выбрать фото из галереи"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8.5 15.5 4a3 3 0 0 1 4 1.4l1.2 2.5a3 3 0 0 1-1.4 4L9.8 16.5a3 3 0 0 1-4-1.4l-1.2-2.5a3 3 0 0 1 1.4-4Z"/><path d="m9 10 6 6M13 8l6 6"/></svg></button>'
+                    + '</span>'
                     + '</div>';
                 var picker = item.querySelector('.feed-post-photo-add, .feed-post-photo-preview');
-                if (picker) picker.addEventListener('click', function() { openFeedPostPhotoPicker(dreamId); });
-                var remove = item.querySelector('.feed-post-photo-remove');
-                if (remove) remove.addEventListener('click', function(event) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    delete feedPostPhotos[dreamId];
-                    syncFeedPostPhotos();
+                if (picker) picker.addEventListener('click', function() { openFeedPostPhotoPicker(dreamId, 'gallery'); });
+                item.querySelectorAll('.feed-post-photo-tool').forEach(function(tool) {
+                    tool.addEventListener('click', function(event) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openFeedPostPhotoPicker(dreamId, tool.dataset.photoSource || 'gallery');
+                    });
                 });
                 host.appendChild(item);
             });
@@ -14429,6 +14435,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             feedPostPhotoDreamId = null;
             var input = document.getElementById('feed-post-photo-input');
             if (input) input.value = '';
+            var cameraInput = document.getElementById('feed-post-photo-camera-input');
+            if (cameraInput) cameraInput.value = '';
             var error = document.getElementById('feed-post-photo-error');
             if (error) { error.hidden = true; error.textContent = ''; }
             syncFeedPostPhotos();
@@ -14438,10 +14446,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (!error) return;
             error.hidden = false;
             error.textContent = message;
-        }
-        function openFeedPostPhotoPicker() {
-            var input = document.getElementById('feed-post-photo-input');
-            if (input) input.click();
         }
         function openFeedPrompt(prompt) {
             feedPostPrompt = prompt;
@@ -14517,9 +14521,8 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         var feedNo = document.getElementById('feed-post-no');
         if (feedYes) feedYes.addEventListener('click', function() { answerFeedPrompt(true); });
         if (feedNo) feedNo.addEventListener('click', function() { answerFeedPrompt(false); });
-        var feedPhotoInput = document.getElementById('feed-post-photo-input');
-        if (feedPhotoInput) feedPhotoInput.addEventListener('change', function() {
-            var file = feedPhotoInput.files && feedPhotoInput.files[0];
+        function handleFeedPostPhotoInput(input) {
+            var file = input.files && input.files[0];
             var dreamId = feedPostPhotoDreamId;
             if (!file || !dreamId) return;
             (async function() {
@@ -14537,14 +14540,18 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                         if (error) { error.hidden = true; error.textContent = ''; }
                         syncFeedPostPhotos();
                         feedPostPhotoDreamId = null;
-                        feedPhotoInput.value = '';
+                        input.value = '';
                     }
                 } catch (e) {
                     showFeedPostPhotoError((e && e.message) || 'Не удалось обработать фотографию.');
-                    feedPhotoInput.value = '';
+                    input.value = '';
                 }
             }());
-        });
+        }
+        var feedPhotoInput = document.getElementById('feed-post-photo-input');
+        var feedPhotoCameraInput = document.getElementById('feed-post-photo-camera-input');
+        if (feedPhotoInput) feedPhotoInput.addEventListener('change', function() { handleFeedPostPhotoInput(feedPhotoInput); });
+        if (feedPhotoCameraInput) feedPhotoCameraInput.addEventListener('change', function() { handleFeedPostPhotoInput(feedPhotoCameraInput); });
         async function saveStepCompleted(dreamId, stepId, completed) {
             try {
                 var data = await patchStep(dreamId, stepId, { completed: completed });
