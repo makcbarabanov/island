@@ -4178,7 +4178,8 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
                     item_at = None
                 if latest_install is None or (item_at is not None and item_at > latest_install):
                     newer_count += 1
-            if not pwa and countable and (latest_install is None or newer_count >= 3):
+            day_elapsed = latest_install is None or (datetime.now(timezone.utc) - latest_install >= timedelta(days=1))
+            if not pwa and countable and (latest_install is None or (day_elapsed and newer_count >= 3)):
                 cur.execute("INSERT INTO app_install_notifications (user_id) VALUES (%s) RETURNING id, created_at", (user_id,))
                 created = cur.fetchone()
                 conn.commit()
