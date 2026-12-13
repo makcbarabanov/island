@@ -3693,7 +3693,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">569</span>
+                    <span class="app-version" aria-hidden="true">570</span>
                 </div>
             </footer>
         </div>
@@ -12119,7 +12119,7 @@
                         window.lastAddedDreamId = data.id;
                         if (photoRes.status === 401) { clearSessionAndShowLogin(photoError.detail || 'Мечта сохранена. Войдите снова, чтобы добавить фото.'); return; }
                         alert('Мечта сохранена без фото: ' + (photoError.detail || ('ошибка ' + photoRes.status)));
-                        showProfile();
+                        refreshAfterDreamChange();
                         return;
                     }
                 }
@@ -12132,7 +12132,7 @@
                     openAddStepModal(data.id);
                     return;
                 }
-                showProfile();
+                refreshAfterDreamChange();
             } catch (e) {
                 errDiv.textContent = e.name === 'AbortError' ? 'Таймаут. Проверьте соединение с сервером.' : (e.message || 'Ошибка сети');
                 errDiv.classList.remove('hidden');
