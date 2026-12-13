@@ -184,10 +184,15 @@ function formatShowcasePrice(price) {
                         : ' (−' + Math.abs(delta) + ')';
                     return '<p class="feed-collective-count">' + prefix + count + change + ' ' + word + '!</p>';
                 }
-                var residentWord = { 'мечта': 'житель', 'мечты': 'жителя', 'мечт': 'жителей' }[dreamCountWord(collective.residents_total)];
-                residentCount = countLine('Нас уже ', collective.residents_total, collective.residents_new_24h, residentWord)
+                residentCount = countLine('Нас уже ', collective.residents_total, collective.residents_new_24h, residentCountWord(collective.residents_total))
                     + countLine('И ', collective.dreams_total, collective.dreams_delta, dreamCountWord(collective.dreams_total));
                 subtitle = '';
+            }
+            var fulfilledTotal = collective.fulfilled_dreams_total;
+            var fulfilledLine = '';
+            if (Number.isInteger(fulfilledTotal)) {
+                fulfilledLine = '<p class="feed-collective-count feed-collective-fulfilled">'
+                    + fulfilledVerb(fulfilledTotal) + ' ' + fulfilledTotal + ' ' + dreamCountWord(fulfilledTotal) + '.</p>';
             }
             var when = demoDateLabel(post.date);
             var badge = (demo || post.demo) ? '<div class="feed-collective-demo-row"><span class="feed-demo-badge">ДЕМО</span></div>' : '<div class="feed-collective-demo-row"></div>';
@@ -195,23 +200,15 @@ function formatShowcasePrice(price) {
                 + '<div class="feed-collective-shade"></div>'
                 + '<header class="feed-collective-author"><img class="feed-avatar" alt="" src="/assets/ui/island-palm.png"><div><strong>' + escapeHtml(payload.kind || 'Новости Острова') + '</strong><div class="feed-kind">' + escapeHtml(when) + '</div></div></header>'
                 + badge
-                + '<div class="feed-collective-copy' + (compact ? ' is-compact' : '') + '"><h3 class="feed-collective-title"><span>' + accent + '</span></h3>' + residentCount + subtitle + '</div>'
+                + '<div class="feed-collective-copy' + (compact ? ' is-compact' : '') + '"><div class="feed-collective-block"><h3 class="feed-collective-title"><span>' + accent + '</span></h3></div>'
+                + '<div class="feed-collective-block feed-collective-stats">' + residentCount + '</div>'
+                + '<div class="feed-collective-block feed-collective-fulfilled-block">' + fulfilledLine + subtitle + '</div></div>'
                 + '<div class="feed-collective-spacer"></div>'
                 + '<div class="feed-glass-row">'
                 + '<div class="feed-glass">' + demoIcon('people') + '<b>' + fact + ' из ' + plan + '</b><span>' + residents + '</span><span>' + marked + ' день</span></div>'
                 + '<div class="feed-glass">' + demoIcon('summit') + '<b>' + dreams + '</b><span>мечт</span><span>в работе</span></div>'
                 + '<div class="feed-glass">' + demoIcon('check') + '<b>' + done + ' из ' + total + '</b><span>шагов выполнено</span><div class="feed-glass-progress"><div class="feed-bar"><i style="width:' + percent + '%"></i></div><em>' + percent + '%</em></div></div>'
                 + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
-            var fulfilled = collective.fulfilled_dreams;
-            var fulfilledTotal = collective.fulfilled_dreams_total;
-            var lines = '';
-            if (Number.isInteger(fulfilled) && fulfilled > 0) {
-                lines += '<p class="feed-collective-count">Исполнилось ещё ' + fulfilled + ' ' + dreamCountWord(fulfilled) + '.</p>';
-            }
-            if (Number.isInteger(fulfilledTotal) && fulfilledTotal >= 0) {
-                lines += '<p class="feed-collective-count">Исполнено ' + fulfilledTotal + ' ' + dreamCountWord(fulfilledTotal) + '</p>';
-            }
-            if (lines) html = html.replace('</h3>', '</h3>' + lines);
             return html;
         }
         function renderFeedCards(posts, demo) {
@@ -327,6 +324,22 @@ function formatShowcasePrice(price) {
             if (mod10 === 1 && mod100 !== 11) return 'мечта';
             if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'мечты';
             return 'мечт';
+        }
+        function residentCountWord(count) {
+            var number = Math.abs(Number(count) || 0);
+            var mod10 = number % 10;
+            var mod100 = number % 100;
+            if (mod10 === 1 && mod100 !== 11) return 'житель';
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'жителя';
+            return 'жителей';
+        }
+        function fulfilledVerb(count) {
+            var number = Math.abs(Number(count) || 0);
+            var mod10 = number % 10;
+            var mod100 = number % 100;
+            if (mod10 === 1 && mod100 !== 11) return 'Исполнена';
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'Исполнены';
+            return 'Исполнено';
         }
         function dayFinaleStep(step) {
             var state = feedStepState(step);
