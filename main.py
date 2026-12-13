@@ -4169,6 +4169,31 @@ def get_dream_contact(dream_id: int, request: Request):
         _return_conn(conn)
 
 
+@app.get("/users/{resident_id}/contact")
+def get_resident_contact(resident_id: int, request: Request):
+    """Актуальные разрешённые каналы жителя для общего слайда дня."""
+    _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT name, surname, city, telegram, vk,
+                       CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN phone END AS phone
+                FROM users u WHERE id = %s
+            """, (resident_id,))
+            row = cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Житель не найден")
+            full_name = f"{row.get('name') or ''} {row.get('surname') or ''}".strip() or "Участник"
+            return {"user_name": full_name, "city": row.get("city"),
+                    "telegram": (row.get("telegram") or "").strip() or None,
+                    "vk": (row.get("vk") or "").strip() or None,
+                    "phone": row.get("phone")}
+    finally:
+        _return_conn(conn)
+
+
 @app.post("/dreams/{dream_id}/view")
 def record_dream_view(dream_id: int, body: ShowcaseActionBody):
     """Записать просмотр мечты (при появлении карточки во вьюпорте)."""

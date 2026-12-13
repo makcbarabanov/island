@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 from psycopg2.extras import Json
 
-from support_phrases import SUPPORT_PHRASES
+from support_phrases import SUPPORT_PHRASES, PERSONAL_REACTIONS, REACTION_CATEGORY
 
 MOSCOW = ZoneInfo("Europe/Moscow")
 
@@ -162,7 +162,6 @@ def _percent(initial, new, target):
     return int(round((new - initial) / span * 100))
 
 
-PERSONAL_REACTIONS = {"proud", "believe", "with_you"}
 BEACH_AUTHOR_ID = 1
 BEACH_REACTOR_ID = 190
 
@@ -736,7 +735,7 @@ def prepare_real_feed(cur) -> None:
     cur.execute(
         """
         ALTER TABLE feed_reactions ADD CONSTRAINT feed_reactions_reaction_check
-            CHECK (reaction IN ('together', 'proud', 'believe', 'with_you'))
+            CHECK (reaction IN ('together', 'proud', 'believe', 'with_you', 'support', 'admire', 'joy', 'inspired', 'hug', 'gather', 'act', 'push', 'continue', 'risk', 'dare', 'breakthrough'))
         """
     )
 
@@ -1134,7 +1133,7 @@ def reaction_notices(cur, user_id: int) -> list:
         WHERE f.user_id = %s
           AND f.status = 'published'
           AND r.viewer_id <> %s
-          AND r.reaction IN ('proud', 'believe', 'with_you')
+              AND r.reaction <> 'together'
         ORDER BY r.created_at DESC
         """,
         (user_id, user_id),
@@ -1175,6 +1174,21 @@ def set_feed_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
     single_personal = bool((post["payload"] or {}).get("single_image"))
     if not reaction_allowed(post["post_type"], reaction, single_personal=single_personal):
         return {"ok": False, "reason": "unknown"}
+    category = REACTION_CATEGORY.get(reaction)
+    if category:
+        # Сериализуем выбор категории для пары post/viewer: повторный запрос
+        # не создаёт дублей, а категории остаются независимыми.
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"feed-reaction:{post_id}:{viewer_id}:{category}",))
+        category_keys = [key for key, value in REACTION_CATEGORY.items() if value == category]
+        cur.execute("SELECT 1 FROM feed_reactions WHERE post_id = %s AND viewer_id = %s AND reaction = %s", (post_id, viewer_id, reaction))
+        was_selected = cur.fetchone() is not None
+        cur.execute(
+            "DELETE FROM feed_reactions WHERE post_id = %s AND viewer_id = %s AND reaction = ANY(%s)",
+            (post_id, viewer_id, category_keys),
+        )
+        # Если выбрана уже активная реакция, это штатный toggle-off.
+        if was_selected:
+            return {"ok": True, "on": False, "inserted": False}
     cur.execute(
         """
         DELETE FROM feed_reactions
@@ -1185,7 +1199,12 @@ def set_feed_reaction(cur, viewer_id: int, post_id: int, reaction: str) -> dict:
     )
     if cur.fetchone():
         return {"ok": True, "on": False, "inserted": False}
-    phrase = choice(SUPPORT_PHRASES[reaction]) if reaction in SUPPORT_PHRASES and post["user_id"] != viewer_id else None
+    phrase = None
+    if reaction in SUPPORT_PHRASES and post["user_id"] != viewer_id:
+        cur.execute("SELECT support_phrase FROM feed_reactions WHERE post_id = %s AND reaction = %s ORDER BY created_at DESC LIMIT 3", (post_id, reaction))
+        recent = {row["support_phrase"] for row in cur.fetchall() if row["support_phrase"]}
+        candidates = [text for text in SUPPORT_PHRASES[reaction] if text not in recent] or list(SUPPORT_PHRASES[reaction])
+        phrase = choice(candidates)
     cur.execute(
         """
         INSERT INTO feed_reactions (post_id, viewer_id, reaction, support_phrase)

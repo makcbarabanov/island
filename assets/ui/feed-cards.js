@@ -107,15 +107,18 @@ function formatShowcasePrice(price) {
         }
         function feedReactionHtml(post) {
             var selected = Array.isArray(post.my_reactions) ? post.my_reactions : (post.my_reaction ? [post.my_reaction] : []);
-            if (post.payload && post.payload.single_personal) {
-                var personalHtml = ['proud', 'believe', 'with_you'].map(function(key) {
-                    var label = key === 'proud' ? 'Горжусь' : (key === 'believe' ? 'Верю в тебя' : 'Я с тобой');
-                    var glyph = key === 'proud' ? 'heart' : (key === 'believe' ? 'flame' : 'hands');
+            function personalGroup(keys, title, glyph) {
+                var active = keys.find(function(key) { return selected.indexOf(key) >= 0; }) || keys[0];
+                var label = {proud:'Горжусь', believe:'Верю', support:'Поддерживаю', admire:'Восхищаюсь', joy:'Радуюсь', inspired:'Вдохновляюсь', hug:'Обнимаю', gather:'Соберись', act:'Действуй', push:'Дожимай', continue:'Продолжай', risk:'Рискни', dare:'Дерзай', breakthrough:'Прорвись'}[active] || title;
+                var options = keys.map(function(key) {
                     var n = (post.reactions && post.reactions[key]) || 0;
                     var mine = selected.indexOf(key) >= 0 ? ' is-mine' : '';
-                    return '<button type="button" class="feed-reaction' + mine + '" data-post="' + post.id + '" data-reaction="' + key + '">' + demoIcon(glyph) + '<span>' + label + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
+                    return '<button type="button" class="feed-reaction feed-reaction-option' + mine + '" data-post="' + post.id + '" data-reaction="' + key + '"><span>' + ({proud:'Горжусь',believe:'Верю',support:'Поддерживаю',admire:'Восхищаюсь',joy:'Радуюсь',inspired:'Вдохновляюсь',hug:'Обнимаю',gather:'Соберись',act:'Действуй',push:'Дожимай',continue:'Продолжай',risk:'Рискни',dare:'Дерзай',breakthrough:'Прорвись'}[key] || key) + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
                 }).join('');
-                return { className: 'feed-reactions', html: personalHtml };
+                return '<details class="feed-reaction-group"><summary class="feed-reaction-group-summary">' + demoIcon(glyph) + '<span>' + title + '</span></summary><div class="feed-reaction-options">' + options + '</div></details>';
+            }
+            if (post.payload && post.payload.single_personal) {
+                return { className: 'feed-reactions', html: personalGroup(['proud','believe','support','admire','joy','inspired','hug'], 'Горжусь', 'heart') + personalGroup(['gather','act','push','continue','risk','dare','breakthrough'], 'Соберись', 'flame') };
             }
             if (post.type === 'news') {
                 var together = (post.reactions && post.reactions.together) || 0;
@@ -126,13 +129,7 @@ function formatShowcasePrice(price) {
                 return { className: togetherClass, html: '<button type="button" class="feed-reaction' + togetherOn + '"' + demoAttr + ' data-post="' + post.id + '" data-reaction="together">' + demoIcon('heart-handshake') + '<span>' + togetherLabel + '</span><span class="feed-count"' + (together ? '' : ' style="opacity:0"') + '>' + (together || 0) + '</span></button>' };
             }
             var personalDemo = post.demo ? ' data-demo="1"' : '';
-            var html = ['proud', 'believe', 'with_you'].map(function(key) {
-                var label = key === 'proud' ? 'Горжусь' : (key === 'believe' ? 'Верю в тебя' : 'Я с тобой');
-                var glyph = key === 'proud' ? 'heart' : (key === 'believe' ? 'flame' : 'hands');
-                var n = (post.reactions && post.reactions[key]) || 0;
-                var mine = selected.indexOf(key) >= 0 ? ' is-mine' : '';
-                return '<button type="button" class="feed-reaction' + mine + '"' + personalDemo + ' data-post="' + post.id + '" data-reaction="' + key + '">' + demoIcon(glyph) + '<span>' + label + '</span><span class="feed-count"' + (n ? '' : ' style="opacity:0"') + '>' + (n || 0) + '</span></button>';
-            }).join('');
+            var html = personalGroup(['proud','believe','support','admire','joy','inspired','hug'], 'Горжусь', 'heart') + personalGroup(['gather','act','push','continue','risk','dare','breakthrough'], 'Соберись', 'flame');
             return { className: 'feed-reactions', html: html };
         }
         function residentFormAfterIz(count) {
@@ -407,11 +404,15 @@ function formatShowcasePrice(price) {
             if (post.type === 'day' && payload.photo_url) {
                 slides.push('<div class="feed-slide feed-day-photo"><div class="feed-hero is-whole"><img class="feed-hero-img" alt="" src="' + escapeHtml(payload.photo_url) + '"></div></div>');
             }
+            function helpButton(dream) {
+                if (!post.author_id || !dream) return '';
+                return '<button type="button" class="feed-help-link" data-feed-help="dream" data-owner-id="' + escapeAttr(post.author_id || '') + '" data-dream-id="' + escapeAttr(dream.dream_id || dream.id || '') + '" data-dream-title="' + escapeAttr(dream.title || '') + '" data-dream-owner="' + escapeAttr(post.author || '') + '">Помочь</button>';
+            }
             slides = slides.concat((payload.dreams || []).map(function(dream) {
                 var steps = dream.steps || [];
                 var done = steps.filter(function(step) { return feedStepState(step) === 'done'; }).length;
                 var rows = steps.map(function(step) { return demoStepRow(step.title, feedStepState(step), '', step.comment); }).join('');
-                return '<div class="feed-slide">' + demoHero(dream.title || 'Мечта', '', demoPhoto(dream), demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + done + ' из ' + steps.length + ' выполнено</span></div>' + demoBar(done, steps.length) + islandActivityLine(dream) + '<div class="feed-steps">' + rows + '</div></div></div>';
+                return '<div class="feed-slide">' + demoHero(dream.title || 'Мечта', '', demoPhoto(dream), demo) + '<div class="feed-body"><div class="feed-today"><b>Сегодня</b><span class="feed-pill">' + done + ' из ' + steps.length + ' выполнено</span></div>' + demoBar(done, steps.length) + islandActivityLine(dream) + '<div class="feed-steps">' + rows + '</div>' + helpButton(dream) + '</div></div>';
             }));
             var summary = payload.summary;
             if (!summary || summary.total == null) {
@@ -425,7 +426,7 @@ function formatShowcasePrice(price) {
                 });
                 summary = { done: doneAll, total: total };
             }
-            slides.push(dayFinaleSlide(post, summary));
+            slides.push(dayFinaleSlide(post, summary) + (post.author_id ? '<button type="button" class="feed-help-link feed-help-final" data-feed-help="final" data-owner-id="' + escapeAttr(post.author_id) + '" data-dream-owner="' + escapeAttr(post.author || '') + '">Помочь</button>' : ''));
             return slides.join('');
         }
 

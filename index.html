@@ -1385,6 +1385,18 @@
             #showcase-grid { grid-template-columns: 1fr !important; }
         }
         .showcase-card .showcase-help-btn:hover { opacity:0.9; }
+        .feed-reaction-group { position:relative; display:inline-block; min-width:0; }
+        .feed-reaction-group-summary { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:42px; padding:0 8px; border:0; border-radius:10px; color:#3f5d47; background:#f4f8f4; cursor:pointer; font:inherit; font-size:12px; font-weight:700; list-style:none; }
+        .feed-reaction-group-summary::-webkit-details-marker { display:none; }
+        .feed-reaction-group[open] .feed-reaction-group-summary { background:#dff0e1; }
+        .feed-reaction-group-summary svg { width:18px; height:18px; }
+        .feed-reaction-options { position:absolute; z-index:8; left:0; bottom:calc(100% + 4px); display:grid; grid-template-columns:repeat(2,minmax(100px,1fr)); gap:3px; padding:5px; border:1px solid #dce7de; border-radius:10px; background:#fff; box-shadow:0 3px 12px rgba(0,0,0,.12); }
+        .feed-reaction-option { display:flex; align-items:center; justify-content:space-between; gap:5px; min-height:30px; padding:4px 7px; border:0; border-radius:7px; background:#f7faf7; color:#36543d; font:inherit; font-size:11px; white-space:nowrap; cursor:pointer; }
+        .feed-reaction-option.is-mine { background:#cce8cf; font-weight:700; }
+        .feed-reaction-option .feed-count { color:#5b6d60; font-size:10px; }
+        .feed-help-link { display:inline-flex; align-items:center; justify-content:center; min-height:34px; margin-top:8px; padding:6px 14px; border:1px solid #4caf50; border-radius:8px; background:#fff; color:#2e7d32; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+        .feed-help-link:hover { background:#edf8ee; }
+        @media (max-width:390px) { .feed-reaction-group-summary { padding:0 5px; font-size:11px; } .feed-reaction-options { grid-template-columns:1fr; } }
         .showcase-card .showcase-sent-btn { width:100%; padding:10px; background:#e0e0e0; color:#666; border:1px solid #ccc; border-radius:4px; font-weight:600; margin-top:8px; cursor:default; }
         #toast-container { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:1000; pointer-events:none; }
         #toast-container .toast { background:rgba(0,0,0,0.85); color:#fff; padding:12px 16px; border-radius:8px; font-size:14px; max-width:92vw; box-shadow:0 4px 12px rgba(0,0,0,0.2); animation:toast-in 0.25s ease; display:flex; align-items:center; gap:10px; }
@@ -5802,7 +5814,7 @@
             } else if (favorite) {
                 phrase.textContent = 'Добавили в избранное.';
             } else {
-                phrase.textContent = n.support_phrase || ({proud: 'Горжусь', believe: 'Верю в тебя', with_you: 'Я с тобой'})[n.type];
+                phrase.textContent = n.support_phrase || ({proud: 'Горжусь', believe: 'Верю', with_you: 'С тобой', support: 'Поддерживаю', admire: 'Восхищаюсь', joy: 'Радуюсь', inspired: 'Вдохновляюсь', hug: 'Обнимаю', gather: 'Соберись', act: 'Действуй', push: 'Дожимай', continue: 'Продолжай', risk: 'Рискни', dare: 'Дерзай', breakthrough: 'Прорвись'})[n.type];
             }
             copy.append(name, time, phrase);
             card.append(copy);
@@ -6360,7 +6372,7 @@
                 helpBtn.className = 'showcase-help-link';
                 helpBtn.textContent = 'Помочь';
                 helpBtn.addEventListener('click', function() {
-                    showToast('Ведутся технические работы. Скоро эта функция будет доступна');
+                    openHelpModal(d);
                 });
                 actionsEnd.appendChild(helpBtn);
                 actions.appendChild(actionsEnd);
@@ -6699,6 +6711,7 @@
             var contactFallback = document.getElementById('modal-help-contact-fallback');
             var msg = (function() {
                 var hn = (currentUser && (currentUser.full_name || '').trim()) || '...';
+                if (currentHelpDream.generic) return 'Привет, ' + (currentHelpDream.user_name || 'друг') + '! Я с Острова и хочу помочь тебе в осуществлении твоих мечт';
                 return 'Привет ' + (dream.user_name || 'тебя') + '. Меня зовут ' + hn + '. Я хочу помочь тебе в осуществлении мечты: «' + (dream.dream || '') + '», которую я увидел в «Завтраке исполняющем желания».';
             })();
             var messageEl = document.getElementById('modal-help-message');
@@ -6708,7 +6721,7 @@
             contactBtns.innerHTML = '';
             contactFallback.textContent = 'Загрузка контактов…';
             document.getElementById('modal-help-dream').classList.remove('hidden');
-            fetch(API_BASE_URL + '/dreams/' + dream.id + '/help-intent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: currentUser.id }) }).catch(function() {});
+            if (dream.id) fetch(API_BASE_URL + '/dreams/' + dream.id + '/help-intent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: currentUser.id }) }).catch(function() {});
             var d = showcaseDreamsCache.find(function(x) { return x.id === dream.id; });
             if (d && !d.is_helping) { d.is_helping = true; updateShowcaseCount('helping', 1); }
             function renderContactButtons(contact) {
@@ -6745,7 +6758,8 @@
             }
             var ctrl = new AbortController();
             var timeout = setTimeout(function() { ctrl.abort(); }, 5000);
-            fetch(API_BASE_URL + '/dreams/' + dream.id + '/contact', { cache: 'no-store', signal: ctrl.signal })
+            var contactUrl = dream.id ? (API_BASE_URL + '/dreams/' + dream.id + '/contact') : (API_BASE_URL + '/users/' + encodeURIComponent(dream.owner_id || '') + '/contact');
+            fetch(contactUrl, { cache: 'no-store', signal: ctrl.signal })
                 .then(function(r) { return r.ok ? r.json() : Promise.reject(); })
                 .then(function(contact) {
                     clearTimeout(timeout);
@@ -6760,7 +6774,9 @@
             if (!currentHelpDream) return;
             var messageEl = document.getElementById('modal-help-message');
             var helperName = (currentUser && (currentUser.full_name || '').trim()) || '...';
-            var msg = 'Привет ' + (currentHelpDream.user_name || 'тебя') + '. Меня зовут ' + helperName + '. Я хочу помочь тебе в осуществлении мечты: «' + (currentHelpDream.dream || '') + '», которую я увидел в «Завтраке исполняющем желания».';
+            var msg = currentHelpDream.generic
+                ? 'Привет, ' + (currentHelpDream.user_name || 'друг') + '! Я с Острова и хочу помочь тебе в осуществлении твоих мечт'
+                : 'Привет ' + (currentHelpDream.user_name || 'тебя') + '. Меня зовут ' + helperName + '. Я хочу помочь тебе в осуществлении мечты: «' + (currentHelpDream.dream || '') + '», которую я увидел в «Завтраке исполняющем желания».';
             if (messageEl) messageEl.value = msg;
         }
         function closeHelpModal() {
@@ -14073,6 +14089,18 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }
         function bindFeedCards(host, demo, publicFeed) {
             if (!host) return;
+            host.querySelectorAll('[data-feed-help]').forEach(function(button) {
+                button.addEventListener('click', function() {
+                    if (typeof openHelpModal !== 'function') return;
+                    openHelpModal({
+                        id: button.dataset.dreamId || '',
+                        owner_id: button.dataset.ownerId || '',
+                        generic: button.dataset.feedHelp === 'final',
+                        dream: button.dataset.dreamTitle || '',
+                        user_name: button.dataset.dreamOwner || ''
+                    });
+                });
+            });
             host.querySelectorAll('[data-beach-mark]').forEach(function(card) { paintBeachMark(card, true); });
             host.querySelectorAll('[data-island-share]').forEach(function(button) {
                 var card = button.closest('.feed-post');
