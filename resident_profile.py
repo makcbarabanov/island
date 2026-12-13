@@ -32,6 +32,15 @@ PUBLIC_DREAM = """
     AND d.rule_code IS DISTINCT FROM 'diary_journal'
 """
 
+# Служебная мечта библиотеки остаётся доступной библиотечным API,
+# но не является обычной мечтой в публичном профиле.
+PROFILE_DREAM = PUBLIC_DREAM + """
+    AND NOT (
+        d.rule_code = 'books_reading'
+        AND COALESCE(d.settings, '{}'::jsonb) @> '{"library_mode": true}'::jsonb
+    )
+"""
+
 CONFIRMED_FULFILLMENT = """
     (l.source = 'owner_confirmed' OR (l.source = 'legacy' AND l.fulfilled_by_user_id = d.user_id))
 """
@@ -171,7 +180,7 @@ def current_dreams(cur, user_id):
                ) AS steps_done
         FROM dreams d
         JOIN dreams_statuses s ON s.id = d.status_id
-        WHERE d.user_id = %s AND {PUBLIC_DREAM} AND s.code = 'in_progress'
+        WHERE d.user_id = %s AND {PROFILE_DREAM} AND s.code = 'in_progress'
         ORDER BY d.id DESC
         """,
         (user_id,),
@@ -197,7 +206,7 @@ def fulfilled_dreams(cur, user_id):
                max(COALESCE(l.confirmed_at, l.date::timestamp)) AS last_at
         FROM dreams d
         JOIN dreams_log l ON l.dream_id = d.id
-        WHERE d.user_id = %s AND {PUBLIC_DREAM} AND {CONFIRMED_FULFILLMENT}
+        WHERE d.user_id = %s AND {PROFILE_DREAM} AND {CONFIRMED_FULFILLMENT}
         GROUP BY d.id, d.dream, d.image_url
         ORDER BY last_at DESC NULLS LAST, d.id DESC
         """,
@@ -224,7 +233,7 @@ def helped_dreams(cur, user_id):
         JOIN dreams_log l ON l.id = h.fulfillment_id
         JOIN dreams d ON d.id = l.dream_id
         JOIN users u ON u.id = d.user_id
-        WHERE h.user_id = %s AND {CONFIRMED_HELP} AND {PUBLIC_DREAM}
+        WHERE h.user_id = %s AND {CONFIRMED_HELP} AND {PROFILE_DREAM}
         GROUP BY d.id, u.id
         ORDER BY d.id DESC
         """,

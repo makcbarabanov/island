@@ -189,10 +189,13 @@ function formatShowcasePrice(price) {
                 subtitle = '';
             }
             var fulfilledTotal = collective.fulfilled_dreams_total;
+            var fulfilledDaily = collective.fulfilled_dreams;
             var fulfilledLine = '';
             if (Number.isInteger(fulfilledTotal)) {
+                var fulfilledChange = Number.isInteger(fulfilledDaily) && fulfilledDaily > 0
+                    ? ' <span class="feed-collective-growth">(+' + fulfilledDaily + ')</span>' : '';
                 fulfilledLine = '<p class="feed-collective-count feed-collective-fulfilled">'
-                    + fulfilledVerb(fulfilledTotal) + ' ' + fulfilledTotal + ' ' + dreamCountWord(fulfilledTotal) + '.</p>';
+                    + fulfilledVerb(fulfilledTotal) + ' ' + fulfilledTotal + fulfilledChange + ' ' + dreamCountWord(fulfilledTotal) + '.</p>';
             }
             var when = demoDateLabel(post.date);
             var badge = (demo || post.demo) ? '<div class="feed-collective-demo-row"><span class="feed-demo-badge">ДЕМО</span></div>' : '<div class="feed-collective-demo-row"></div>';
