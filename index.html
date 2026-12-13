@@ -6271,7 +6271,7 @@
                     var authorAvatar = document.createElement('img');
                     authorAvatar.className = 'showcase-author-avatar';
                     authorAvatar.alt = '';
-                    authorAvatar.src = API_BASE_URL + '/public-media/' + String(d.user_avatar_path).replace(/^\/+/, '') + '?view=avatar&v=' + encodeURIComponent(String(d.user_id || ''));
+                    authorAvatar.src = API_BASE_URL + '/public-media/' + String(d.user_avatar_path).replace(/^\/+/, '') + '?view=avatar&v=' + encodeURIComponent(String(Date.now()));
                     authorAvatar.addEventListener('error', function() { this.remove(); });
                     author.appendChild(authorAvatar);
                 } else {
