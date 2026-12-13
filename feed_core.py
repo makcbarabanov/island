@@ -1110,12 +1110,15 @@ def unread_support_count(cur, user_id):
             SELECT count(*) FROM dream_favorite_notifications n JOIN dreams d ON d.id = n.dream_id
             WHERE n.owner_id = %s AND d.user_id = n.owner_id AND n.notice_unread
               AND n.created_at >= TIMESTAMPTZ '2026-12-01 00:00:00+03'
+        ) + (
+            SELECT count(*) FROM app_install_notifications n
+            WHERE n.user_id = %s AND n.read_at IS NULL
         ) AS count
-    """, (user_id, user_id))
+    """, (user_id, user_id, user_id))
     return cur.fetchone()["count"]
 
 
-def mark_support_read(cur, user_id, ids, favorite_ids=()):
+def mark_support_read(cur, user_id, ids, favorite_ids=(), install_ids=()):
     if ids:
         cur.execute("""
             UPDATE feed_reactions r SET support_read_at = NOW() FROM feed_posts f
@@ -1129,6 +1132,12 @@ def mark_support_read(cur, user_id, ids, favorite_ids=()):
             WHERE d.id = n.dream_id AND d.user_id = n.owner_id AND n.owner_id = %s
               AND n.id = ANY(%s) AND n.notice_unread
         """, (user_id, favorite_ids))
+    if install_ids:
+        cur.execute("""
+            UPDATE app_install_notifications
+            SET read_at = NOW()
+            WHERE user_id = %s AND id = ANY(%s) AND read_at IS NULL
+        """, (user_id, install_ids))
     return unread_support_count(cur, user_id)
 
 

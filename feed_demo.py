@@ -15,7 +15,11 @@ from feed_demo_data import REACTIONS, RUN_ID
 SEED_PATH = Path(__file__).resolve().parent / "data" / "feed_demo_dec2026.json"
 MIGRATION_PATH = Path(__file__).resolve().parent / "_sql" / "mig_feed_demo.sql"
 
-BELL_VISIBLE = {"favorite", "like", "proud", "believe", "with_you", "install_app"}
+BELL_VISIBLE = {
+    "favorite", "like", "proud", "believe", "with_you", "install_app",
+    "support", "admire", "joy", "inspired", "hug", "gather", "act",
+    "push", "continue", "risk", "dare", "breakthrough",
+}
 
 
 def bell_keeps(kind: str) -> bool:

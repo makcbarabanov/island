@@ -3713,13 +3713,13 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">571</span>
+                    <span class="app-version" aria-hidden="true">572</span>
                 </div>
             </footer>
         </div>
     </div>
 
-    <script src="/assets/ui/feed-cards.js?v=571"></script>
+    <script src="/assets/ui/feed-cards.js?v=572"></script>
     <script src="/assets/ui/resident-profile-modal.js?v=558"></script>
     <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone-confirm"></script>
     <script>
@@ -5834,14 +5834,14 @@
             return card;
         }
         var supportListRevision = 0;
-        async function acknowledgeShownSupport(ids, favorites, user, revision) {
+        async function acknowledgeShownSupport(ids, favorites, installIds, user, revision) {
             if (revision !== supportListRevision || !currentUser || currentUser.id !== user ||
                 document.hidden || document.getElementById('notifications-block').classList.contains('hidden')) return;
             try {
-                for (var i = 0; i < Math.max(ids.length, favorites.length); i += 200) {
+                for (var i = 0; i < Math.max(ids.length, favorites.length, installIds.length); i += 200) {
                     var response = await fetch('/dreams/notifications/read', {
                         method: 'POST', headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({ids: ids.slice(i, i + 200), favorite_ids: favorites.slice(i, i + 200)})
+                        body: JSON.stringify({ids: ids.slice(i, i + 200), favorite_ids: favorites.slice(i, i + 200), install_ids: installIds.slice(i, i + 200)})
                     });
                     if (!response.ok) break;
                 }
@@ -6114,8 +6114,10 @@
                     if (data.contact_reminder) list.appendChild(contactReminderCard(data.contact_reminder, user));
                     var shownUnread = [];
                     var shownFavorites = [];
+                    var shownInstall = [];
                     notifications.forEach(function(n) {
                         if (n.type === 'install_app') {
+                            if (n.unread && n.id) shownInstall.push(n.id);
                             var installCard = document.createElement('article');
                             installCard.className = 'install-notice';
                             var timImg = document.createElement('img');
@@ -6143,7 +6145,7 @@
                             list.appendChild(installCard);
                             return;
                         }
-                        if (n.type === 'proud' || n.type === 'believe' || n.type === 'with_you' || n.type === 'favorite') {
+                        if (n.type === 'favorite' || n.reaction_id) {
                             list.appendChild(supportNoticeCard(n));
                             if (n.unread && n.reaction_id) shownUnread.push(n.reaction_id);
                             if (n.unread && n.favorite_id) shownFavorites.push(n.favorite_id);
@@ -6182,8 +6184,8 @@
                         card.appendChild(dreamP);
                         list.appendChild(card);
                     });
-                    if (shownUnread.length || shownFavorites.length) requestAnimationFrame(function() {
-                        requestAnimationFrame(function() { acknowledgeShownSupport(shownUnread, shownFavorites, user, revision).catch(function() {}); });
+                    if (shownUnread.length || shownFavorites.length || shownInstall.length) requestAnimationFrame(function() {
+                        requestAnimationFrame(function() { acknowledgeShownSupport(shownUnread, shownFavorites, shownInstall, user, revision).catch(function() {}); });
                     });
                 })
                 .catch(function() {
@@ -6733,7 +6735,7 @@
             var msg = (function() {
                 var hn = (currentUser && (currentUser.full_name || '').trim()) || '...';
                 if (currentHelpDream.generic) return 'Привет, ' + (currentHelpDream.user_name || 'друг') + '! Я с Острова и хочу помочь тебе в осуществлении твоих мечт';
-                return 'Привет ' + (dream.user_name || 'тебя') + '. Меня зовут ' + hn + '. Я хочу помочь тебе в осуществлении мечты: «' + (dream.dream || '') + '», которую я увидел в «Завтраке исполняющем желания».';
+                return 'Привет ' + (dream.user_name || 'тебя') + '. Меня зовут ' + hn + '. Я хочу помочь тебе в осуществлении мечты: «' + (dream.dream || '') + '», которую я увидел в социальной сети «Остров».';
             })();
             var messageEl = document.getElementById('modal-help-message');
             if (messageEl) messageEl.value = msg;
@@ -6797,7 +6799,7 @@
             var helperName = (currentUser && (currentUser.full_name || '').trim()) || '...';
             var msg = currentHelpDream.generic
                 ? 'Привет, ' + (currentHelpDream.user_name || 'друг') + '! Я с Острова и хочу помочь тебе в осуществлении твоих мечт'
-                : 'Привет ' + (currentHelpDream.user_name || 'тебя') + '. Меня зовут ' + helperName + '. Я хочу помочь тебе в осуществлении мечты: «' + (currentHelpDream.dream || '') + '», которую я увидел в «Завтраке исполняющем желания».';
+                : 'Привет ' + (currentHelpDream.user_name || 'тебя') + '. Меня зовут ' + helperName + '. Я хочу помочь тебе в осуществлении мечты: «' + (currentHelpDream.dream || '') + '», которую я увидел в социальной сети «Остров».';
             if (messageEl) messageEl.value = msg;
         }
         function closeHelpModal() {
@@ -15663,7 +15665,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=571" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
+<script src="/assets/ui/fulfillment.js?v=572" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
     <script src="/assets/ui/guest-invite.js?v=535"></script>
     <script src="/assets/ui/guest-vitrine.js?v=535"></script>
 </body>

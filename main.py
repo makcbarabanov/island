@@ -4473,7 +4473,7 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
             countable = [item for item in out if item.get("type") not in hidden_for_count
                          and item.get("type") != "install_app"
                          and bell_keeps(item.get("type"))]
-            cur.execute("SELECT id, created_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC LIMIT 1", (user_id,))
+            cur.execute("SELECT id, created_at, read_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC LIMIT 1", (user_id,))
             latest_row = cur.fetchone()
             latest_install = latest_row["created_at"] if latest_row else None
             newer_count = 0
@@ -4490,7 +4490,7 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
                 created = cur.fetchone()
                 conn.commit()
             if not pwa:
-                cur.execute("SELECT id, created_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC", (user_id,))
+                cur.execute("SELECT id, created_at, read_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC", (user_id,))
                 for row in cur.fetchall():
                     at_val = row["created_at"]
                     out.append({
@@ -4498,6 +4498,7 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
                         "id": row["id"],
                         "subject_name": "Островёнок Тим",
                         "message": "Установи приложение Острова — так заходить на Остров будет удобнее и быстрее.",
+                        "unread": row["read_at"] is None,
                         "_at": at_val.isoformat() if at_val and hasattr(at_val, "isoformat") else str(at_val or ""),
                     })
             visible = [item for item in out if bell_keeps(item.get("type"))]
@@ -4544,6 +4545,7 @@ def acknowledge_contact_reminder(body: ContactReminderBody, request: Request):
 class SupportReadBody(BaseModel):
     ids: list[int] = Field(default_factory=list, max_length=200)
     favorite_ids: list[int] = Field(default_factory=list, max_length=200)
+    install_ids: list[int] = Field(default_factory=list, max_length=200)
 
 
 @app.get("/dreams/notifications/unread")
@@ -4563,7 +4565,7 @@ def acknowledge_support_notices(body: SupportReadBody, request: Request):
     conn = get_db_connection()
     try:
         with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
-            return {"count": mark_support_read(cur, user_id, body.ids, body.favorite_ids)}
+            return {"count": mark_support_read(cur, user_id, body.ids, body.favorite_ids, body.install_ids)}
     finally:
         _return_conn(conn)
 
