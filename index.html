@@ -1364,6 +1364,8 @@
         .showcase-cover img { width:72px; height:72px; object-fit:contain; object-position:center; display:block; background:#edf0ec; }
         .showcase-cover-empty { display:flex; align-items:center; justify-content:center; }
         .showcase-card .showcase-author { font-size:13px; color:#7a8490; margin:0 0 2px; line-height:1.3; overflow-wrap:break-word; word-break:normal; }
+        .showcase-card .showcase-author a { color:inherit; text-decoration:none; }
+        .showcase-card .showcase-author a:hover { text-decoration:underline; }
         .showcase-created { color:#8b939c; font-size:11px; font-weight:500; line-height:1.2; white-space:nowrap; }
         .showcase-card .showcase-dream { font-size:17px; font-weight:700; color:#1f2933; margin:2px 0 6px; line-height:1.35; overflow-wrap:break-word; word-break:normal; }
         .showcase-card .dream-reaction-counts { white-space:nowrap; }
@@ -2541,7 +2543,7 @@
         }
     </style>
 <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=547">
-<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=557">
+<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=558">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
 <link rel="stylesheet" href="/assets/ui/contact-channels.css?v=preferred-contact">
 </head>
@@ -3687,14 +3689,14 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">557</span>
+                    <span class="app-version" aria-hidden="true">558</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=547"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=557"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=558"></script>
     <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone-confirm"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
@@ -6272,7 +6274,17 @@
                 } else {
                 var author = document.createElement('div');
                 author.className = 'showcase-author';
-                author.textContent = '👤 ' + (d.user_name || 'Участник');
+                author.appendChild(document.createTextNode('👤 '));
+                var authorLink = document.createElement('a');
+                authorLink.href = '/island/resident/' + encodeURIComponent(d.user_id);
+                authorLink.dataset.residentProfile = String(d.user_id);
+                authorLink.textContent = d.user_name || 'Участник';
+                authorLink.addEventListener('click', function(event) {
+                    if (!window.IslandResidentProfile || !d.user_id) return;
+                    event.preventDefault();
+                    IslandResidentProfile.open(String(d.user_id));
+                });
+                author.appendChild(authorLink);
                 var dreamText = document.createElement('div');
                 dreamText.className = 'showcase-dream';
                 dreamText.textContent = (d.dream || '').slice(0, 200) + ((d.dream || '').length > 200 ? '…' : '');
