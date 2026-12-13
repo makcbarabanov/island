@@ -1257,8 +1257,10 @@
         #modal-feed-post .modal-actions button { width: 100%; min-height: 48px; margin: 0; border-radius: 14px; font-size: 18px; }
         #modal-feed-post #feed-post-no { background: #fff; color: #4e5652; border: 1px solid #d5d5d5; box-shadow: none; }
         #modal-feed-post .modal { max-height: calc(100dvh - 16px); overflow-y: auto; }
-        #modal-feed-post .feed-post-photo { margin: 0 0 14px; display: flex; flex-direction: column; align-items: center; }
-        #modal-feed-post .feed-post-photo[hidden] { display: none; }
+        #modal-feed-post .feed-post-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; max-height: min(46vh, 360px); margin: 0 0 14px; padding: 2px; overflow-y: auto; }
+        #modal-feed-post .feed-post-photos[hidden] { display: none; }
+        #modal-feed-post .feed-post-photo-item { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        #modal-feed-post .feed-post-photo-title { width: 100%; margin: 0; color: #52635a; font-size: 12px; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }
         #modal-feed-post .feed-post-photo-slot { position: relative; width: 112px; height: 112px; }
         #modal-feed-post .feed-post-photo-add,
         #modal-feed-post .feed-post-photo-preview { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 112px; height: 112px; margin: 0; padding: 0; border: 1px solid #dce1de; border-radius: 12px; background: #f1f3f2; color: #52635a; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; box-shadow: none; overflow: hidden; }
@@ -1269,6 +1271,7 @@
         #modal-feed-post .feed-post-photo-remove.hidden { display: none; }
         #modal-feed-post .feed-post-photo-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
         #modal-feed-post .feed-post-photo-remove { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 34px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: rgba(255,255,255,.95); color: #c62828; font: inherit; font-size: 24px; line-height: 1; cursor: pointer; box-shadow: none; }
+        #modal-feed-post .feed-post-photo-pencil { position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: rgba(255,255,255,.95); color: #52635a; font-size: 17px; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.14); pointer-events: none; }
         #modal-feed-post .feed-post-photo-error { margin: 6px 0 0; color: #b42318; font-size: 13px; font-weight: 650; }
         #modal-feed-post .feed-post-photo-error[hidden] { display: none; }
         #modal-feed-post .feed-post-photo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -3314,20 +3317,9 @@
                     <h3 id="modal-feed-post-title">Постим?</h3>
                     <p class="feed-post-lead">Поделись своим движением к мечте с жителями Острова.</p>
                     <p class="feed-post-slogan">Мечты реальнее вместе!</p>
-                    <div class="feed-post-photo" id="feed-post-photo" hidden>
-                        <div class="feed-post-photo-slot">
-                            <button type="button" class="feed-post-photo-add" id="feed-post-photo-add">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.3"/></svg>
-                                <span>Добавить фото</span>
-                            </button>
-                            <button type="button" class="feed-post-photo-preview hidden" id="feed-post-photo-preview" aria-label="Заменить фото">
-                                <img alt="" id="feed-post-photo-img">
-                            </button>
-                            <button type="button" class="feed-post-photo-remove hidden" id="feed-post-photo-remove" aria-label="Удалить фото">×</button>
-                        </div>
-                        <input class="feed-post-photo-input" id="feed-post-photo-input" type="file" accept="image/jpeg,image/png,image/webp" tabindex="-1">
-                        <p class="feed-post-photo-error" id="feed-post-photo-error" hidden></p>
-                    </div>
+                    <div class="feed-post-photos" id="feed-post-photos" hidden></div>
+                    <input class="feed-post-photo-input" id="feed-post-photo-input" type="file" accept="image/jpeg,image/png,image/webp" tabindex="-1">
+                    <p class="feed-post-photo-error" id="feed-post-photo-error" hidden></p>
                     <div class="modal-actions">
                         <button type="button" id="feed-post-no">Нет</button>
                         <button type="button" id="feed-post-yes">Да</button>
@@ -3689,7 +3681,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">558</span>
+                    <span class="app-version" aria-hidden="true">559</span>
                 </div>
             </footer>
         </div>
@@ -14335,32 +14327,56 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 if (host) host.innerHTML = '<p class="island-empty">Не удалось открыть ленту.</p>';
             }
         }
-        var feedPostPhoto = '';
-        function syncFeedPostPhoto() {
-            var add = document.getElementById('feed-post-photo-add');
-            var preview = document.getElementById('feed-post-photo-preview');
-            var remove = document.getElementById('feed-post-photo-remove');
-            var img = document.getElementById('feed-post-photo-img');
-            if (!add || !preview || !remove || !img) return;
-            if (feedPostPhoto) {
-                add.classList.add('hidden');
-                preview.classList.remove('hidden');
-                remove.classList.remove('hidden');
-                img.src = feedPostPhoto;
-            } else {
-                add.classList.remove('hidden');
-                preview.classList.add('hidden');
-                remove.classList.add('hidden');
-                img.removeAttribute('src');
-            }
+        var feedPostPhotos = Object.create(null);
+        var feedPostPhotoDreamId = null;
+        function feedPostPhotoDreams() {
+            return feedPostPrompt && feedPostPrompt.kind === 'day' && feedPostPrompt.preview && Array.isArray(feedPostPrompt.preview.dreams)
+                ? feedPostPrompt.preview.dreams : [];
         }
-        function resetFeedPostPhoto() {
-            feedPostPhoto = '';
+        function openFeedPostPhotoPicker(dreamId) {
+            feedPostPhotoDreamId = String(dreamId);
+            var input = document.getElementById('feed-post-photo-input');
+            if (input) input.click();
+        }
+        function syncFeedPostPhotos() {
+            var host = document.getElementById('feed-post-photos');
+            if (!host) return;
+            host.innerHTML = '';
+            feedPostPhotoDreams().forEach(function(dream) {
+                var dreamId = String(dream.id || dream.dream_id || '');
+                if (!dreamId) return;
+                var custom = feedPostPhotos[dreamId] || '';
+                var source = custom || dream.photo_url || '';
+                var item = document.createElement('div');
+                item.className = 'feed-post-photo-item';
+                item.innerHTML = '<p class="feed-post-photo-title">' + escapeHtml(dream.title || 'Мечта') + '</p>'
+                    + '<div class="feed-post-photo-slot">'
+                    + (source
+                        ? '<button type="button" class="feed-post-photo-preview" aria-label="Заменить фото"><img alt="" src="' + escapeHtml(source) + '"><span class="feed-post-photo-pencil" aria-hidden="true">✎</span></button>'
+                        : '<button type="button" class="feed-post-photo-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.3"/></svg><span>Добавить фото</span></button>')
+                    + (custom ? '<button type="button" class="feed-post-photo-remove" aria-label="Удалить выбранное фото">×</button>' : '')
+                    + '</div>';
+                var picker = item.querySelector('.feed-post-photo-add, .feed-post-photo-preview');
+                if (picker) picker.addEventListener('click', function() { openFeedPostPhotoPicker(dreamId); });
+                var remove = item.querySelector('.feed-post-photo-remove');
+                if (remove) remove.addEventListener('click', function(event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    delete feedPostPhotos[dreamId];
+                    syncFeedPostPhotos();
+                });
+                host.appendChild(item);
+            });
+            host.hidden = feedPostPhotoDreams().length === 0;
+        }
+        function resetFeedPostPhotos() {
+            feedPostPhotos = Object.create(null);
+            feedPostPhotoDreamId = null;
             var input = document.getElementById('feed-post-photo-input');
             if (input) input.value = '';
             var error = document.getElementById('feed-post-photo-error');
             if (error) { error.hidden = true; error.textContent = ''; }
-            syncFeedPostPhoto();
+            syncFeedPostPhotos();
         }
         function showFeedPostPhotoError(message) {
             var error = document.getElementById('feed-post-photo-error');
@@ -14374,9 +14390,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }
         function openFeedPrompt(prompt) {
             feedPostPrompt = prompt;
-            resetFeedPostPhoto();
-            var photo = document.getElementById('feed-post-photo');
-            if (photo) photo.hidden = !prompt || prompt.kind !== 'day';
+            resetFeedPostPhotos();
             var modal = document.getElementById('modal-feed-post');
             if (modal) modal.classList.remove('hidden');
         }
@@ -14384,33 +14398,42 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             var modal = document.getElementById('modal-feed-post');
             if (modal) modal.classList.add('hidden');
             feedPostPrompt = null;
-            resetFeedPostPhoto();
+            resetFeedPostPhotos();
         }
         async function answerFeedPrompt(publish) {
             var prompt = feedPostPrompt;
-            var photo = prompt && prompt.kind === 'day' && publish ? feedPostPhoto : '';
-            closeFeedPrompt();
             if (!prompt) return;
-            if (prompt.kind === 'achievement' && !publish) return;
-            var url = prompt.kind === 'day' ? '/feed/day' : '/feed/achievement';
-            var body = prompt.kind === 'day'
-                ? { publish: !!publish, day: prompt.day, include_diary_comments: !!publish && isReportIncludeDiaryCommentsEnabled() }
-                : { dream_id: prompt.dreamId, old_value: prompt.old, new_value: prompt.new };
-            if (photo) body.photo = photo;
+            if (prompt.kind === 'achievement' && !publish) { closeFeedPrompt(); return; }
+            if (!actionLockBegin('feed-post')) return;
+            actionLockBindButton(feedYes, 'feed-post');
+            actionLockBindButton(feedNo, 'feed-post');
             try {
+                var url = prompt.kind === 'day' ? '/feed/day' : '/feed/achievement';
+                var body = prompt.kind === 'day'
+                    ? { publish: !!publish, day: prompt.day, include_diary_comments: !!publish && isReportIncludeDiaryCommentsEnabled(), photos: publish ? feedPostPhotos : {} }
+                    : { dream_id: prompt.dreamId, old_value: prompt.old, new_value: prompt.new };
                 var res = await fetch(API_BASE_URL + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-                if (publish && res.ok) {
-                    var block = document.getElementById('island-block');
-                    if (block && !block.classList.contains('hidden')) loadIslandFeed();
-                } else if (photo && !res.ok) {
+                if (res.ok) {
+                    closeFeedPrompt();
+                    if (publish) {
+                        var block = document.getElementById('island-block');
+                        if (block && !block.classList.contains('hidden')) loadIslandFeed();
+                    }
+                } else {
                     var detail = '';
                     try {
                         var err = await res.json();
                         if (err && typeof err.detail === 'string') detail = err.detail;
                     } catch (e) {}
-                    showToast(detail || 'Не удалось опубликовать фото');
+                    showFeedPostPhotoError(detail || (publish ? 'Не удалось опубликовать. Выбранные фото сохранены — попробуйте ещё раз.' : 'Не удалось сохранить решение. Попробуйте ещё раз.'));
+                    showToast(detail || 'Не удалось сохранить публикацию');
                 }
-            } catch (e) {}
+            } catch (e) {
+                showFeedPostPhotoError('Не удалось связаться с сервером. Выбранные фото сохранены — попробуйте ещё раз.');
+                showToast('Не удалось сохранить публикацию');
+            } finally {
+                actionLockEnd('feed-post');
+            }
         }
         async function maybeOfferDayPost(day) {
             if (!currentUser) return;
@@ -14420,7 +14443,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 var res = await fetch(API_BASE_URL + '/feed/day/offer' + query, { method: 'POST' });
                 if (!res.ok) return;
                 var data = await res.json();
-                if (data && data.ask && !feedPostPrompt) openFeedPrompt({ kind: 'day', day: data.date });
+                if (data && data.ask && !feedPostPrompt) openFeedPrompt({ kind: 'day', day: data.date, preview: data.preview });
             } catch (e) {}
         }
         async function maybeOfferAchievement(dreamId, oldValue, newValue) {
@@ -14439,20 +14462,11 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         var feedNo = document.getElementById('feed-post-no');
         if (feedYes) feedYes.addEventListener('click', function() { answerFeedPrompt(true); });
         if (feedNo) feedNo.addEventListener('click', function() { answerFeedPrompt(false); });
-        var feedPhotoAdd = document.getElementById('feed-post-photo-add');
-        var feedPhotoPreview = document.getElementById('feed-post-photo-preview');
-        var feedPhotoRemove = document.getElementById('feed-post-photo-remove');
         var feedPhotoInput = document.getElementById('feed-post-photo-input');
-        if (feedPhotoAdd) feedPhotoAdd.addEventListener('click', openFeedPostPhotoPicker);
-        if (feedPhotoPreview) feedPhotoPreview.addEventListener('click', openFeedPostPhotoPicker);
-        if (feedPhotoRemove) feedPhotoRemove.addEventListener('click', function(event) {
-            event.preventDefault();
-            event.stopPropagation();
-            resetFeedPostPhoto();
-        });
         if (feedPhotoInput) feedPhotoInput.addEventListener('change', function() {
             var file = feedPhotoInput.files && feedPhotoInput.files[0];
-            if (!file) return;
+            var dreamId = feedPostPhotoDreamId;
+            if (!file || !dreamId) return;
             if (['image/jpeg', 'image/png', 'image/webp'].indexOf(file.type) < 0) {
                 showFeedPostPhotoError('Разрешены только JPG, PNG и WEBP.');
                 feedPhotoInput.value = '';
@@ -14465,10 +14479,11 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             }
             var reader = new FileReader();
             reader.onload = function() {
-                feedPostPhoto = String(reader.result || '');
+                feedPostPhotos[dreamId] = String(reader.result || '');
                 var error = document.getElementById('feed-post-photo-error');
                 if (error) { error.hidden = true; error.textContent = ''; }
-                syncFeedPostPhoto();
+                syncFeedPostPhotos();
+                feedPostPhotoDreamId = null;
                 feedPhotoInput.value = '';
             };
             reader.onerror = function() {

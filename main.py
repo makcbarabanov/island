@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse, JSONResponse, PlainTextResponse, Response, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
-from typing import Optional, List, Literal, Tuple
+from typing import Optional, List, Literal, Tuple, Dict
 from dotenv import load_dotenv
 from passlib.hash import bcrypt
 
@@ -682,7 +682,7 @@ class FeedDayBody(BaseModel):
     publish: bool
     day: Optional[date] = None
     include_diary_comments: bool = False
-    photo: Optional[str] = None
+    photos: Optional[Dict[str, str]] = None
 
 class FeedAchievementBody(BaseModel):
     dream_id: int
@@ -5128,7 +5128,7 @@ def feed_day_decide(body: FeedDayBody, request: Request):
             ensure_feed_posts(cur)
             result = decide_day(cur, actor_id, bool(body.publish), day,
                                 include_diary_comments=body.include_diary_comments,
-                                photo=body.photo if body.publish else None)
+                                photos=body.photos if body.publish else None)
             if result.get("reason") == "not_launched":
                 conn.rollback()
                 raise HTTPException(status_code=403, detail="Публикации ленты ещё не запущены")

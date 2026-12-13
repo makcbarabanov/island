@@ -1,4 +1,4 @@
-"""Одно фото дня: без фото публикация прежняя, с фото файл сохраняется."""
+"""Фото дня выбираются по мечтам и сохраняются в снимке публикации."""
 
 import base64
 import os
@@ -41,15 +41,14 @@ def test_gate_still_blocks_day_photo(monkeypatch):
     assert decide_day(ExplodingCursor(), 1, True, photo=DATA_URL) == {"ok": False, "reason": "not_launched"}
 
 
-def test_posting_window_offers_one_photo_slot():
+def test_posting_window_offers_per_dream_photo_slots():
     html = open(os.path.join(os.path.dirname(__file__), "..", "index.html"), encoding="utf-8").read()
     start = html.find('id="modal-feed-post"')
     modal = html[start:html.find('id="modal-archive-dream"', start)]
-    assert 'id="feed-post-photo"' in modal
-    assert "Добавить фото" in modal
-    assert 'id="feed-post-photo-preview"' in modal
-    assert 'id="feed-post-photo-remove"' in modal
-    assert 'id="feed-post-photo-replace"' not in modal
+    assert 'id="feed-post-photos"' in modal
+    assert 'id="feed-post-photo-input"' in modal
+    assert "feedPostPhotoDreams" in html
+    assert "feed-post-photo-pencil" in html
     assert ">Заменить<" not in modal
     assert ">Удалить<" not in modal
-    assert "multiple" not in modal[modal.find('id="feed-post-photo-input"'):modal.find('id="feed-post-photo-input"') + 180]
+    assert "day_photo" not in html[html.find("async function answerFeedPrompt"):html.find("async function maybeOfferDayPost")]

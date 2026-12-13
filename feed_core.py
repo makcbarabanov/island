@@ -254,15 +254,23 @@ def _existing(cur, user_id: int, post_type: str, day):
 def day_offer(cur, user_id: int, day=None) -> dict:
     day = day or moscow_today()
     groups = day_groups(cur, user_id, day)
+    preview_groups = copy.deepcopy(groups)
+    ids = [int(group["id"]) for group in preview_groups if group.get("id") is not None]
+    if ids:
+        cur.execute("SELECT id, image_url FROM dreams WHERE id = ANY(%s)", (ids,))
+        available = {int(row["id"]): bool((row.get("image_url") or "").strip()) for row in cur.fetchall()}
+        for group in preview_groups:
+            if available.get(int(group["id"]), False):
+                group["photo_url"] = f"/dreams/{int(group['id'])}/photo"
     existing = _existing(cur, user_id, "day", day)
     return {
         "ask": day_is_explicit(groups) and existing is None,
         "date": day.isoformat(),
-        "preview": {"dreams": groups},
+        "preview": {"dreams": preview_groups},
     }
 
 
-def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comments=False, photo=None) -> dict:
+def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comments=False, photos=None, photo=None) -> dict:
     if not real_publish_enabled():
         return {"ok": False, "reason": "not_launched"}
     day = day or moscow_today()
@@ -274,8 +282,25 @@ def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comm
         return {"ok": True, "already": True, "status": existing["status"]}
     if not day_is_explicit(groups):
         return {"ok": False, "reason": "unmarked_steps"}
-    if publish and photo:
-        _fulfillment_core().decode_fulfillment_photo(photo)
+    # ``photo`` is retained only as a compatibility guard for old callers. It
+    # is never persisted as a day-level image; new callers must send ``photos``.
+    if photo is not None and photos is None:
+        return {"ok": False, "reason": "photo_format_changed"}
+    selected_photos = {}
+    for raw_dream_id, data_url in (photos or {}).items():
+        try:
+            dream_id = int(raw_dream_id)
+        except (TypeError, ValueError):
+            return {"ok": False, "reason": "invalid_photo_dream"}
+        if not data_url:
+            continue
+        selected_photos[dream_id] = data_url
+    group_ids = {int(group["id"]) for group in groups}
+    if set(selected_photos) - group_ids:
+        return {"ok": False, "reason": "invalid_photo_dream"}
+    if publish:
+        for data_url in selected_photos.values():
+            _fulfillment_core().decode_fulfillment_photo(data_url)
     status = "published" if publish else "declined"
     payload_groups = with_island_activity(cur, user_id, groups, day) if publish else groups
     payload = {"dreams": payload_groups}
@@ -303,14 +328,8 @@ def decide_day(cur, user_id: int, publish: bool, day=None, *, include_diary_comm
             cur.execute('SELECT image_url FROM dreams WHERE id=%s',(group['id'],))
             source=cur.fetchone()
             if source: _fulfillment_core().snapshot_photo(cur,row['id'],group['id'],source['image_url'])
-        if photo:
-            photo_url = _fulfillment_core().snapshot_day_photo(cur, row['id'], photo)
-            if photo_url:
-                cur.execute('SELECT payload FROM feed_posts WHERE id=%s', (row['id'],))
-                saved = cur.fetchone() or {}
-                payload = dict(saved.get('payload') or payload)
-                payload['photo_url'] = photo_url
-                cur.execute('UPDATE feed_posts SET payload=%s WHERE id=%s', (Json(payload), row['id']))
+        for dream_id, data_url in selected_photos.items():
+            _fulfillment_core().snapshot_uploaded_photo(cur, row['id'], dream_id, data_url)
     return {"ok": True, "already": False, "status": row["status"], "id": row["id"]}
 
 
