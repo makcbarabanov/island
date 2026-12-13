@@ -203,15 +203,15 @@ function formatShowcasePrice(price) {
                 + '<div class="feed-glass">' + demoIcon('check') + '<b>' + done + ' из ' + total + '</b><span>шагов выполнено</span><div class="feed-glass-progress"><div class="feed-bar"><i style="width:' + percent + '%"></i></div><em>' + percent + '%</em></div></div>'
                 + '</div><div class="' + reactions.className + '">' + reactions.html + '</div></article>';
             var fulfilled = collective.fulfilled_dreams;
+            var fulfilledTotal = collective.fulfilled_dreams_total;
+            var lines = '';
             if (Number.isInteger(fulfilled) && fulfilled > 0) {
-                var fulfilledWord = dreamCountWord(fulfilled);
-                var fulfilledTotal = collective.fulfilled_dreams_total;
-                var lines = '<p class="feed-collective-count">Исполнилось ещё ' + fulfilled + ' ' + fulfilledWord + '.</p>';
-                if (Number.isInteger(fulfilledTotal) && fulfilledTotal >= fulfilled) {
-                    lines += '<p class="feed-collective-count">А всего уже ' + fulfilledTotal + ' из 1 млн :)</p>';
-                }
-                html = html.replace('</h3>', '</h3>' + lines);
+                lines += '<p class="feed-collective-count">Исполнилось ещё ' + fulfilled + ' ' + dreamCountWord(fulfilled) + '.</p>';
             }
+            if (Number.isInteger(fulfilledTotal) && fulfilledTotal >= 0) {
+                lines += '<p class="feed-collective-count">Исполнено ' + fulfilledTotal + ' ' + dreamCountWord(fulfilledTotal) + '</p>';
+            }
+            if (lines) html = html.replace('</h3>', '</h3>' + lines);
             return html;
         }
         function renderFeedCards(posts, demo) {
