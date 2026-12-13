@@ -26,6 +26,15 @@ def test_like_and_favorite_retry_only_temporary_failures():
     assert "credentials: 'same-origin'" in body
 
 
+def test_like_and_favorite_are_locked_until_the_request_finishes():
+    body = HTML.split("function toggleShowcaseFlag(dreamId, kind)", 1)[1].split("function toggleShowcaseLike", 1)[0]
+    assert "var pendingShowcaseReactions = new Map();" in HTML
+    assert "if (pendingShowcaseReactions.has(pendingKey)) return;" in body
+    assert "pendingShowcaseReactions.set(pendingKey, true);" in body
+    assert "pendingShowcaseReactions.delete(pendingKey);" in body
+    assert ".finally(function()" in body
+
+
 def test_pool_size_stays_within_the_shared_postgres_budget():
     assert main.DB_POOL_MAX == 8
     assert "maxconn=DB_POOL_MAX" in SOURCE
