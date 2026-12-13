@@ -71,19 +71,19 @@ curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8001/dreams?user_id=1"
 # 1–2. в песочнице, после коммита
 git push origin main
 
-# 3. на проде: сначала метка отката, затем обновление
-ssh makc@188.225.44.48 'cd /home/makc/Apps/island && docker tag island-app:latest island-app:rollback && git pull --ff-only origin main && docker compose up -d --build'
+# 3. на проде: обновить регламент, проверить диск и сохранить три образа
+ssh makc@188.225.44.48 'cd /home/makc/Apps/island && git pull --ff-only origin main && ./scripts/release_disk_guard.sh preflight && docker compose up -d --build'
 ```
 
-`island-app:rollback` — образ, который работал до этой сборки. Метка одна: новый деплой сменяет прошлую. Образы других проектов не трогать.
+`release_disk_guard.sh preflight` блокирует новый релиз при свободном месте менее 2 GiB, предупреждает ниже 4 GiB и поддерживает метки `island-app:rollback-1` и `island-app:rollback-2`: текущий рабочий образ и два предыдущих проверенных образа. Совместимая метка `island-app:rollback` указывает на `rollback-1`. Образы других проектов не трогать.
 
-После успешного smoke удалить только безымянные образы:
+После успешного smoke запустить исполняемую очистку только незащищённых устаревших образов Island и отмеченных временных сборок:
 
 ```bash
-ssh makc@188.225.44.48 'docker image prune -f'
+ssh makc@188.225.44.48 'cd /home/makc/Apps/island && ./scripts/release_disk_guard.sh cleanup --smoke-ok'
 ```
 
-Если smoke не прошёл, очистку не запускать. `docker image prune -a` и `docker system prune` не использовать.
+Если smoke не прошёл, очистку не запускать. `docker image prune`, `docker image prune -a` и `docker system prune` не использовать. Guard не трогает volumes, build cache, контейнеры, PostgreSQL, медиа и резервные копии.
 
 Правило Cursor: `.cursor/rules/island-deploy.mdc`.
 
@@ -137,7 +137,7 @@ curl -sk -o /dev/null -w "%{http_code}" https://islanddream.ru/stat/api/snapshot
 
 ```bash
 cd /home/makc/Apps/island
-docker tag island-app:rollback island-app:latest
+docker tag island-app:rollback-1 island-app:latest
 docker compose up -d
 ```
 

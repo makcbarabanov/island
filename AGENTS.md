@@ -50,7 +50,7 @@
 3. Выполнить резервное копирование согласно разделу ниже **до** операций, которым нужен дамп. Убедиться, что бэкап реально создался и пригоден для восстановления.
 4. Внести изменение, проверить его в подходящем окружении; выполнить необходимые тесты.
 5. Коммит и `git push` в согласованную ветку/`main` **до** деплоя. Не подменять push копированием произвольных локальных файлов на сервер.
-6. Выполнить штатный деплой по [Readme/RUNBOOK.md](Readme/RUNBOOK.md) и `.cursor/rules/island-deploy.mdc`. Маршрут: push → SSH на Timeweb → метка `island-app:rollback` на текущий рабочий образ → `git pull` → `docker compose up -d --build` → smoke → только после успешного smoke `docker image prune -f`. Точные команды, каталог, контейнеры и состояние сервера проверять перед запуском.
+6. Выполнить штатный деплой по [Readme/RUNBOOK.md](Readme/RUNBOOK.md) и `.cursor/rules/island-deploy.mdc`. Маршрут: push → SSH на Timeweb → `git pull` → `scripts/release_disk_guard.sh preflight` (предупреждение ниже 4 GiB, блокировка ниже 2 GiB, сохранение текущего и двух предыдущих образов) → `docker compose up -d --build` → smoke → `scripts/release_disk_guard.sh cleanup --smoke-ok`. Guard не трогает volumes, build cache, PostgreSQL, медиа и резервные копии.
 7. Smoke-test на production, в том числе мобильный сценарий, если это приложение Острова. Проверить работающую версию/коммит и наличие нужной миграции, если была.
 8. Сообщить Максу: **что изменено, что проверено, коммит, версия production, результат smoke-test, известные ограничения**.
 
