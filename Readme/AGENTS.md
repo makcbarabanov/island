@@ -56,14 +56,14 @@ bash .vscode/apply-cursor-env.sh
 **Обычный релиз.** Согласованная задача после технических проверок Форжа выкладывается без повторного разрешения. Команда «Деплой» запускает тот же путь. Пока нет песочницы с телефона, мобильную приёмку Макс делает на production.
 
 ```
-Форж (песок) → commit → git push main → SSH 188.225.44.48 → git pull --ff-only → docker compose up -d --build → smoke
+Форж (песок) → commit → git push main → SSH 188.225.44.48 → git pull --ff-only → `scripts/release_disk_guard.sh preflight` → docker compose up -d --build → smoke → `scripts/release_disk_guard.sh cleanup --smoke-ok`
 ```
 
 Правило: `.cursor/rules/island-deploy.mdc`.
 
 **Продагент** — запасной канал: логи на сервере, дампы, откат, hotfix по `ДА ПРОД`, если SSH с ноута недоступен или задача только на проде.
 
-Подробности: [RUNBOOK.md](RUNBOOK.md), [Prodagent.md](Prodagent.md).
+Guard блокирует релиз ниже 2 GiB, предупреждает ниже 4 GiB, хранит текущий и два предыдущих проверенных образа и удаляет только незащищённые старые образы Island и отмеченные временные каталоги сборок. Volumes, build cache, PostgreSQL, медиа и резервные копии не затрагиваются. Подробности: [RUNBOOK.md](RUNBOOK.md), [Prodagent.md](Prodagent.md).
 
 ## Жители Острова
 

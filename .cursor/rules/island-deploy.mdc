@@ -13,23 +13,23 @@ alwaysApply: true
 
 1. **Коммит** — если есть незакоммиченные изменения по задаче (осмысленное сообщение, без секретов).
 2. **Push** — `git push origin main`.
-3. **Прод по SSH** — с песочницы. Сначала сохранить текущий рабочий образ для отката, затем обновить код и пересобрать только Остров:
+3. **Прод по SSH** — с песочницы. Сначала подтянуть регламент, проверить свободное место и сохранить текущий рабочий образ для отката, затем пересобрать только Остров:
    ```bash
-   ssh makc@188.225.44.48 'cd /home/makc/Apps/island && docker tag island-app:latest island-app:rollback && git pull --ff-only origin main && docker compose up -d --build'
+   ssh makc@188.225.44.48 'cd /home/makc/Apps/island && git pull --ff-only origin main && ./scripts/release_disk_guard.sh preflight && docker compose up -d --build'
    ```
-   Метка `island-app:rollback` указывает на образ, который работал до этой сборки. Предыдущая такая метка сменяется. Образы других проектов не переименовывать.
+   `release_disk_guard.sh preflight` блокирует релиз ниже 2 GiB, предупреждает ниже 4 GiB и поддерживает `island-app:rollback-1`/`island-app:rollback-2` (текущий и два предыдущих проверенных образа). Совместимая метка `island-app:rollback` указывает на `rollback-1`.
 4. **Smoke** — версия в `index.html`, `GET /dreams` или главная, при затронутом stat — `/stat/` и `/stat/api/snapshot.json`.
-5. **После успешного smoke** — удалить только безымянные образы:
+5. **После успешного smoke** — запустить allowlist-очистку:
    ```bash
-   ssh makc@188.225.44.48 'docker image prune -f'
+   ssh makc@188.225.44.48 'cd /home/makc/Apps/island && ./scripts/release_disk_guard.sh cleanup --smoke-ok'
    ```
-   Если smoke не прошёл, эту очистку не делать. `docker image prune -a` и `docker system prune` не использовать: первая снимет откат и чужие проекты, вторая может задеть тома.
+   Если smoke не прошёл, эту очистку не делать. Guard не трогает volumes, build cache, контейнеры, PostgreSQL, медиа и резервные копии. `docker image prune -a` и `docker system prune` не использовать.
 6. **Отчёт** — коротко: коммит (`hash`), версия `.app-version`, smoke OK/нет.
 
 Откат на сохранённый образ, без новой сборки:
 
 ```bash
-ssh makc@188.225.44.48 'cd /home/makc/Apps/island && docker tag island-app:rollback island-app:latest && docker compose up -d'
+ssh makc@188.225.44.48 'cd /home/makc/Apps/island && docker tag island-app:rollback-1 island-app:latest && docker compose up -d'
 ```
 
 На проде **не** использовать `docker-compose.dev.yml`. Код на сервере **не** править вручную — только `git pull`.

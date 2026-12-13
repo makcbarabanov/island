@@ -52,6 +52,10 @@ curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/
 
 Полный runbook: [RUNBOOK.md](RUNBOOK.md).
 
+### Контроль диска при релизе
+
+Если Продагент вынужден выполнить согласованный релизный цикл, после `git pull --ff-only origin main` запускается `./scripts/release_disk_guard.sh preflight`. Guard предупреждает при свободном месте менее 4 GiB, блокирует релиз менее 2 GiB и сохраняет текущий плюс два предыдущих проверенных образа (`rollback-1`, `rollback-2`). После успешного smoke запускается `./scripts/release_disk_guard.sh cleanup --smoke-ok`. Он удаляет только незащищённые образы `island-app` и отмеченные временные каталоги собственных сборок; volumes, cache, контейнеры, PostgreSQL, медиа и бэкапы не трогаются.
+
 ## Bootstrap Bloom (марафон Telegram)
 
 По решению D-010: Продагент **может** на проде развернуть Bloom из git (не писать код на сервере).
