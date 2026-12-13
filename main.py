@@ -4350,7 +4350,7 @@ def retired_showcase_help(dream_id: int):
 
 
 @app.get("/dreams/notifications")
-def get_dreams_notifications(user_id: int, request: Request):
+def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
     """Уведомления владельца мечты для колокольчика."""
     _require_session_user(request, user_id)
     conn = None
@@ -4442,6 +4442,39 @@ def get_dreams_notifications(user_id: int, request: Request):
                 out.extend(reaction_notices(cur, user_id))
             except psycopg2.ProgrammingError:
                 conn.rollback()
+            # I-46: в браузере показываем мягкое напоминание не чаще раза в
+            # сутки и только после трёх новых обычных уведомлений.
+            hidden_for_count = {"completion", "steps_success_100", "steps_missed", "report_not_sent"}
+            countable = [item for item in out if item.get("type") not in hidden_for_count
+                         and item.get("type") != "install_app"
+                         and bell_keeps(item.get("type"))]
+            cur.execute("SELECT id, created_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC LIMIT 1", (user_id,))
+            latest_row = cur.fetchone()
+            latest_install = latest_row["created_at"] if latest_row else None
+            newer_count = 0
+            for item in countable:
+                try:
+                    item_at = datetime.fromisoformat(str(item.get("_at") or "").replace("Z", "+00:00"))
+                except Exception:
+                    item_at = None
+                if latest_install is None or (item_at is not None and item_at > latest_install):
+                    newer_count += 1
+            day_elapsed = latest_install is None or (datetime.now(timezone.utc) - latest_install >= timedelta(days=1))
+            if not pwa and countable and (latest_install is None or (day_elapsed and newer_count >= 3)):
+                cur.execute("INSERT INTO app_install_notifications (user_id) VALUES (%s) RETURNING id, created_at", (user_id,))
+                created = cur.fetchone()
+                conn.commit()
+            if not pwa:
+                cur.execute("SELECT id, created_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC", (user_id,))
+                for row in cur.fetchall():
+                    at_val = row["created_at"]
+                    out.append({
+                        "type": "install_app",
+                        "id": row["id"],
+                        "subject_name": "Островёнок Тим",
+                        "message": "Установи приложение Острова — так заходить на Остров будет удобнее и быстрее.",
+                        "_at": at_val.isoformat() if at_val and hasattr(at_val, "isoformat") else str(at_val or ""),
+                    })
             visible = [item for item in out if bell_keeps(item.get("type"))]
             visible.sort(key=lambda x: x.get("_at") or "", reverse=True)
             with conn:
