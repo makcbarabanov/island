@@ -2112,10 +2112,7 @@
             .dreams-title-row { overflow-x: visible; }
             #dreams-filter { flex: 1 1 auto; overflow-x: auto; min-width: 0; -webkit-overflow-scrolling: touch; }
             #dreams-filter .dreams-filter-btn { flex-shrink: 0; }
-            /* Горизонтальный жест принадлежит вложенным контролам (карусели/таблицы).
-               Сам кабинет не должен становиться вторым scroll-контейнером: иначе
-               свайп карточки может оставить весь интерфейс сдвинутым вправо. */
-            .app-content { overflow-x: clip; margin: 0 -12px; padding: 0 12px; }
+            .app-content { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -12px; padding: 0 12px; }
             .dreams-table { font-size: 13px; display: table; width: 100%; }
             .dreams-table th, .dreams-table td { padding: 8px 6px; }
             .modal { max-width: 100%; margin: 10px; padding: 16px; max-height: 85vh; }
@@ -3685,7 +3682,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">564</span>
+                    <span class="app-version" aria-hidden="true">563</span>
                 </div>
             </footer>
         </div>
