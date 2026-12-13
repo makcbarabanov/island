@@ -115,16 +115,25 @@
             if(!file) return;
             var error=overlay.querySelector('.tz009-error');
             if(!['image/jpeg','image/png','image/webp'].includes(file.type)) { if(error)error.textContent='Разрешены только JPG, PNG и WEBP.'; input.value=''; return; }
-            if(file.size>8*1024*1024) { if(error)error.textContent='Фото должно быть не больше 8 МБ.'; input.value=''; return; }
-            var reader=new FileReader();
             var draft = state;
-            reader.onload=function(){
-                if (state !== draft || draft.pendingPayload) return;
-                saveDraft();
-                draft.photoData=String(reader.result||''); draft.photoName=file.name; form();
-            };
-            reader.onerror=function(){ if(error)error.textContent='Не удалось прочитать фото.'; };
-            reader.readAsDataURL(file);
+            (async function() {
+                try {
+                    if (typeof window.prepareIslandPhotoUploadFile !== 'function') throw new Error('Не удалось подключить обработчик фотографий. Обновите страницу.');
+                    var prepared = await window.prepareIslandPhotoUploadFile(file, 'fulfillment');
+                    var dataUrl = await new Promise(function(resolve, reject) {
+                        var reader = new FileReader();
+                        reader.onload=function(){ resolve(String(reader.result || '')); };
+                        reader.onerror=function(){ reject(new Error('Не удалось прочитать фотографию.')); };
+                        reader.readAsDataURL(prepared);
+                    });
+                    if (state !== draft || draft.pendingPayload) return;
+                    saveDraft();
+                    draft.photoData=dataUrl; draft.photoName=prepared.name || file.name; form();
+                } catch (e) {
+                    if(error) error.textContent=(e && e.message) || 'Не удалось обработать фотографию.';
+                    input.value='';
+                }
+            }());
         };
         var remove=overlay.querySelector('[data-photo-remove]');
         if(remove)remove.onclick=function(){saveDraft();state.photoData='';state.photoName='';form();};
