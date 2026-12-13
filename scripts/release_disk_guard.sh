@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # Guard for the Island production release path.
-# It never touches volumes, containers, build cache, PostgreSQL or other repositories.
+# It never touches volumes, containers, PostgreSQL, media or other repositories.
+# BuildKit cache is changed only by the explicit post-smoke cleanup path below.
 
 APP_IMAGE="${ISLAND_APP_IMAGE:-island-app}"
 APP_CONTAINER="${ISLAND_APP_CONTAINER:-island-app-1}"
@@ -120,7 +121,7 @@ usage() {
     cat <<'EOF'
 Usage:
   release_disk_guard.sh preflight   # disk gate + rotate rollback-1/rollback-2
-  release_disk_guard.sh cleanup --smoke-ok  # remove only unprotected Island images and marked temp builds
+  release_disk_guard.sh cleanup --smoke-ok  # post-smoke image/cache/temp cleanup
   release_disk_guard.sh check       # read-only disk and protected-image report
 EOF
 }
