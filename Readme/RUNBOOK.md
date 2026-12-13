@@ -77,13 +77,13 @@ ssh makc@188.225.44.48 'cd /home/makc/Apps/island && git pull --ff-only origin m
 
 `release_disk_guard.sh preflight` блокирует новый релиз при свободном месте менее 2 GiB, предупреждает ниже 4 GiB и поддерживает метки `island-app:rollback-1` и `island-app:rollback-2`: текущий рабочий образ и два предыдущих проверенных образа. Совместимая метка `island-app:rollback` указывает на `rollback-1`. Образы других проектов не трогать.
 
-После успешного smoke запустить исполняемую очистку только незащищённых устаревших образов Island и отмеченных временных сборок:
+После успешного smoke запустить исполняемую очистку незащищённых устаревших образов Island, BuildKit cache до 512 MiB и отмеченных временных сборок:
 
 ```bash
 ssh makc@188.225.44.48 'cd /home/makc/Apps/island && ./scripts/release_disk_guard.sh cleanup --smoke-ok'
 ```
 
-Если smoke не прошёл, очистку не запускать. `docker image prune`, `docker image prune -a` и `docker system prune` не использовать. Guard не трогает volumes, build cache, контейнеры, PostgreSQL, медиа и резервные копии.
+Если smoke не прошёл, очистку не запускать. Guard проверяет отсутствие активных сборок, не использует `docker image prune`, `docker image prune -a` или `docker system prune`, не трогает volumes, контейнеры, PostgreSQL, медиа и резервные копии.
 
 Правило Cursor: `.cursor/rules/island-deploy.mdc`.
 
@@ -269,6 +269,14 @@ bash scripts/sync_data.sh -y     # без вопросов
 3. Forge: restore в Docker-БД песка.  
 4. Проверка пользователей / мечт / аватаров.
 
+Для контрольного восстановления без orphan-volume использовать:
+
+```bash
+bash scripts/verify_restore_tmpfs.sh ~/Backups/island/prod_<db>_YYYYMMDD_HHMMSS.dump
+```
+
+Скрипт запускает уникальный контейнер с `--rm` и `tmpfs` на `/var/lib/postgresql/data`, проверяет отсутствие volume mount, выполняет `pg_restore --exit-on-error`, сверяет контрольные количества и через `trap` подтверждает неизменность списка Docker volumes. Не использовать для этой проверки `docker rm -f` без `-v`, `docker compose down` или глобальный prune.
+
 **Разовые правки данных на проде** (не схема): отдельные runbook-файлы, например [MERGE_USERS_68_128_PROD.md](MERGE_USERS_68_128_PROD.md) — merge дубликата София Авраменко (68→128); [MARATHON_CHAT_IMPORT_PROD.md](MARATHON_CHAT_IMPORT_PROD.md) — импорт истории марафона из `chat/result.json` в `_educ_*`.
 
 ### Политика хранения бэкапов (порядок в репозитории)
@@ -277,6 +285,8 @@ bash scripts/sync_data.sh -y     # без вопросов
 - Именование источника обязательно: `prod_<db>_YYYYMMDD_HHMMSS.dump` или `sandbox_<db>_YYYYMMDD_HHMMSS.dump`.
 - В git хранить только скрипты и документацию; сами `.dump` и папки `db_backups*` не коммитить.
 - Недельный чек: есть свежий дамп и тестовый `pg_restore` проходит в песочнице.
+- Для restore-проверок обязательна `scripts/verify_restore_tmpfs.sh`; после неё число Docker volumes не должно измениться.
+- BuildKit cache ограничивается `release_disk_guard.sh cleanup --smoke-ok` до 512 MiB после успешного smoke; активная сборка блокирует cleanup.
 - Скрипт `db_backups/bu_db.sh` поддерживает переменные:
   - `BACKUP_DIR` (по умолчанию `~/Backups/island`)
   - `BACKUP_SOURCE` (`prod`/`sandbox`, по умолчанию `prod`)

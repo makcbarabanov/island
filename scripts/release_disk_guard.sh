@@ -9,6 +9,7 @@ APP_CONTAINER="${ISLAND_APP_CONTAINER:-island-app-1}"
 WARN_GIB="${ISLAND_DISK_WARN_GIB:-4}"
 BLOCK_GIB="${ISLAND_DISK_BLOCK_GIB:-2}"
 TMP_ROOT="${ISLAND_RELEASE_TMP_ROOT:-/tmp}"
+BUILD_CACHE_KEEP_BYTES="${ISLAND_BUILD_CACHE_KEEP_BYTES:-536870912}"
 
 gib_bytes() {
     echo $(( "$1" * 1024 * 1024 * 1024 ))
@@ -84,6 +85,19 @@ cleanup_island_images() {
     docker image rm "${delete_refs[@]}"
 }
 
+ensure_no_active_builds() {
+    if ps -eo args= | grep -E '[d]ocker (build|compose.*build)|[b]uildkit|[b]uildx' >/dev/null 2>&1; then
+        echo "BLOCKED: обнаружена активная сборка; BuildKit cleanup отменён." >&2
+        return 2
+    fi
+}
+
+cleanup_build_cache() {
+    ensure_no_active_builds
+    docker builder prune --all --force --keep-storage "$BUILD_CACHE_KEEP_BYTES"
+    echo "build_cache_keep_bytes=$BUILD_CACHE_KEEP_BYTES"
+}
+
 cleanup_marked_temp_builds() {
     # Only directories created by a release helper and explicitly marked complete are eligible.
     # Existing ad-hoc /tmp snapshots and engineer work copies are intentionally preserved.
@@ -118,7 +132,9 @@ case "${1:-}" in
         ;;
     cleanup)
         [[ "${2:-}" == "--smoke-ok" ]] || { echo "cleanup requires --smoke-ok after successful production smoke" >&2; exit 2; }
+        ensure_no_active_builds
         cleanup_island_images
+        cleanup_build_cache
         cleanup_marked_temp_builds
         ;;
     check)
