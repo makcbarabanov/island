@@ -1552,6 +1552,13 @@
         .support-notice-star { position: relative; width: 44px; height: 44px; display: grid; place-items: center; color: #d89912; background: #fff5d6; border-radius: 50%; }
         .support-notice-star svg { width: 29px; height: 29px; }
         .support-notice-star-count { position: absolute; right: -2px; bottom: -1px; min-width: 16px; padding: 0 3px; box-sizing: border-box; border-radius: 10px; background: #ffd766; color: #4e3600; font: 700 10px/15px Arial, sans-serif; text-align: center; }
+        .install-notice { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; box-sizing: border-box; background: #fff; border: 1px solid #e1e8e2; border-radius: 12px; padding: 12px; margin: 0 0 8px; }
+        .install-notice .feed-avatar { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; }
+        .install-notice__copy { min-width: 0; }
+        .install-notice__title { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: #26372b; }
+        .install-notice__text { margin: 0 0 10px; font-size: 13px; line-height: 1.4; color: #4c5750; }
+        .install-notice__button { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 7px 12px; border: 0; border-radius: 7px; background: #4caf50; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .install-notice__button:hover { background: #388e3c; }
         .cabinet-nav-reports-wrap { position: relative; display: inline-block; vertical-align: baseline; }
         .app-header-reports-dot {
             position: absolute;
@@ -3790,7 +3797,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">526</span>
+                    <span class="app-version" aria-hidden="true">527</span>
                 </div>
             </footer>
         </div>
@@ -5968,7 +5975,8 @@
         function loadNotifications() {
             if (!currentUser || !currentUser.id) return;
             var user = currentUser.id, revision = ++supportListRevision;
-            fetch(API_BASE_URL + '/dreams/notifications?user_id=' + user, { cache: 'no-store' })
+            var pwaMode = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? '&pwa=1' : '';
+            fetch(API_BASE_URL + '/dreams/notifications?user_id=' + user + pwaMode, { cache: 'no-store' })
                 .then(function(r) { if (!r.ok) throw new Error('notifications unavailable'); return r.json(); })
                 .then(function(data) {
                     if (revision !== supportListRevision || !currentUser || currentUser.id !== user) return;
@@ -5988,6 +5996,34 @@
                     var shownUnread = [];
                     var shownFavorites = [];
                     notifications.forEach(function(n) {
+                        if (n.type === 'install_app') {
+                            var installCard = document.createElement('article');
+                            installCard.className = 'install-notice';
+                            var timImg = document.createElement('img');
+                            timImg.className = 'feed-avatar';
+                            timImg.src = '/assets/ui/tz009-tim.png';
+                            timImg.alt = 'Островёнок Тим';
+                            installCard.appendChild(timImg);
+                            var installCopy = document.createElement('div');
+                            installCopy.className = 'install-notice__copy';
+                            var installTitle = document.createElement('p');
+                            installTitle.className = 'install-notice__title';
+                            installTitle.textContent = n.subject_name || 'Островёнок Тим';
+                            var installText = document.createElement('p');
+                            installText.className = 'install-notice__text';
+                            installText.textContent = n.message || 'Установи приложение Острова — так заходить на Остров будет удобнее и быстрее.';
+                            var installButton = document.createElement('button');
+                            installButton.type = 'button';
+                            installButton.className = 'install-notice__button';
+                            installButton.textContent = 'Установить приложение';
+                            installButton.addEventListener('click', function() { openInstallFromNotification(); });
+                            installCopy.appendChild(installTitle);
+                            installCopy.appendChild(installText);
+                            installCopy.appendChild(installButton);
+                            installCard.appendChild(installCopy);
+                            list.appendChild(installCard);
+                            return;
+                        }
                         if (n.type === 'proud' || n.type === 'believe' || n.type === 'with_you' || n.type === 'favorite') {
                             list.appendChild(supportNoticeCard(n));
                             if (n.unread && n.reaction_id) shownUnread.push(n.reaction_id);
@@ -15146,8 +15182,23 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             document.getElementById('island-install').classList.remove('hidden');
         }
 
+        function openInstallFromNotification() {
+            if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+            var copy = document.getElementById('island-install-copy');
+            var button = document.getElementById('island-install-button');
+            if (islandInstallPrompt) {
+                var prompt = islandInstallPrompt;
+                islandInstallPrompt = null;
+                document.getElementById('island-install').classList.add('hidden');
+                prompt.prompt();
+                return;
+            }
+            copy.textContent = 'Открой меню браузера и выбери «На экран Домой» или «Установить приложение».';
+            button.hidden = true;
+            document.getElementById('island-install').classList.remove('hidden');
+        }
+
         window.addEventListener('beforeinstallprompt', function(event) {
-            if (!isPublicIsland()) return;
             event.preventDefault();
             islandInstallPrompt = event;
         });

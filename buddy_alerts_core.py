@@ -129,6 +129,17 @@ def ensure_buddy_alerts_schema(cur) -> None:
                 UNIQUE (subject_id, report_date, digest_kind)
             )
         """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS app_install_notifications (
+                id BIGSERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        cur.execute("""
+            CREATE INDEX IF NOT EXISTS idx_app_install_notifications_user_created
+                ON app_install_notifications (user_id, created_at DESC)
+        """)
         conn.commit()
     except Exception:
         conn.rollback()
