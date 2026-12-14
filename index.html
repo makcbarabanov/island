@@ -302,6 +302,13 @@
         .modal-overlay.hidden { display: none; }
         #modal-help-dream > .modal { position: relative; width: min(420px, calc(100vw - 32px)); min-width: 0; box-sizing: border-box; }
         #modal-help-close.modal-help-back { z-index: 3; display: inline-flex; align-items: center; justify-content: center; min-width: 58px; min-height: 36px; padding: 6px 8px; font: inherit; font-size: 14px; line-height: 1; color: #555; background: #fff; border: 1px solid #d7ddd8; border-radius: 8px; }
+        #modal-help-close.modal-help-back { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--island-danger, #c62828); font-size: 0; }
+        #modal-help-close.modal-help-back svg { width: 18px; height: 18px; display: block; }
+        .modal-help-message-wrap { position: relative; }
+        #modal-help-message { min-height: 132px; padding: 8px 42px 8px 8px !important; resize: vertical; }
+        #modal-help-copy.modal-help-copy-icon { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; margin: 0; padding: 5px; border: 0; border-radius: 7px; background: transparent; color: #4f5b53; cursor: pointer; }
+        #modal-help-copy.modal-help-copy-icon:hover { background: #eef3ef; color: #2e7d32; }
+        #modal-help-copy.modal-help-copy-icon svg { width: 22px; height: 22px; display: block; }
         .step-batch-overlay { position: fixed; inset: 0; z-index: 250; background: rgba(0,0,0,0.62); display: flex; align-items: center; justify-content: center; }
         .step-batch-overlay.hidden { display: none; }
         .step-batch-panel { background: #fff; border-radius: 12px; padding: 28px 32px; max-width: 420px; width: calc(100% - 32px); box-shadow: 0 8px 32px rgba(0,0,0,0.25); text-align: center; }
@@ -3441,7 +3448,7 @@
             <!-- Модальное окно: Хочу помочь (витрина) -->
             <div id="modal-help-dream" class="modal-overlay hidden" role="dialog" aria-modal="true">
                 <div class="modal">
-                    <button type="button" class="modal-close modal-help-back" id="modal-help-close" aria-label="Назад">Назад</button>
+                    <button type="button" class="modal-close modal-help-back" id="modal-help-close" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button>
                     <h3>Как помочь мечте</h3>
                     <div class="modal-section">
                         <div id="modal-help-author" style="font-weight:600;color:#333;">Автор</div>
@@ -3452,9 +3459,11 @@
                     </div>
                     <div class="modal-section">
                         <h4>Готовое сообщение</h4>
-                        <textarea id="modal-help-message" readonly rows="4" style="width:100%;padding:8px;box-sizing:border-box;"></textarea>
-                        <div class="modal-actions" style="margin-top:8px;">
-                            <button type="button" class="secondary" id="modal-help-copy">Скопировать</button>
+                        <div class="modal-help-message-wrap">
+                            <textarea id="modal-help-message" readonly rows="6" style="width:100%;box-sizing:border-box;"></textarea>
+                            <button type="button" class="modal-help-copy-icon" id="modal-help-copy" aria-label="Скопировать сообщение" title="Скопировать"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v10A1.5 1.5 0 0 0 5.5 17H8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+                        </div>
+                        <div class="modal-actions" style="margin-top:4px;">
                             <span id="modal-help-copy-feedback" style="color:#2e7d32;font-size:0.9em;margin-left:8px;"></span>
                         </div>
                     </div>
@@ -3715,14 +3724,14 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">576</span>
+                    <span class="app-version" aria-hidden="true">577</span>
                 </div>
             </footer>
         </div>
     </div>
 
-    <script src="/assets/ui/feed-cards.js?v=576"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=576"></script>
+    <script src="/assets/ui/feed-cards.js?v=577"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=577"></script>
     <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone-confirm"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
@@ -15695,7 +15704,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=576" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
+<script src="/assets/ui/fulfillment.js?v=577" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
     <script src="/assets/ui/guest-invite.js?v=535"></script>
     <script src="/assets/ui/guest-vitrine.js?v=535"></script>
 </body>
