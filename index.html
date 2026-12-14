@@ -300,12 +300,16 @@
         .step-row.add-step-form button { padding: 6px 12px; width: auto; flex: 0 0 auto; }
         .modal-overlay { position: fixed; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 100; }
         .modal-overlay.hidden { display: none; }
-        #modal-help-dream > .modal { position: relative; width: min(420px, calc(100vw - 32px)); min-width: 0; box-sizing: border-box; }
+        #modal-help-dream > .modal { position: relative; width: min(720px, calc(100vw - 32px)); min-width: 0; box-sizing: border-box; padding: 32px 34px 34px; }
+        #modal-help-dream h3 { margin: 0 44px 28px 0; color: #216b3a; font-size: clamp(25px, 4vw, 40px); line-height: 1.2; }
+        #modal-help-dream .modal-section { margin: 0 0 28px; }
+        #modal-help-dream .modal-section > h4 { margin: 0 0 16px; font-size: clamp(20px, 3vw, 30px); line-height: 1.25; }
+        #modal-help-dream .modal-help-quote { margin: 0; padding: 4px 0 4px 28px; border-left: 8px solid #68a77b; color: #626963; font-size: clamp(20px, 3.4vw, 32px); line-height: 1.5; font-style: italic; overflow-wrap: anywhere; }
         #modal-help-close.modal-help-back { z-index: 3; display: inline-flex; align-items: center; justify-content: center; min-width: 58px; min-height: 36px; padding: 6px 8px; font: inherit; font-size: 14px; line-height: 1; color: #555; background: #fff; border: 1px solid #d7ddd8; border-radius: 8px; }
         #modal-help-close.modal-help-back { position: absolute; top: 4px; right: 4px; z-index: 3; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--island-danger, #c62828); font-size: 0; }
         #modal-help-close.modal-help-back svg { width: 18px; height: 18px; display: block; }
         .modal-help-message-wrap { position: relative; }
-        #modal-help-message { min-height: 132px; padding: 8px 42px 8px 8px !important; resize: vertical; }
+        #modal-help-message { min-height: 240px; padding: 14px 48px 14px 16px !important; resize: vertical; font-size: 18px; line-height: 1.55; overflow-y: hidden; }
         #modal-help-copy.modal-help-copy-icon { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; margin: 0; padding: 5px; border: 0; border-radius: 7px; background: transparent; color: #4f5b53; cursor: pointer; }
         #modal-help-copy.modal-help-copy-icon:hover { background: #eef3ef; color: #2e7d32; }
         #modal-help-copy.modal-help-copy-icon svg { width: 22px; height: 22px; display: block; }
@@ -2156,6 +2160,11 @@
             .dreams-table { font-size: 13px; display: table; width: 100%; }
             .dreams-table th, .dreams-table td { padding: 8px 6px; }
             .modal { max-width: 100%; margin: 10px; padding: 16px; max-height: 85vh; }
+            #modal-help-dream > .modal { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); margin: 10px; padding: 24px 18px 22px; overflow-y: auto; }
+            #modal-help-dream h3 { margin-right: 42px; margin-bottom: 22px; font-size: 27px; }
+            #modal-help-dream .modal-help-quote { padding-left: 18px; border-left-width: 6px; font-size: 21px; }
+            #modal-help-dream .modal-section > h4 { font-size: 23px; }
+            #modal-help-message { min-height: 220px; font-size: 16px; }
             #modal-new-dream,
             #modal-edit-dream {
                 inset: 0;
@@ -3449,13 +3458,9 @@
             <div id="modal-help-dream" class="modal-overlay hidden" role="dialog" aria-modal="true">
                 <div class="modal">
                     <button type="button" class="modal-close modal-help-back" id="modal-help-close" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button>
-                    <h3>Как помочь мечте</h3>
+                    <h3 id="modal-help-title">Как помочь мечте</h3>
                     <div class="modal-section">
-                        <div id="modal-help-author" style="font-weight:600;color:#333;">Автор</div>
-                    </div>
-                    <div class="modal-section">
-                        <h4>Описание мечты</h4>
-                        <p id="modal-help-dream-text" style="white-space:pre-wrap;color:#555;">—</p>
+                        <p id="modal-help-dream-text" class="modal-help-quote">«—»</p>
                     </div>
                     <div class="modal-section">
                         <h4>Готовое сообщение</h4>
@@ -3468,7 +3473,7 @@
                         </div>
                     </div>
                     <div class="modal-section">
-                        <h4>Связаться с автором</h4>
+                        <h4 id="modal-help-contact-title">Связаться с автором</h4>
                         <div id="modal-help-contact-buttons" class="contact-buttons" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
                         <p id="modal-help-contact-fallback" style="margin-top:8px;font-size:0.9em;color:#888;"></p>
                     </div>
@@ -3724,14 +3729,14 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">578</span>
+                    <span class="app-version" aria-hidden="true">579</span>
                 </div>
             </footer>
         </div>
     </div>
 
-    <script src="/assets/ui/feed-cards.js?v=578"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=578"></script>
+    <script src="/assets/ui/feed-cards.js?v=579"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=579"></script>
     <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone-confirm"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
@@ -6749,6 +6754,38 @@
         var helpScrollY = 0;
         var helpPreviousOverflow = '';
         var helpBodyLocked = false;
+        function helpOwnerNameParts(dream) {
+            var full = String((dream && (dream.user_name || dream.owner_name)) || '').trim();
+            var first = String((dream && (dream.owner_first_name || dream.first_name)) || '').trim();
+            var surname = String((dream && (dream.owner_surname || dream.surname)) || '').trim();
+            if (!first && full) {
+                var bits = full.split(/\s+/);
+                if (bits.length > 1) { surname = bits.pop(); first = bits.join(' '); }
+                else first = full;
+            }
+            return { full: full, first: first, surname: surname, gender: dream && dream.owner_gender };
+        }
+        var HELP_INSTRUMENTAL_NAMES = {
+            'Наталья': 'Натальей',
+            'Света': 'Светой',
+            'Светлана': 'Светланой',
+            'Максим': 'Максимом',
+            'Макс': 'Максом',
+            'Кодекс': 'Кодексом'
+        };
+        function helpContactHeading(firstName) {
+            var name = String(firstName || '').trim();
+            var instrumental = HELP_INSTRUMENTAL_NAMES[name];
+            return instrumental ? 'Связаться с ' + instrumental : 'Связаться с автором';
+        }
+        function helpOwnerGenitive(owner) {
+            if (!owner || !owner.first) return '';
+            // Existing formatter is authoritative for names; surnames ending in -о are indeclinable.
+            if (owner.surname && /о$/i.test(owner.surname)) {
+                return formatGenitiveFullName(owner.first, '', owner.gender) + ' ' + owner.surname;
+            }
+            return owner.surname ? formatGenitiveFullName(owner.first, owner.surname, owner.gender) : formatGenitiveFullName(owner.first, '', owner.gender);
+        }
         function openHelpModal(dream) {
             helpReturnToProfile = !!(window.IslandResidentProfile && IslandResidentProfile.isOpen && IslandResidentProfile.isOpen());
             if (helpReturnToProfile && IslandResidentProfile.suspend) IslandResidentProfile.suspend();
@@ -6757,19 +6794,23 @@
             document.body.style.overflow = 'hidden';
             helpBodyLocked = true;
             currentHelpDream = dream;
-            var authorEl = document.getElementById('modal-help-author');
+            var owner = helpOwnerNameParts(dream);
+            var ownerGenitive = helpOwnerGenitive(owner);
+            var titleEl = document.getElementById('modal-help-title');
             var dreamTextEl = document.getElementById('modal-help-dream-text');
+            var contactTitleEl = document.getElementById('modal-help-contact-title');
             var contactBtns = document.getElementById('modal-help-contact-buttons');
             var contactFallback = document.getElementById('modal-help-contact-fallback');
             var msg = (function() {
                 var hn = (currentUser && (currentUser.full_name || '').trim()) || '...';
                 if (currentHelpDream.generic) return 'Привет, ' + (currentHelpDream.user_name || 'друг') + '! Я с Острова и хочу помочь тебе в осуществлении твоих мечт';
-                return 'Привет ' + (dream.user_name || 'тебя') + '. Меня зовут ' + hn + '. Я хочу помочь тебе в осуществлении мечты: «' + (dream.dream || '') + '», которую я увидел в социальной сети «Остров».';
+                return 'Привет, ' + (owner.first || dream.user_name || 'тебя') + '! Меня зовут ' + hn + '. Я хочу помочь тебе в осуществлении мечты: «' + (dream.dream || '') + '», которую я увидел в социальной сети «Остров».';
             })();
             var messageEl = document.getElementById('modal-help-message');
             if (messageEl) messageEl.value = msg;
-            if (authorEl) authorEl.textContent = (dream.user_name || 'Участник') + (dream.city ? ', ' + dream.city : '');
-            if (dreamTextEl) dreamTextEl.textContent = (dream.dream || 'Нет описания') + (dream.deadline ? '\n\nДедлайн: до ' + formatDeadlineDisplay(String(dream.deadline).slice(0, 10)) : '');
+            if (titleEl) titleEl.textContent = ownerGenitive ? 'Как помочь мечте ' + ownerGenitive : 'Как помочь мечте';
+            if (contactTitleEl) contactTitleEl.textContent = helpContactHeading(owner.first);
+            if (dreamTextEl) dreamTextEl.textContent = '«' + (dream.dream || 'Нет описания') + '»';
             contactBtns.innerHTML = '';
             contactFallback.textContent = 'Загрузка контактов…';
             document.getElementById('modal-help-dream').classList.remove('hidden');
@@ -6831,7 +6872,7 @@
             var helperName = (currentUser && (currentUser.full_name || '').trim()) || '...';
             var msg = currentHelpDream.generic
                 ? 'Привет, ' + (currentHelpDream.user_name || 'друг') + '! Я с Острова и хочу помочь тебе в осуществлении твоих мечт'
-                : 'Привет ' + (currentHelpDream.user_name || 'тебя') + '. Меня зовут ' + helperName + '. Я хочу помочь тебе в осуществлении мечты: «' + (currentHelpDream.dream || '') + '», которую я увидел в социальной сети «Остров».';
+                : 'Привет, ' + (helpOwnerNameParts(currentHelpDream).first || currentHelpDream.user_name || 'тебя') + '! Меня зовут ' + helperName + '. Я хочу помочь тебе в осуществлении мечты: «' + (currentHelpDream.dream || '') + '», которую я увидел в социальной сети «Остров».';
             if (messageEl) messageEl.value = msg;
         }
         function closeHelpModal() {
@@ -15704,7 +15745,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=578" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
+<script src="/assets/ui/fulfillment.js?v=579" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
     <script src="/assets/ui/guest-invite.js?v=535"></script>
     <script src="/assets/ui/guest-vitrine.js?v=535"></script>
 </body>
