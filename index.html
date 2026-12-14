@@ -303,7 +303,7 @@
         #modal-help-dream > .modal { position: relative; width: min(720px, calc(100vw - 32px)); min-width: 0; box-sizing: border-box; padding: 32px 34px 34px; }
         #modal-help-dream h3 { margin: 0 44px 28px 0; color: #216b3a; font-size: clamp(25px, 4vw, 40px); line-height: 1.2; }
         #modal-help-dream .modal-section { margin: 0 0 28px; }
-        #modal-help-dream .modal-section > h4 { margin: 0 0 16px; font-size: clamp(20px, 3vw, 30px); line-height: 1.25; }
+        #modal-help-dream .modal-section > h4 { margin: 0 0 12px; color: #7b817d; font-size: clamp(16px, 2.1vw, 19px); line-height: 1.3; font-weight: 500; text-align: center; }
         #modal-help-dream .modal-help-quote { margin: 0; padding: 4px 0 4px 28px; border-left: 8px solid #68a77b; color: #626963; font-size: clamp(20px, 3.4vw, 32px); line-height: 1.5; font-style: italic; overflow-wrap: anywhere; }
         #modal-help-close.modal-help-back { z-index: 3; display: inline-flex; align-items: center; justify-content: center; min-width: 58px; min-height: 36px; padding: 6px 8px; font: inherit; font-size: 14px; line-height: 1; color: #555; background: #fff; border: 1px solid #d7ddd8; border-radius: 8px; }
         #modal-help-close.modal-help-back { position: absolute; top: 4px; right: 4px; z-index: 3; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--island-danger, #c62828); font-size: 0; }
@@ -2163,7 +2163,7 @@
             #modal-help-dream > .modal { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); margin: 10px; padding: 24px 18px 22px; overflow-y: auto; }
             #modal-help-dream h3 { margin-right: 42px; margin-bottom: 22px; font-size: 27px; }
             #modal-help-dream .modal-help-quote { padding-left: 18px; border-left-width: 6px; font-size: 21px; }
-            #modal-help-dream .modal-section > h4 { font-size: 23px; }
+            #modal-help-dream .modal-section > h4 { font-size: 16px; }
             #modal-help-message { min-height: 220px; font-size: 16px; }
             #modal-new-dream,
             #modal-edit-dream {
@@ -2596,9 +2596,9 @@
         }
     </style>
 <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=561">
-<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=580">
+<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=581">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
-<link rel="stylesheet" href="/assets/ui/contact-channels.css?v=580">
+<link rel="stylesheet" href="/assets/ui/contact-channels.css?v=581">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3729,15 +3729,15 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">580</span>
+                    <span class="app-version" aria-hidden="true">581</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=579"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=580"></script>
-    <script src="/assets/ui/contact-channels.js?v=580"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=581"></script>
+    <script src="/assets/ui/contact-channels.js?v=581"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -6765,18 +6765,18 @@
             }
             return { full: full, first: first, surname: surname, gender: dream && dream.owner_gender };
         }
-        var HELP_INSTRUMENTAL_NAMES = {
-            'Наталья': 'Натальей',
-            'Света': 'Светой',
-            'Светлана': 'Светланой',
-            'Максим': 'Максимом',
-            'Макс': 'Максом',
-            'Кодекс': 'Кодексом'
+        var HELP_CONTACT_FORMS = {
+            'Наталья': 'с Натальей',
+            'Света': 'со Светой',
+            'Светлана': 'со Светланой',
+            'Максим': 'с Максимом',
+            'Макс': 'с Максом',
+            'Кодекс': 'с Кодексом'
         };
         function helpContactHeading(firstName) {
             var name = String(firstName || '').trim();
-            var instrumental = HELP_INSTRUMENTAL_NAMES[name];
-            return instrumental ? 'Связаться с ' + instrumental : 'Связаться с автором';
+            var contactForm = HELP_CONTACT_FORMS[name];
+            return contactForm ? 'Связаться ' + contactForm : 'Связаться с автором';
         }
         function helpOwnerGenitive(owner) {
             if (!owner || !owner.first) return '';
