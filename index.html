@@ -1922,11 +1922,11 @@
         .step-day-report-actions { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; }
         .step-day-report-btn {
             --step-report-progress: 0%;
-            width: 28px; min-width: 28px; height: 26px; min-height: 26px; padding: 2px;
+            width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 2px;
             display: inline-flex; align-items: center; justify-content: center;
-            border: 1px solid #cfd8dc; border-radius: 6px; color: #607d8b;
-            background: linear-gradient(90deg, rgba(165, 214, 167, .75) var(--step-report-progress), #eceff1 var(--step-report-progress));
-            font-size: 14px; line-height: 1; cursor: pointer; box-sizing: border-box;
+            border: 0; border-radius: 50%; color: #607d8b;
+            background: linear-gradient(90deg, rgba(165, 214, 167, .7) var(--step-report-progress), transparent var(--step-report-progress));
+            font-size: 15px; line-height: 1; cursor: pointer; box-sizing: border-box;
         }
         .step-day-report-btn[data-progress="0"] { opacity: .58; }
         .step-day-report-btn[data-progress="100"] { border-color: var(--island-accent-border); color: var(--island-accent-deep); }
@@ -2038,7 +2038,7 @@
         .step-item-plain .step-restore { font-size: 12px; color: #2196F3; cursor: pointer; flex: 0 0 auto; width: auto; align-self: center; }
         .step-series-quality { display: inline-block; margin-right: 6px; font-size: 13px; vertical-align: middle; }
         .step-series-range { display: inline-block; margin-left: 8px; font-size: 11px; color: #607d8b; background: #edf4fa; border: 1px solid #d8e4ef; border-radius: 12px; padding: 1px 7px; vertical-align: middle; }
-        .step-series-count { display: inline-block; margin-left: 6px; font-size: 11px; color: #546e7a; }
+        .step-series-count { display: inline-block; margin-left: 4px; font-size: 10px; color: #9aa3a7; font-weight: 400; }
         /* Компактная серия в мечте: действия справа, текст с левого края без пустой колонки */
         .step-unified-inner.step-compact-series-inner .step-actions-left { display: none; }
         .step-unified-inner.step-compact-series-inner .step-main-col { padding-left: 0; border-left: none; }
@@ -2249,18 +2249,37 @@
             .landing-stats-item .landing-num { font-size: 1.25em; }
             #port-hint-banner { font-size: 12px; padding: 8px 12px; }
             .step-row .step-title, .step-item-plain .step-title-wrap { min-width: 0; border-left: none; padding-left: 0; }
-            #steps-list .step-actions-left { display: flex; padding-right: 4px; }
+            #steps-list .step-actions-left { display: flex; padding-right: 0; padding-left: 3px; order: 2; }
+            #steps-list .step-main-col { order: 1; padding-right: 0; }
+            #steps-list .step-mobile-menu-wrap { order: 3; margin-left: 2px; }
             #steps-list .step-actions-left > * { display: none; }
             #steps-list .step-actions-left .step-done-btn,
             #steps-list .step-actions-left .step-waived-btn,
             #steps-list .step-actions-left .step-waived-clear { display: inline-flex; }
             #steps-list .step-actions-right { display: none; }
-            #step-report-unmarked-list .step-actions-left { display: flex; padding-right: 4px; }
+            #steps-list > .step-item-plain { padding: 5px 6px; }
+            #steps-list .step-actions-left .step-done-btn,
+            #steps-list .step-actions-left .step-waived-btn,
+            #steps-list .step-actions-left .step-waived-clear,
+            #steps-list .step-mobile-menu-toggle {
+                width: 24px; min-width: 24px; max-width: 24px; height: 24px; min-height: 24px;
+                padding: 2px; font-size: 14px; box-sizing: border-box;
+            }
+            #step-report-unmarked-list .step-actions-left { display: flex; padding-right: 0; padding-left: 3px; order: 2; }
+            #step-report-unmarked-list .step-main-col { order: 1; padding-right: 0; }
+            #step-report-unmarked-list .step-mobile-menu-wrap { order: 3; margin-left: 2px; }
             #step-report-unmarked-list .step-actions-left > * { display: none; }
             #step-report-unmarked-list .step-actions-left .step-done-btn,
             #step-report-unmarked-list .step-actions-left .step-waived-btn,
             #step-report-unmarked-list .step-actions-left .step-waived-clear { display: inline-flex; }
             #step-report-unmarked-list .step-actions-right { display: none; }
+            #step-report-unmarked-list .step-actions-left .step-done-btn,
+            #step-report-unmarked-list .step-actions-left .step-waived-btn,
+            #step-report-unmarked-list .step-actions-left .step-waived-clear,
+            #step-report-unmarked-list .step-mobile-menu-toggle {
+                width: 24px; min-width: 24px; max-width: 24px; height: 24px; min-height: 24px;
+                padding: 2px; font-size: 14px; box-sizing: border-box;
+            }
             .step-mobile-menu-wrap { display: block; margin-left: 8px; }
             .step-main-col { padding-right: 2px; border-left: none; padding-left: 0; }
             .landing-auth .auth-form-wrap input,
@@ -2615,9 +2634,9 @@
         }
     </style>
 <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=561">
-<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=582">
+<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=583">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
-<link rel="stylesheet" href="/assets/ui/contact-channels.css?v=582">
+<link rel="stylesheet" href="/assets/ui/contact-channels.css?v=583">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3748,15 +3767,15 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">582</span>
+                    <span class="app-version" aria-hidden="true">583</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=579"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=582"></script>
-    <script src="/assets/ui/contact-channels.js?v=582"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=583"></script>
+    <script src="/assets/ui/contact-channels.js?v=583"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
