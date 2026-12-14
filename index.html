@@ -3713,14 +3713,14 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">573</span>
+                    <span class="app-version" aria-hidden="true">574</span>
                 </div>
             </footer>
         </div>
     </div>
 
-    <script src="/assets/ui/feed-cards.js?v=573"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=573"></script>
+    <script src="/assets/ui/feed-cards.js?v=574"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=574"></script>
     <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone-confirm"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
@@ -6801,6 +6801,9 @@
                     renderContactButtons({ telegram: dream.telegram, vk: dream.vk, phone: dream.phone });
                 });
         }
+        // Доступно внешнему модулю профиля жителя: используется то же окно помощи,
+        // что и в Витрине и карточках ленты.
+        window.openHelpModal = openHelpModal;
         function updateHelpModalMessage() {
             if (!currentHelpDream) return;
             var messageEl = document.getElementById('modal-help-message');
@@ -15673,7 +15676,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=573" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
+<script src="/assets/ui/fulfillment.js?v=574" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
     <script src="/assets/ui/guest-invite.js?v=535"></script>
     <script src="/assets/ui/guest-vitrine.js?v=535"></script>
 </body>
