@@ -1,0 +1,14 @@
+[Unit]
+Description=Island read-only disk and Docker usage monitor
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=makc
+Group=docker
+WorkingDirectory=/home/makc/Apps/island-reactions-release-21e4cad
+ExecStart=/home/makc/Apps/island-reactions-release-21e4cad/scripts/check_release_disk.sh
+NoNewPrivileges=true
+PrivateTmp=true
+

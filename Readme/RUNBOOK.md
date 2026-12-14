@@ -91,6 +91,8 @@ Production обслуживается из одного постоянного c
 
 Единственный допустимый production-маршрут: `git pull --ff-only` → `release_disk_guard.sh preflight` → сборка → deployment → smoke → `release_disk_guard.sh cleanup --smoke-ok`. Прямые команды `docker compose up -d --build`, ручное создание образов и релиз без post-smoke cleanup считаются обходом регламента и запрещены.
 
+Исполняемый wrapper этого маршрута — `scripts/release_production.sh`. Он записывает `df` и `docker system df` до/после каждого этапа в `release_disk_usage.log`, завершает выпуск при dirty checkout, неуспешном smoke или ошибке cleanup. Read-only монитор устанавливается из `deploy/island-disk-monitor.service` и `deploy/island-disk-monitor.timer`; он только журналирует место и не удаляет файлы.
+
 На каждом этапе сохранять фактические значения `df -B1 /` и `docker system df`. Показатель `reclaimable` в Docker — расчётный логический объём; успешность очистки подтверждается только ростом свободного места файловой системы. BuildKit может сохранять shared/active слои сверх целевого значения, поэтому после cleanup необходимо проверить остаточный cache и зафиксировать его в отчёте.
 
 Временные checkout и каталоги сборок удаляются только после проверки: нет процессов и Docker mounts, нет dirty-файлов, все исходники и commit доступны в GitHub, уникальные файлы сохранены. Автоматический контроль места может блокировать релиз и отправлять предупреждение, но не удаляет рабочие каталоги, пользовательские файлы, media, volumes, PostgreSQL или backups.
