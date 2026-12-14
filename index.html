@@ -2657,7 +2657,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/feed-cards.css?v=585">
+<link rel="stylesheet" href="/assets/ui/feed-cards.css?v=586">
 <link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=584">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
 <link rel="stylesheet" href="/assets/ui/contact-channels.css?v=584">
@@ -3791,15 +3791,15 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">585</span>
+                    <span class="app-version" aria-hidden="true">586</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=579"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=585"></script>
-    <script src="/assets/ui/contact-channels.js?v=585"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=586"></script>
+    <script src="/assets/ui/contact-channels.js?v=586"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -6003,7 +6003,7 @@
                     });
                     if (!response.ok) throw new Error(await parseApiErrorResponse(response, 'Не удалось сохранить'));
                     var data = await response.json();
-                    var saved = key === 'phone' ? data.value : value;
+                    var saved = data && data.value != null ? data.value : value;
                     if (currentUser === user) {
                         user[key] = saved;
                         try { localStorage.setItem('savedUser', JSON.stringify(user)); } catch (e) {}

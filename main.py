@@ -2485,6 +2485,27 @@ def _contact_is_phone(value: str) -> bool:
     return 10 <= len(digits) <= 15
 
 
+_MAX_LINK_RE = re.compile(r"https://max\.ru/u/([A-Za-z0-9][A-Za-z0-9._~-]*)(/?)", flags=re.I)
+
+
+def _normalize_max_contact(value: str) -> str:
+    """Return only a validated MAX profile URL (or preserve the legacy phone form)."""
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    if _contact_is_phone(raw):
+        return raw
+    # Shared MAX messages contain arbitrary text around the HTTPS profile link.
+    match = _MAX_LINK_RE.search(raw)
+    if not match:
+        raise ValueError("Укажите ссылку https://max.ru/u/... или номер MAX")
+    # Do not accept a URL-looking token with an invalid domain or path suffix.
+    end = match.end()
+    if end < len(raw) and raw[end] not in " \t\r\n.,;:!?)]}>\"'»”":
+        raise ValueError("Укажите ссылку https://max.ru/u/... или номер MAX")
+    return "https://max.ru/u/" + match.group(1) + ("/" if match.group(2) else "")
+
+
 def contact_format_error(channel: str, value: str) -> str:
     raw = (value or "").strip()
     if not raw:
@@ -2504,9 +2525,11 @@ def contact_format_error(channel: str, value: str) -> str:
             return ""
         return "" if _contact_is_phone(raw) else "Укажите имя пользователя Telegram, ссылку t.me или номер"
     if channel in ("contact_max", "max"):
-        if re.fullmatch(r"(https?://)?(www\.)?max\.ru/.+", raw, flags=re.I):
+        try:
+            _normalize_max_contact(raw)
             return ""
-        return "" if _contact_is_phone(raw) else "Укажите ссылку max.ru или номер"
+        except ValueError:
+            return "Укажите ссылку https://max.ru/u/... или номер MAX"
     if channel == "vk":
         if re.fullmatch(r"(https?://)?(m\.)?(vk\.com|vk\.ru)/[A-Za-z0-9_.]+/?", raw, flags=re.I):
             return ""
@@ -2533,7 +2556,15 @@ def save_my_contact(body: ContactSaveBody, request: Request):
     column = _CONTACT_COLUMNS.get((body.channel or "").strip())
     if not column:
         raise HTTPException(status_code=400, detail="Неизвестный способ связи")
-    value = _normalize_account_phone(body.value) if column == "phone" else body.value.strip()
+    if column == "phone":
+        value = _normalize_account_phone(body.value)
+    elif column == "contact_max":
+        try:
+            value = _normalize_max_contact(body.value)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+    else:
+        value = body.value.strip()
     error = contact_format_error(body.channel, value) if value or column == "phone" else ""
     if error:
         raise HTTPException(status_code=400, detail=error)
@@ -2549,9 +2580,7 @@ def save_my_contact(body: ContactSaveBody, request: Request):
                     (value or None, user_id),
                 )
         conn.commit()
-        result = {"ok": True, "channel": body.channel}
-        if column == "phone":
-            result["value"] = value
+        result = {"ok": True, "channel": body.channel, "value": value}
         return result
     except psycopg2.IntegrityError as exc:
         if conn:
@@ -2632,6 +2661,12 @@ def save_my_phone_visible(body: PhoneVisibleBody, request: Request):
 @app.patch("/users/me")
 def update_profile(body: ProfileUpdateBody, request: Request):
     """Обновить профиль: пароль (нужен current_password), telegram, vk, phone. Только свои данные (user_id = текущий)."""
+    normalized_max = None
+    if body.contact_max is not None:
+        try:
+            normalized_max = _normalize_max_contact(body.contact_max)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
     if body.phone is not None:
         _require_session_user(request, body.user_id)
     conn = None
@@ -2671,7 +2706,7 @@ def update_profile(body: ProfileUpdateBody, request: Request):
                 _save_account_phone(cur, body.user_id, _normalize_account_phone(body.phone), body.phone_confirmed)
             if body.contact_max is not None:
                 updates.append("contact_max = %s")
-                params.append((body.contact_max or "").strip() or None)
+                params.append(normalized_max or None)
             if body.contact_whatsapp is not None:
                 updates.append("contact_whatsapp = %s")
                 params.append((body.contact_whatsapp or "").strip() or None)
@@ -3392,7 +3427,10 @@ def register_user(user: UserRegister, response: Response):
                 raise HTTPException(status_code=400, detail="Пользователь с таким телефоном уже зарегистрирован")
             tel = (user.telegram or "").strip() or None
             vk_val = (user.vk or "").strip() or None
-            contact_max = (user.contact_max or "").strip() or None
+            try:
+                contact_max = _normalize_max_contact(user.contact_max) or None
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
             contact_whatsapp = (user.contact_whatsapp or "").strip() or None
             email_val = (user.email or "").strip() or None
             cur.execute("""

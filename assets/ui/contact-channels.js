@@ -124,8 +124,21 @@
 
     function isMax(value) {
         var v = String(value || '').trim();
-        if (/^(https?:\/\/)?(www\.)?max\.ru\/.+/i.test(v)) return true;
+        if (extractMaxLink(v)) return true;
         return isPhone(v);
+    }
+
+    function extractMaxLink(value) {
+        var raw = String(value || '').trim();
+        var match = raw.match(/https:\/\/max\.ru\/u\/([A-Za-z0-9][A-Za-z0-9._~-]*)(\/?)((?=$)|(?=[\s.,;:!?\u0029\u005d\u007d>\"'»”]))/i);
+        if (!match) return '';
+        var end = match.index + match[0].length;
+        if (end < raw.length && !/[\s.,;:!?\u0029\u005d\u007d>\"'»”]/.test(raw.charAt(end))) return '';
+        return 'https://max.ru/u/' + match[1] + (match[2] || '');
+    }
+
+    function normalizeMax(value) {
+        return extractMaxLink(value) || String(value || '').trim();
     }
 
     function isVk(value) {
@@ -147,7 +160,7 @@
         if (key === 'email' && !isEmail(v)) return 'Укажите корректный email';
         if (key === 'contact_whatsapp' && !isPhone(v)) return 'Укажите номер WhatsApp';
         if (key === 'telegram' && !isTelegram(v)) return 'Укажите имя пользователя Telegram, ссылку t.me или номер';
-        if ((key === 'contact_max' || key === 'max') && !isMax(v)) return 'Укажите ссылку max.ru или номер';
+        if ((key === 'contact_max' || key === 'max') && !isMax(v)) return 'Укажите ссылку https://max.ru/u/... или номер MAX';
         if (key === 'vk' && !isVk(v)) return 'Укажите ссылку на профиль ВКонтакте';
         return '';
     }
@@ -374,7 +387,7 @@
             if (input) input.classList.remove('is-invalid');
             if (err) err.textContent = '';
             var key = activeKey;
-            var saved = String(value || '').trim();
+            var saved = (key === 'contact_max' || key === 'max') ? normalizeMax(value) : String(value || '').trim();
             var save = typeof options.saveContact === 'function'
                 ? options.saveContact(key, saved)
                 : Promise.resolve();
