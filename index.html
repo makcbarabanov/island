@@ -2038,7 +2038,8 @@
         .step-item-plain .step-restore { font-size: 12px; color: #2196F3; cursor: pointer; flex: 0 0 auto; width: auto; align-self: center; }
         .step-series-quality { display: inline-block; margin-right: 6px; font-size: 13px; vertical-align: middle; }
         .step-series-range { display: inline-block; margin-left: 8px; font-size: 11px; color: #607d8b; background: #edf4fa; border: 1px solid #d8e4ef; border-radius: 12px; padding: 1px 7px; vertical-align: middle; }
-        .step-series-count { display: inline-block; margin-left: 4px; font-size: 10px; color: #9aa3a7; font-weight: 400; }
+        /* Серия вторична даже при поздних/кэшированных стилях: не конкурирует с названием шага. */
+        .step-series-count { display: inline-block; margin-left: 4px; font-size: 10px !important; line-height: 1.1; color: #8a9499 !important; font-weight: 400 !important; }
         /* Компактная серия в мечте: действия справа, текст с левого края без пустой колонки */
         .step-unified-inner.step-compact-series-inner .step-actions-left { display: none; }
         .step-unified-inner.step-compact-series-inner .step-main-col { padding-left: 0; border-left: none; }
@@ -2282,6 +2283,29 @@
             }
             .step-mobile-menu-wrap { display: block; margin-left: 8px; }
             .step-main-col { padding-right: 2px; border-left: none; padding-left: 0; }
+            /* ✓ − ⋮ — единый компактный ряд без фона, рамок и скачков при переносе заголовка. */
+            #steps-list .step-actions-left .step-done-btn,
+            #steps-list .step-actions-left .step-waived-btn,
+            #steps-list .step-actions-left .step-waived-clear,
+            #steps-list .step-mobile-menu-toggle,
+            #step-report-unmarked-list .step-actions-left .step-done-btn,
+            #step-report-unmarked-list .step-actions-left .step-waived-btn,
+            #step-report-unmarked-list .step-actions-left .step-waived-clear,
+            #step-report-unmarked-list .step-mobile-menu-toggle {
+                background: transparent !important; border: 0 !important; box-shadow: none !important;
+            }
+            #steps-list .step-actions-left,
+            #step-report-unmarked-list .step-actions-left { padding-top: 0; }
+            #steps-list .step-mobile-menu-wrap,
+            #step-report-unmarked-list .step-mobile-menu-wrap { display: flex; align-items: flex-start; margin-left: 2px; }
+            #steps-list .step-mobile-menu-toggle,
+            #step-report-unmarked-list .step-mobile-menu-toggle { margin: 0 !important; }
+            #steps-list .step-actions-left .step-done-btn,
+            #step-report-unmarked-list .step-actions-left .step-done-btn { color: #2e7d32; }
+            #steps-list .step-actions-left .step-waived-btn,
+            #step-report-unmarked-list .step-actions-left .step-waived-btn { color: #c62828; }
+            #steps-list .step-mobile-menu-toggle,
+            #step-report-unmarked-list .step-mobile-menu-toggle { color: #7b858a; font-size: 13px; }
             .landing-auth .auth-form-wrap input,
             .landing-auth .auth-form-wrap button { min-height: 44px; }
             /* Мобильный режим: таблицу скрываем, показываем карточки со свайпом */
@@ -2634,9 +2658,9 @@
         }
     </style>
 <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=561">
-<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=583">
+<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=584">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
-<link rel="stylesheet" href="/assets/ui/contact-channels.css?v=583">
+<link rel="stylesheet" href="/assets/ui/contact-channels.css?v=584">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3767,15 +3791,15 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">583</span>
+                    <span class="app-version" aria-hidden="true">584</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=579"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=583"></script>
-    <script src="/assets/ui/contact-channels.js?v=583"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=584"></script>
+    <script src="/assets/ui/contact-channels.js?v=584"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -10645,6 +10669,10 @@
                     }
                 }
             }
+            /* Отметки выполняются только кнопками в строке шага; в ⋮ оставляем одно меню действий. */
+            mobileItems = mobileItems.filter(function(item) {
+                return item.indexOf('step-mobile-action-done') === -1 && item.indexOf('step-mobile-action-waived') === -1;
+            });
             var inlineTime = buildStepTimeInlineHtml(s);
             var main = '<span class="step-title-wrap">' + inlineTime + seriesPrefix + '<span class="step-title-text" title="' + escapeAttr(displayTitle) + '">' + escapeHtml(displayTitle) + '</span>' + seriesCount + badges + seriesRange + '</span>';
             var mobileMenu = '';
@@ -10673,23 +10701,25 @@
                 el.classList.remove('step-mobile-menu-open');
                 if (toggle) toggle.setAttribute('aria-expanded', 'false');
             };
-            if (toggle) {
-                toggle.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    var wasOpen = el.classList.contains('step-mobile-menu-open');
-                    document.querySelectorAll('.step-unified-inner.step-mobile-menu-open').forEach(function(openEl) {
-                        openEl.classList.remove('step-mobile-menu-open');
-                        var openToggle = openEl.querySelector('.step-mobile-menu-toggle');
-                        if (openToggle) openToggle.setAttribute('aria-expanded', 'false');
-                    });
-                    if (!wasOpen) {
-                        el.classList.add('step-mobile-menu-open');
-                        toggle.setAttribute('aria-expanded', 'true');
-                    } else {
-                        toggle.setAttribute('aria-expanded', 'false');
-                    }
+            var toggleMobileMenu = function(e) {
+                if (e) { e.preventDefault(); e.stopPropagation(); }
+                var wasOpen = el.classList.contains('step-mobile-menu-open');
+                document.querySelectorAll('.step-unified-inner.step-mobile-menu-open').forEach(function(openEl) {
+                    openEl.classList.remove('step-mobile-menu-open');
+                    var openToggle = openEl.querySelector('.step-mobile-menu-toggle');
+                    if (openToggle) openToggle.setAttribute('aria-expanded', 'false');
                 });
+                if (!wasOpen) {
+                    el.classList.add('step-mobile-menu-open');
+                    if (toggle) toggle.setAttribute('aria-expanded', 'true');
+                }
+            };
+            if (toggle) {
+                toggle.addEventListener('click', toggleMobileMenu);
+            }
+            var titleText = el.querySelector('.step-title-text');
+            if (titleText) {
+                titleText.addEventListener('click', toggleMobileMenu);
             }
             if (!window._stepMobileMenuGlobalBind) {
                 window._stepMobileMenuGlobalBind = true;
