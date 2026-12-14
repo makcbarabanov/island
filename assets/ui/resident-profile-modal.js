@@ -6,6 +6,7 @@
     var overlay = null;
     var bodyEl = null;
     var openResidentId = null;
+    var openResidentName = '';
     var prevOverflow = '';
 
     var ICONS = {
@@ -70,10 +71,17 @@
             }
             var help = event.target.closest('.irp-help');
             if (help) {
-                var note = help.parentElement.querySelector('.irp-help-note');
-                if (note) {
-                    note.hidden = false;
-                    note.textContent = 'Ведутся технические работы. Скоро эта функция будет доступна';
+                if (typeof root.openHelpModal === 'function' && document.getElementById('modal-help-dream')) {
+                    root.openHelpModal({
+                        id: help.dataset.dreamId || '',
+                        owner_id: openResidentId || '',
+                        user_name: openResidentName || 'Участник',
+                        dream: help.dataset.dreamTitle || '',
+                        deadline: help.dataset.deadline || ''
+                    });
+                } else if (help.dataset.dreamId) {
+                    // На отдельной deep-link странице открываем тот же кабинетный механизм.
+                    root.location.href = '/island/feed?help_dream=' + encodeURIComponent(help.dataset.dreamId);
                 }
                 return;
             }
@@ -107,6 +115,7 @@
         overlay.hidden = true;
         lockScroll(false);
         openResidentId = null;
+        openResidentName = '';
         if (bodyEl) bodyEl.innerHTML = '';
     }
 
@@ -160,7 +169,7 @@
         return items.map(function (item) {
             var extra = '';
             if (section === 'current') {
-                extra = '<button type="button" class="irp-help">' + ICONS.help + '<span>Помочь</span></button>'
+                extra = '<button type="button" class="irp-help" data-dream-id="' + esc(item.id) + '" data-dream-title="' + esc(item.title) + '" data-deadline="' + esc(item.deadline || '') + '">' + ICONS.help + '<span>Помочь</span></button>'
                     + '<p class="irp-help-note" hidden></p>';
             } else if (section === 'fulfilled' && Number(item.times) > 1) {
                 extra = '<p class="irp-card-note">Сбылась ×' + esc(item.times) + '</p>';
@@ -192,6 +201,7 @@
     function renderProfile(data) {
         ensureDom();
         var fullName = [data.name, data.surname].filter(Boolean).join(' ') || 'Житель Острова';
+        openResidentName = fullName;
         var status = data.status || {};
         var statusCode = status.code || 'island_resident';
         var isCreator = statusCode === 'dream_creator';
@@ -279,6 +289,7 @@
         if (!id) return Promise.resolve();
         ensureDom();
         openResidentId = id;
+        openResidentName = '';
         showOverlay();
         bodyEl.innerHTML = '<p class="irp-empty">Загрузка…</p>';
 

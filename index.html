@@ -3713,14 +3713,14 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">572</span>
+                    <span class="app-version" aria-hidden="true">573</span>
                 </div>
             </footer>
         </div>
     </div>
 
-    <script src="/assets/ui/feed-cards.js?v=572"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=558"></script>
+    <script src="/assets/ui/feed-cards.js?v=573"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=573"></script>
     <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone-confirm"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
@@ -6249,6 +6249,14 @@
                 showcaseDreamsCache = data.dreams || [];
                 var curFilter = showcaseFilter || 'all';
                 renderShowcase(getCachedDreamsForFilter(curFilter));
+                var helpDreamMatch = (location.search || '').match(/[?&]help_dream=([1-9]\d*)/);
+                if (helpDreamMatch && typeof openHelpModal === 'function') {
+                    var helpDream = showcaseDreamsCache.find(function(x) { return String(x.id) === helpDreamMatch[1]; });
+                    if (helpDream) {
+                        openHelpModal(helpDream);
+                        try { history.replaceState(null, '', location.pathname); } catch (ignore) {}
+                    }
+                }
                 if (showcaseDreamsCache.length === 0) emptyEl.classList.remove('hidden');
             }).catch(function(e) {
                 clearTimeout(timeoutId);
@@ -15665,7 +15673,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=572" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
+<script src="/assets/ui/fulfillment.js?v=573" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
     <script src="/assets/ui/guest-invite.js?v=535"></script>
     <script src="/assets/ui/guest-vitrine.js?v=535"></script>
 </body>

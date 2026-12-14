@@ -4489,18 +4489,19 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
                 cur.execute("INSERT INTO app_install_notifications (user_id) VALUES (%s) RETURNING id, created_at", (user_id,))
                 created = cur.fetchone()
                 conn.commit()
-            if not pwa:
-                cur.execute("SELECT id, created_at, read_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC", (user_id,))
-                for row in cur.fetchall():
-                    at_val = row["created_at"]
-                    out.append({
-                        "type": "install_app",
-                        "id": row["id"],
-                        "subject_name": "Островёнок Тим",
-                        "message": "Установи приложение Острова — так заходить на Остров будет удобнее и быстрее.",
-                        "unread": row["read_at"] is None,
-                        "_at": at_val.isoformat() if at_val and hasattr(at_val, "isoformat") else str(at_val or ""),
-                    })
+            # Служебные уведомления должны быть видимы и в обычном браузере, и в PWA.
+            # Режим pwa влияет только на создание нового напоминания выше.
+            cur.execute("SELECT id, created_at, read_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC", (user_id,))
+            for row in cur.fetchall():
+                at_val = row["created_at"]
+                out.append({
+                    "type": "install_app",
+                    "id": row["id"],
+                    "subject_name": "Островёнок Тим",
+                    "message": "Установи приложение Острова — так заходить на Остров будет удобнее и быстрее.",
+                    "unread": row["read_at"] is None,
+                    "_at": at_val.isoformat() if at_val and hasattr(at_val, "isoformat") else str(at_val or ""),
+                })
             visible = [item for item in out if bell_keeps(item.get("type"))]
             visible.sort(key=lambda x: x.get("_at") or "", reverse=True)
             with conn:
