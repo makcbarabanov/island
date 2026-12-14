@@ -119,6 +119,19 @@
         if (bodyEl) bodyEl.innerHTML = '';
     }
 
+    function suspend() {
+        if (!overlay || overlay.hidden) return false;
+        overlay.hidden = true;
+        lockScroll(false);
+        return true;
+    }
+
+    function resume() {
+        if (!overlay) return;
+        overlay.hidden = false;
+        lockScroll(true);
+    }
+
     function photo(url) {
         if (!url) return '<span class="irp-photo" aria-hidden="true"></span>';
         return '<img class="irp-photo" alt="" src="' + esc(url) + '" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'), {className: \'irp-photo\'}))">';
@@ -363,6 +376,8 @@
     root.IslandResidentProfile = {
         open: open,
         close: close,
+        suspend: suspend,
+        resume: resume,
         bindLinks: bindLinks,
         isOpen: function () { return !!(overlay && !overlay.hidden); }
     };
