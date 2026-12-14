@@ -68,7 +68,7 @@ protected_ids() {
 }
 
 cleanup_island_images() {
-    local protected ref id
+    local dry_run="${1:-0}" protected ref id
     mapfile -t protected < <(protected_ids)
     local -a delete_refs=()
     while read -r ref id; do
@@ -83,7 +83,11 @@ cleanup_island_images() {
         return 0
     fi
     printf 'island_image_delete=%s\n' "${delete_refs[@]}"
-    docker image rm "${delete_refs[@]}"
+    if [[ "$dry_run" == "1" ]]; then
+        echo "island_image_cleanup=dry-run"
+    else
+        docker image rm "${delete_refs[@]}"
+    fi
 }
 
 ensure_no_active_builds() {
@@ -94,12 +98,19 @@ ensure_no_active_builds() {
 }
 
 cleanup_build_cache() {
+    local dry_run="${1:-0}"
+    if [[ "$dry_run" == "1" ]]; then
+        echo "build_cache_cleanup=dry-run keep_bytes=$BUILD_CACHE_KEEP_BYTES"
+        docker system df
+        return 0
+    fi
     ensure_no_active_builds
     docker builder prune --all --force --keep-storage "$BUILD_CACHE_KEEP_BYTES"
     echo "build_cache_keep_bytes=$BUILD_CACHE_KEEP_BYTES"
 }
 
 cleanup_marked_temp_builds() {
+    local dry_run="${1:-0}"
     # Only directories created by a release helper and explicitly marked complete are eligible.
     # Existing ad-hoc /tmp snapshots and engineer work copies are intentionally preserved.
     local d removed=0
@@ -110,8 +121,12 @@ cleanup_marked_temp_builds() {
             echo "temp_build_preserved_in_use=$d" >&2
             continue
         fi
-        rm -rf -- "$d"
-        echo "temp_build_deleted=$d"
+        if [[ "$dry_run" == "1" ]]; then
+            echo "temp_build_would_delete=$d"
+        else
+            rm -rf -- "$d"
+            echo "temp_build_deleted=$d"
+        fi
         removed=$((removed + 1))
     done < <(find "$TMP_ROOT" -mindepth 1 -maxdepth 1 -type d -name 'island-release-build-*' -user "$(id -un)" -mtime +1 -print0 2>/dev/null)
     echo "temp_build_deleted_count=$removed"
@@ -122,6 +137,7 @@ usage() {
 Usage:
   release_disk_guard.sh preflight   # disk gate + rotate rollback-1/rollback-2
   release_disk_guard.sh cleanup --smoke-ok  # post-smoke image/cache/temp cleanup
+  release_disk_guard.sh cleanup --dry-run  # read-only cleanup candidate report
   release_disk_guard.sh check       # read-only disk and protected-image report
 EOF
 }
@@ -132,11 +148,16 @@ case "${1:-}" in
         rotate_rollback_tags
         ;;
     cleanup)
-        [[ "${2:-}" == "--smoke-ok" ]] || { echo "cleanup requires --smoke-ok after successful production smoke" >&2; exit 2; }
+        dry_run=0
+        if [[ "${2:-}" == "--dry-run" ]]; then
+            dry_run=1
+        else
+            [[ "${2:-}" == "--smoke-ok" ]] || { echo "cleanup requires --smoke-ok after successful production smoke" >&2; exit 2; }
+        fi
         ensure_no_active_builds
-        cleanup_island_images
-        cleanup_build_cache
-        cleanup_marked_temp_builds
+        cleanup_island_images "$dry_run"
+        cleanup_build_cache "$dry_run"
+        cleanup_marked_temp_builds "$dry_run"
         ;;
     check)
         disk_gate
