@@ -43,7 +43,7 @@ record_disk before_release
 ./scripts/release_disk_guard.sh preflight
 record_disk after_preflight
 
-BUILD_COMPOSE build app
+"${BUILD_COMPOSE[@]}" build app
 record_disk after_build
 
 docker tag island-reactions-release-app:latest island-app:release-$(git rev-parse --short HEAD)
