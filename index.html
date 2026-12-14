@@ -300,6 +300,8 @@
         .step-row.add-step-form button { padding: 6px 12px; width: auto; flex: 0 0 auto; }
         .modal-overlay { position: fixed; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 100; }
         .modal-overlay.hidden { display: none; }
+        #modal-help-dream > .modal { position: relative; width: min(420px, calc(100vw - 32px)); min-width: 0; box-sizing: border-box; }
+        #modal-help-close.modal-help-back { z-index: 3; display: inline-flex; align-items: center; justify-content: center; min-width: 58px; min-height: 36px; padding: 6px 8px; font: inherit; font-size: 14px; line-height: 1; color: #555; background: #fff; border: 1px solid #d7ddd8; border-radius: 8px; }
         .step-batch-overlay { position: fixed; inset: 0; z-index: 250; background: rgba(0,0,0,0.62); display: flex; align-items: center; justify-content: center; }
         .step-batch-overlay.hidden { display: none; }
         .step-batch-panel { background: #fff; border-radius: 12px; padding: 28px 32px; max-width: 420px; width: calc(100% - 32px); box-shadow: 0 8px 32px rgba(0,0,0,0.25); text-align: center; }
@@ -3439,7 +3441,7 @@
             <!-- Модальное окно: Хочу помочь (витрина) -->
             <div id="modal-help-dream" class="modal-overlay hidden" role="dialog" aria-modal="true">
                 <div class="modal">
-                    <button type="button" class="modal-close" id="modal-help-close" aria-label="Назад" style="position:absolute;top:12px;right:12px;background:none;border:none;font-size:1em;cursor:pointer;color:#666;">Назад</button>
+                    <button type="button" class="modal-close modal-help-back" id="modal-help-close" aria-label="Назад">Назад</button>
                     <h3>Как помочь мечте</h3>
                     <div class="modal-section">
                         <div id="modal-help-author" style="font-weight:600;color:#333;">Автор</div>
@@ -3713,14 +3715,14 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">575</span>
+                    <span class="app-version" aria-hidden="true">576</span>
                 </div>
             </footer>
         </div>
     </div>
 
-    <script src="/assets/ui/feed-cards.js?v=575"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=575"></script>
+    <script src="/assets/ui/feed-cards.js?v=576"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=576"></script>
     <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone-confirm"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
@@ -6735,9 +6737,16 @@
         }
         var currentHelpDream = null;
         var helpReturnToProfile = false;
+        var helpScrollY = 0;
+        var helpPreviousOverflow = '';
+        var helpBodyLocked = false;
         function openHelpModal(dream) {
             helpReturnToProfile = !!(window.IslandResidentProfile && IslandResidentProfile.isOpen && IslandResidentProfile.isOpen());
             if (helpReturnToProfile && IslandResidentProfile.suspend) IslandResidentProfile.suspend();
+            helpScrollY = window.scrollY || window.pageYOffset || 0;
+            helpPreviousOverflow = document.body.style.overflow;
+            document.body.style.overflow = 'hidden';
+            helpBodyLocked = true;
             currentHelpDream = dream;
             var authorEl = document.getElementById('modal-help-author');
             var dreamTextEl = document.getElementById('modal-help-dream-text');
@@ -6819,6 +6828,11 @@
         function closeHelpModal() {
             document.getElementById('modal-help-dream').classList.add('hidden');
             currentHelpDream = null;
+            if (helpBodyLocked) {
+                document.body.style.overflow = helpPreviousOverflow;
+                helpBodyLocked = false;
+                window.scrollTo(0, helpScrollY);
+            }
             if (helpReturnToProfile && window.IslandResidentProfile && IslandResidentProfile.resume) IslandResidentProfile.resume();
             helpReturnToProfile = false;
         }
@@ -15681,7 +15695,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=575" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
+<script src="/assets/ui/fulfillment.js?v=576" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
     <script src="/assets/ui/guest-invite.js?v=535"></script>
     <script src="/assets/ui/guest-vitrine.js?v=535"></script>
 </body>
