@@ -85,6 +85,16 @@ ssh makc@188.225.44.48 'cd /home/makc/Apps/island && ./scripts/release_disk_guar
 
 Если smoke не прошёл, очистку не запускать. Guard проверяет отсутствие активных сборок, не использует `docker image prune`, `docker image prune -a` или `docker system prune`, не трогает volumes, контейнеры, PostgreSQL, медиа и резервные копии.
 
+### Обязательное правило production checkout
+
+Production обслуживается из одного постоянного checkout, путь к которому фиксируется в release-записи и в конфигурации compose. Каталоги вида `island-*-release-*` являются временными и не должны подключаться к production без отдельной инвентаризации. Dirty checkout `/home/makc/Apps/island` с Bloom, логами или медиа не использовать как замену production checkout.
+
+Единственный допустимый production-маршрут: `git pull --ff-only` → `release_disk_guard.sh preflight` → сборка → deployment → smoke → `release_disk_guard.sh cleanup --smoke-ok`. Прямые команды `docker compose up -d --build`, ручное создание образов и релиз без post-smoke cleanup считаются обходом регламента и запрещены.
+
+На каждом этапе сохранять фактические значения `df -B1 /` и `docker system df`. Показатель `reclaimable` в Docker — расчётный логический объём; успешность очистки подтверждается только ростом свободного места файловой системы. BuildKit может сохранять shared/active слои сверх целевого значения, поэтому после cleanup необходимо проверить остаточный cache и зафиксировать его в отчёте.
+
+Временные checkout и каталоги сборок удаляются только после проверки: нет процессов и Docker mounts, нет dirty-файлов, все исходники и commit доступны в GitHub, уникальные файлы сохранены. Автоматический контроль места может блокировать релиз и отправлять предупреждение, но не удаляет рабочие каталоги, пользовательские файлы, media, volumes, PostgreSQL или backups.
+
 Правило Cursor: `.cursor/rules/island-deploy.mdc`.
 
 Окно **Продагента** для обычного `git pull` + rebuild **не обязательно**.
