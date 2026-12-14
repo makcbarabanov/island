@@ -156,3 +156,71 @@
     line-height: 1;
     color: #9b6400;
 }
+
+/* Публичные контакты: тот же 44px слот, что и в профиле жителя. */
+.island-public-contacts {
+    display: grid;
+    grid-template-columns: repeat(var(--contact-count, 1), 44px);
+    align-items: center;
+    gap: 0;
+    width: max-content;
+    max-width: 100%;
+    min-width: 0;
+}
+.island-public-contact {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    color: #78909c;
+    text-decoration: none;
+    cursor: default;
+}
+.island-public-contact.is-link { cursor: pointer; }
+.island-contact-glyph {
+    width: 24px;
+    height: 24px;
+    display: block;
+    background: currentColor;
+    -webkit-mask: center / contain no-repeat var(--contact-icon-url);
+    mask: center / contain no-repeat var(--contact-icon-url);
+}
+.island-contact-glyph[data-contact-icon="telegram"] { --contact-icon-url: url('/assets/ui/contacts/telegram.svg'); }
+.island-contact-glyph[data-contact-icon="max"] { --contact-icon-url: url('/assets/ui/contacts/max.svg'); }
+.island-contact-glyph[data-contact-icon="vk"] { --contact-icon-url: url('/assets/ui/contacts/vk.svg'); }
+.island-contact-glyph[data-contact-icon="whatsapp"] { --contact-icon-url: url('/assets/ui/contacts/whatsapp.svg'); }
+.island-contact-glyph[data-contact-icon="email"] { --contact-icon-url: url('/assets/ui/contacts/email.svg'); }
+.island-public-contact.is-telegram { color: #2AABEE; }
+.island-public-contact.is-max { color: #7B61FF; }
+.island-public-contact.is-vk { color: #0077FF; }
+.island-public-contact.is-whatsapp { color: #25D366; }
+.island-public-contact.is-email { color: #90A4AE; }
+.island-public-contact.is-phone { color: #546E7A; }
+
+/* Profile keeps its established grid; only the glyph source is shared. */
+.irp-contact .island-contact-glyph {
+    width: var(--irp-glyph, 24px);
+    height: var(--irp-glyph, 24px);
+}
+#modal-help-contact-buttons.modal-help-contact-icons {
+    display: block;
+}
+#modal-help-contact-buttons.modal-help-contact-icons > .irp-contacts {
+    grid-template-columns: repeat(var(--contact-count, 1), 44px);
+    width: max-content;
+    max-width: 100%;
+    gap: 0;
+}
+#modal-help-contact-buttons.modal-help-contact-icons > .irp-contacts .irp-contact {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-weight: 400;
+}
+#modal-help-contact-buttons.modal-help-contact-icons > .irp-contacts .irp-contact:hover {
+    background: transparent;
+}

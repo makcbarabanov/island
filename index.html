@@ -2596,9 +2596,9 @@
         }
     </style>
 <link rel="stylesheet" href="/assets/ui/feed-cards.css?v=561">
-<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=558">
+<link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=580">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
-<link rel="stylesheet" href="/assets/ui/contact-channels.css?v=preferred-contact">
+<link rel="stylesheet" href="/assets/ui/contact-channels.css?v=580">
 </head>
 <body>
     <dialog class="modal" id="dream-measure-dialog" aria-labelledby="dream-measure-title" aria-modal="true">
@@ -3474,7 +3474,7 @@
                     </div>
                     <div class="modal-section">
                         <h4 id="modal-help-contact-title">Связаться с автором</h4>
-                        <div id="modal-help-contact-buttons" class="contact-buttons" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
+                        <div id="modal-help-contact-buttons" class="contact-buttons modal-help-contact-icons"></div>
                         <p id="modal-help-contact-fallback" style="margin-top:8px;font-size:0.9em;color:#888;"></p>
                     </div>
                 </div>
@@ -3729,15 +3729,15 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">579</span>
+                    <span class="app-version" aria-hidden="true">580</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=579"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=579"></script>
-    <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone-confirm"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=580"></script>
+    <script src="/assets/ui/contact-channels.js?v=580"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -6821,30 +6821,38 @@
                 contactFallback.textContent = '';
                 var buttons = [];
                 var phone = (contact.phone || '').toString().replace(/\D/g, '');
-                if (phone.length >= 10) {
-                    var waPhone = (contact.phone || '').toString().replace(/^\+/, '').replace(/\D/g, '');
-                    buttons.push({ url: 'https://wa.me/' + waPhone + '?text=' + encodeURIComponent(msg), label: 'WhatsApp' });
+                var whatsapp = (contact.contact_whatsapp || '').toString().replace(/^\+/, '').replace(/\D/g, '') || phone;
+                if (whatsapp.length >= 10) {
+                    buttons.push({ channel: 'whatsapp', url: 'https://wa.me/' + whatsapp + '?text=' + encodeURIComponent(msg) });
                 }
                 var tg = (contact.telegram || '').trim();
                 if (tg) {
                     var username = tg.replace(/^@/, '').replace(/^https?:\/\/t\.me\//i, '');
-                    if (username) buttons.push({ url: 'https://t.me/' + username + '?text=' + encodeURIComponent(msg), label: 'Telegram' });
+                    if (username) buttons.push({ channel: 'telegram', url: 'https://t.me/' + username + '?text=' + encodeURIComponent(msg) });
+                }
+                var max = (contact.contact_max || '').trim();
+                if (max) {
+                    var maxUrl = /^(?:https?:\/\/)/i.test(max) ? max : 'https://max.ru/' + max.replace(/^@/, '').replace(/^\/+/, '');
+                    buttons.push({ channel: 'max', url: maxUrl });
                 }
                 var vk = (contact.vk || '').trim();
                 if (vk) {
                     var vkUrl = vk;
                     if (!/^https?:\/\//i.test(vkUrl)) vkUrl = 'https://' + vkUrl;
-                    buttons.push({ url: vkUrl, label: 'VK' });
+                    buttons.push({ channel: 'vk', url: vkUrl });
+                }
+                var email = (contact.email || '').trim();
+                if (email) {
+                    buttons.push({ channel: 'email', url: 'mailto:' + email + '?subject=' + encodeURIComponent('Помощь мечте') + '&body=' + encodeURIComponent(msg) });
                 }
                 if (buttons.length > 0) {
-                    buttons.forEach(function(b) {
-                        var a = document.createElement('a');
-                        a.href = b.url;
-                        a.target = '_blank';
-                        a.rel = 'noopener';
-                        a.textContent = b.label;
-                        contactBtns.appendChild(a);
-                    });
+                    contactBtns.innerHTML = window.IslandContactChannels && typeof window.IslandContactChannels.renderPublic === 'function'
+                        ? window.IslandContactChannels.renderPublic(buttons, {
+                            className: 'irp-contacts',
+                            itemClass: 'irp-contact',
+                            assetVersion: '580'
+                        })
+                        : '';
                 } else {
                     contactFallback.textContent = 'Автор не оставил контактов. Скопируйте сообщение и отправьте удобным способом.';
                 }

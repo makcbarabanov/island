@@ -19,10 +19,76 @@
         { key: 'email', label: 'Электронная почта', placeholder: 'name@example.com', type: 'email' }
     ];
 
+    // Public contact rows (profile and help modal) use the same original SVG
+    // assets. Values arrive either as the profile's {channel, url} array or
+    // as a contact object from the help endpoint.
+    var PUBLIC_META = [
+        { key: 'phone', label: 'Телефон', asset: null },
+        { key: 'telegram', label: 'Telegram', asset: 'telegram' },
+        { key: 'max', label: 'MAX', asset: 'max' },
+        { key: 'vk', label: 'ВКонтакте', asset: 'vk' },
+        { key: 'whatsapp', label: 'WhatsApp', asset: 'whatsapp' },
+        { key: 'email', label: 'Почта', asset: 'email' }
+    ];
+    var PUBLIC_ALIASES = {
+        contact_phone: 'phone',
+        contact_max: 'max',
+        contact_whatsapp: 'whatsapp'
+    };
+
     function esc(value) {
         return String(value == null ? '' : value)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
+    }
+
+    function normalizePublicContacts(input) {
+        var values = {};
+        if (Array.isArray(input)) {
+            input.forEach(function (entry) {
+                if (!entry) return;
+                var key = String(entry.channel || entry.key || '').trim();
+                key = PUBLIC_ALIASES[key] || key;
+                var href = entry.url || entry.href || entry.value || '';
+                if (key && href) values[key] = String(href);
+            });
+        } else if (input && typeof input === 'object') {
+            Object.keys(input).forEach(function (rawKey) {
+                var key = PUBLIC_ALIASES[rawKey] || rawKey;
+                var value = input[rawKey];
+                if (value && typeof value === 'object') value = value.url || value.href || value.value || '';
+                if (key && value) values[key] = String(value);
+            });
+        }
+        return values;
+    }
+
+    function safePublicHref(value) {
+        var href = String(value || '').trim();
+        return /^(?:https?:\/\/|mailto:|tel:)/i.test(href) ? href : '';
+    }
+
+    function renderPublic(input, options) {
+        options = options || {};
+        var values = normalizePublicContacts(input);
+        var className = options.className || 'island-public-contacts';
+        var itemClass = options.itemClass || 'island-public-contact';
+        var items = PUBLIC_META.filter(function (meta) {
+            return values[meta.key] && (meta.asset || (meta.key === 'phone' && options.phoneIconHtml));
+        });
+        if (!items.length) return '';
+        var html = '<div class="' + esc(className) + '" role="list" style="--contact-count:' + items.length + '">';
+        items.forEach(function (meta) {
+            var href = safePublicHref(values[meta.key]);
+            var tag = href ? 'a' : 'span';
+            var attrs = ' class="' + esc(itemClass) + ' is-' + esc(meta.key) + (href ? ' is-link' : '') + '" role="listitem" aria-label="' + esc(meta.label) + '"';
+            if (href) attrs += ' href="' + esc(href) + '" target="_blank" rel="noopener noreferrer"';
+            var icon = meta.key === 'phone' && options.phoneIconHtml
+                ? options.phoneIconHtml
+                : '<span class="island-contact-glyph" data-contact-icon="' + esc(meta.asset) + '" aria-hidden="true"></span>';
+            html += '<' + tag + attrs + '>' + icon + '</' + tag + '>';
+        });
+        return html + '</div>';
     }
 
     function normalizePhone(value) {
@@ -371,5 +437,10 @@
         };
     }
 
-    root.IslandContactChannels = { mount: mount, normalizePhone: normalizePhone, validate: validate };
+    root.IslandContactChannels = {
+        mount: mount,
+        renderPublic: renderPublic,
+        normalizePhone: normalizePhone,
+        validate: validate
+    };
 })(window);

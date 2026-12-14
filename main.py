@@ -4138,7 +4138,7 @@ class AcceptCompletionBody(BaseModel):
 
 @app.get("/dreams/{dream_id}/contact")
 def get_dream_contact(dream_id: int, request: Request):
-    """Контакты автора мечты (telegram, vk, phone) — для модалки «Хочу помочь». Всегда актуальные из БД."""
+    """Актуальные разрешённые контакты автора мечты для модалки «Хочу помочь»."""
     _require_session_user(request)
     conn = None
     try:
@@ -4146,6 +4146,7 @@ def get_dream_contact(dream_id: int, request: Request):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("""
                 SELECT u.name, u.surname, u.city, u.telegram, u.vk,
+                       u.contact_max, u.contact_whatsapp, u.email,
                        CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS phone
                 FROM dreams d JOIN users u ON u.id = d.user_id
                 WHERE d.id = %s AND COALESCE(d.is_public, true) = true
@@ -4158,7 +4159,10 @@ def get_dream_contact(dream_id: int, request: Request):
                 "user_name": full_name,
                 "city": (r.get("user_city") or "").strip() or None,
                 "telegram": (r.get("telegram") or "").strip() or None,
+                "contact_max": (r.get("contact_max") or "").strip() or None,
+                "contact_whatsapp": (r.get("contact_whatsapp") or "").strip() or None,
                 "vk": (r.get("vk") or "").strip() or None,
+                "email": (r.get("email") or "").strip() or None,
                 "phone": r.get("phone"),
             }
     except HTTPException:
@@ -4179,6 +4183,7 @@ def get_resident_contact(resident_id: int, request: Request):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("""
                 SELECT name, surname, city, telegram, vk,
+                       contact_max, contact_whatsapp, email,
                        CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN phone END AS phone
                 FROM users u WHERE id = %s
             """, (resident_id,))
@@ -4188,7 +4193,10 @@ def get_resident_contact(resident_id: int, request: Request):
             full_name = f"{row.get('name') or ''} {row.get('surname') or ''}".strip() or "Участник"
             return {"user_name": full_name, "city": row.get("city"),
                     "telegram": (row.get("telegram") or "").strip() or None,
+                    "contact_max": (row.get("contact_max") or "").strip() or None,
+                    "contact_whatsapp": (row.get("contact_whatsapp") or "").strip() or None,
                     "vk": (row.get("vk") or "").strip() or None,
+                    "email": (row.get("email") or "").strip() or None,
                     "phone": row.get("phone")}
     finally:
         _return_conn(conn)

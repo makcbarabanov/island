@@ -138,6 +138,15 @@
     }
 
     function contactsHtml(publicContacts) {
+        if (root.IslandContactChannels && typeof root.IslandContactChannels.renderPublic === 'function') {
+            return root.IslandContactChannels.renderPublic(publicContacts, {
+                className: 'irp-contacts',
+                itemClass: 'irp-contact',
+                includePhone: true,
+                phoneIconHtml: ICONS.phone,
+                assetVersion: '580'
+            });
+        }
         var filled = {};
         (publicContacts || []).forEach(function (c) {
             var key = (c && (c.channel || c.key)) || '';
