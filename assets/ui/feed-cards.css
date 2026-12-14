@@ -1,5 +1,6 @@
 /* Общие стили карточек ленты. Кабинет и публичная публикация берут их отсюда. */
-        #public-island:not(.hidden) { max-width: 660px; margin: auto; padding: 0 12px; height: 100svh; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+        /* Гостевой экран состоит из header, навигации, панелей и footer: навигации нужна отдельная строка, иначе она перекрывается Лентой. */
+        #public-island:not(.hidden) { max-width: 660px; margin: auto; padding: 0 12px; height: 100svh; box-sizing: border-box; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
         body:has(#public-island:not(.hidden)) { margin: 0; overflow: hidden; }
         body:has(#public-island:not(.hidden)) > .container { padding-block: 0; }
         #public-island > header, #public-island > footer { justify-content: space-between; padding: 12px 0; }
