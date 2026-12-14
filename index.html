@@ -302,7 +302,7 @@
         .modal-overlay.hidden { display: none; }
         #modal-help-dream > .modal { position: relative; width: min(420px, calc(100vw - 32px)); min-width: 0; box-sizing: border-box; }
         #modal-help-close.modal-help-back { z-index: 3; display: inline-flex; align-items: center; justify-content: center; min-width: 58px; min-height: 36px; padding: 6px 8px; font: inherit; font-size: 14px; line-height: 1; color: #555; background: #fff; border: 1px solid #d7ddd8; border-radius: 8px; }
-        #modal-help-close.modal-help-back { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--island-danger, #c62828); font-size: 0; }
+        #modal-help-close.modal-help-back { position: absolute; top: 4px; right: 4px; z-index: 3; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--island-danger, #c62828); font-size: 0; }
         #modal-help-close.modal-help-back svg { width: 18px; height: 18px; display: block; }
         .modal-help-message-wrap { position: relative; }
         #modal-help-message { min-height: 132px; padding: 8px 42px 8px 8px !important; resize: vertical; }
@@ -3724,14 +3724,14 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">577</span>
+                    <span class="app-version" aria-hidden="true">578</span>
                 </div>
             </footer>
         </div>
     </div>
 
-    <script src="/assets/ui/feed-cards.js?v=577"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=577"></script>
+    <script src="/assets/ui/feed-cards.js?v=578"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=578"></script>
     <script src="/assets/ui/contact-channels.js?v=preferred-contact-phone-confirm"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
@@ -15704,7 +15704,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         }).catch(function () {});
       })();
     </script>
-<script src="/assets/ui/fulfillment.js?v=577" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
+<script src="/assets/ui/fulfillment.js?v=578" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
     <script src="/assets/ui/guest-invite.js?v=535"></script>
     <script src="/assets/ui/guest-vitrine.js?v=535"></script>
 </body>
