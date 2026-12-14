@@ -10,6 +10,17 @@ COMPOSE=(docker compose -p island -f docker-compose.yml -f docker-compose.produc
 BUILD_COMPOSE=(docker compose -p island-reactions-release -f docker-compose.yml -f docker-compose.production-storage.yml)
 
 mkdir -p "$(dirname "$LOG_FILE")"
+
+rotate_log() {
+    local max_bytes=5242880
+    [[ -f "$LOG_FILE" ]] || return 0
+    (( $(stat -c %s "$LOG_FILE") < max_bytes )) && return 0
+    mv -f -- "$LOG_FILE.2" "$LOG_FILE.3" 2>/dev/null || true
+    mv -f -- "$LOG_FILE.1" "$LOG_FILE.2" 2>/dev/null || true
+    mv -f -- "$LOG_FILE" "$LOG_FILE.1"
+}
+
+rotate_log
 exec 3> >(tee -a "$LOG_FILE" >&2)
 
 record_disk() {
