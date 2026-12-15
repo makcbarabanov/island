@@ -308,18 +308,18 @@
         #modal-help-close.modal-help-back { z-index: 3; display: inline-flex; align-items: center; justify-content: center; min-width: 58px; min-height: 36px; padding: 6px 8px; font: inherit; font-size: 14px; line-height: 1; color: #555; background: #fff; border: 1px solid #d7ddd8; border-radius: 8px; }
         #modal-help-close.modal-help-back { position: absolute; top: 4px; right: 4px; z-index: 3; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--island-danger, #c62828); font-size: 0; }
         #modal-help-close.modal-help-back svg { width: 18px; height: 18px; display: block; }
-        .modal-help-message-wrap { position: relative; }
-        #modal-help-message { min-height: 240px; padding: 14px 48px 14px 16px !important; resize: vertical; font-size: 18px; line-height: 1.55; overflow-y: hidden; }
+        .modal-help-message-wrap { position: relative; border: 1px solid #8f8f8f; background: #fff; }
+        #modal-help-message { min-height: 240px; padding: 14px 48px 14px 16px !important; resize: vertical; font-size: 18px; line-height: 1.55; overflow-y: hidden; border: 0 !important; border-radius: 0 !important; display: block; }
         .modal-help-dream-meta { margin: -8px 0 24px; color: #4f5b53; font-size: 15px; line-height: 1.45; }
         .modal-help-price { margin: 0 0 6px; font-weight: 700; color: #2f3f35; }
         .modal-help-product { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .modal-help-product a { min-width: 0; color: #2e7d32; overflow-wrap: anywhere; }
         .modal-help-product-copy { flex: 0 0 auto; border: 0; background: transparent; color: #68736b; cursor: pointer; padding: 2px 4px; }
-        .modal-help-tabs { display: flex; align-items: flex-end; gap: 4px; margin: 0 0 -1px; position: relative; z-index: 1; }
-        .modal-help-tab { border: 1px solid #cfd8d1; border-bottom: 1px solid #cfd8d1; border-radius: 8px 8px 0 0; background: #f3f6f3; color: #68736b; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+        .modal-help-tabs { display: flex; align-items: flex-end; gap: 0; margin: 0 0 -1px; position: relative; z-index: 1; }
+        .modal-help-tab { border: 1px solid #8f8f8f; border-bottom: 1px solid #8f8f8f; border-radius: 0; background: #f3f3f3; color: #222; padding: 9px 28px; font-size: 16px; cursor: pointer; }
         .modal-help-tab.active { border-bottom-color: #fff; background: #fff; color: #2e7d32; font-weight: 600; }
-        .modal-help-tabs + .modal-help-message-wrap { border-top: 1px solid #cfd8d1; }
-        .modal-help-tabs + .modal-help-message-wrap .modal-help-message { border-top-left-radius: 0; }
+        .modal-help-tab + .modal-help-tab { border-left: 0; }
+        .modal-help-tabs + .modal-help-message-wrap { border-top: 1px solid #8f8f8f; }
         #modal-help-copy.modal-help-copy-icon { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; margin: 0; padding: 5px; border: 0; border-radius: 7px; background: transparent; color: #4f5b53; cursor: pointer; }
         #modal-help-copy.modal-help-copy-icon:hover { background: #eef3ef; color: #2e7d32; }
         #modal-help-copy.modal-help-copy-icon svg { width: 22px; height: 22px; display: block; }
@@ -2676,7 +2676,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/feed-cards.css?v=588">
+<link rel="stylesheet" href="/assets/ui/feed-cards.css?v=589">
 <link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=584">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
 <link rel="stylesheet" href="/assets/ui/contact-channels.css?v=584">
@@ -3822,15 +3822,15 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">588</span>
+                    <span class="app-version" aria-hidden="true">589</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=579"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=588"></script>
-    <script src="/assets/ui/contact-channels.js?v=588"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=589"></script>
+    <script src="/assets/ui/contact-channels.js?v=589"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
