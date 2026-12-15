@@ -1795,7 +1795,8 @@
         .modal-dream-visibility-option.active { box-shadow: none; }
         .modal-dream-visibility-option .opt-desc { display: none; }
         #modal-fix-dream-initial .modal { max-width: 360px; }
-        #steps-filter .dreams-filter-btn[data-filter="overdue"].steps-filter-needs-attention:not(.active) .dreams-filter-text { color: #c62828; font-weight: 600; }
+        #steps-filter .dreams-filter-btn[data-filter="overdue"].steps-filter-needs-attention:not(.active) .dreams-filter-text { color: #c62828; font-weight: 600; animation: steps-waiting-pulse 1.8s ease-in-out infinite; }
+        @keyframes steps-waiting-pulse { 0%, 100% { color: #c62828; text-shadow: 0 0 0 rgba(255,255,255,0); } 50% { color: #fff; text-shadow: 0 0 4px rgba(198,40,40,.8); } }
         /* Переключатель «Больше не спрашивать» под кнопками: «не выполнен» и перенос шага. */
         #modal-step-waived .step-diary-prompt-foot,
         #modal-step-move .step-diary-prompt-foot {
@@ -1961,6 +1962,13 @@
         .step-item-plain:hover { background: #f9f9f9; }
         .step-item-plain.completed, .step-row.completed { color: #777; font-style: italic; }
         .step-item-plain.completed .step-title-text, .step-row.completed .step-title { text-decoration: line-through; }
+        /* Прошлые финальные статусы показываются как история, без зачёркивания и управляющих отметок. */
+        .step-item-plain.step-past-marked { color: inherit; font-style: normal; }
+        .step-item-plain.step-past-marked .step-title-text { text-decoration: none; }
+        .step-item-plain.step-past-marked.step-past-success .step-title-text { color: #2e7d32; }
+        .step-item-plain.step-past-marked.step-past-failed .step-title-text { color: #c62828; }
+        .step-item-plain.step-past-marked .step-actions-left { visibility: hidden; width: 0; padding: 0; overflow: hidden; }
+        .step-item-plain.step-past-marked .step-actions-right { display: none; }
         .step-item-plain.step-waived { opacity: 0.92; }
         .step-item-plain.step-waived .step-title-text { color: #6d4c41; }
         /* Компактные кнопки в строке шага; глобально у button уже width: auto */
@@ -2657,7 +2665,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/feed-cards.css?v=586">
+<link rel="stylesheet" href="/assets/ui/feed-cards.css?v=587">
 <link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=584">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
 <link rel="stylesheet" href="/assets/ui/contact-channels.css?v=584">
@@ -2859,10 +2867,10 @@
                 </div>
                 <div class="steps-filter dreams-filter hidden" id="steps-filter" aria-label="Фильтр шагов">
                     <button type="button" class="dreams-filter-btn" data-filter="all" title="Все"><span class="dreams-filter-bg">📋</span><span class="dreams-filter-text">Все</span></button>
-                    <button type="button" class="dreams-filter-btn active" data-filter="current" title="Текущие (7 дней)"><span class="dreams-filter-bg">☭</span><span class="dreams-filter-text">Сейчас</span></button>
-                    <button type="button" class="dreams-filter-btn" data-filter="completed" title="Выполненные"><span class="dreams-filter-bg">✅</span><span class="dreams-filter-text">Готово</span></button>
-                    <button type="button" class="dreams-filter-btn" data-filter="waived" title="Не выполнены"><span class="dreams-filter-bg">−</span><span class="dreams-filter-text">Не вып.</span></button>
-                    <button type="button" class="dreams-filter-btn" data-filter="overdue" title="Дела без отметки после дня дедлайна (нужно решение: ✓ или −)"><span class="dreams-filter-bg">⏰</span><span class="dreams-filter-text">Долги</span></button>
+                    <button type="button" class="dreams-filter-btn active" data-filter="current" title="Хронология шагов вокруг сегодняшнего дня"><span class="dreams-filter-bg">☭</span><span class="dreams-filter-text">Сейчас</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="completed" title="Подтверждённое выполнение"><span class="dreams-filter-bg">✅</span><span class="dreams-filter-text">Успех</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="waived" title="Подтверждённое невыполнение"><span class="dreams-filter-bg">−</span><span class="dreams-filter-text">Увы</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="overdue" title="Прошлые неотмеченные шаги"><span class="dreams-filter-bg">⏰</span><span class="dreams-filter-text">Ждут</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="deleted" title="Удалённые"><span class="dreams-filter-bg">🗑️</span><span class="dreams-filter-text">Удал.</span></button>
                 </div>
                 <div class="dreams-filter hidden" id="reports-filter-top" aria-label="Фильтр отчётов">
@@ -3791,15 +3799,15 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">586</span>
+                    <span class="app-version" aria-hidden="true">587</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=579"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=586"></script>
-    <script src="/assets/ui/contact-channels.js?v=586"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=587"></script>
+    <script src="/assets/ui/contact-channels.js?v=587"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -7456,10 +7464,11 @@
                     lastDividerIso = dayKey;
                 }
                 var li = document.createElement('li');
-                li.className = 'step-item-plain step-unified-line' + (s.completed ? ' completed' : '') + (s.waived ? ' step-waived' : '');
+                var pastMarked = stepIsPastMarked(s, stepsScheduleTodayIso());
+                li.className = 'step-item-plain step-unified-line' + (s.completed ? ' completed' : '') + (s.waived ? ' step-waived' : '') + (pastMarked ? ' step-past-marked ' + (s.completed ? 'step-past-success' : 'step-past-failed') : '');
                 li.dataset.dreamId = s.dream_id;
                 li.dataset.stepId = s.id;
-                li.innerHTML = buildUnifiedStepRowHtml(s.dream_id, s, titleCounterMap, { canManage: canManage });
+                li.innerHTML = buildUnifiedStepRowHtml(s.dream_id, s, titleCounterMap, { canManage: canManage, pastMarked: pastMarked });
                 listEl.appendChild(li);
                 var inner = li.querySelector('.step-unified-inner');
                 if (inner) wireUnifiedStepRow(inner, s.dream_id, s, {
@@ -7476,6 +7485,12 @@
             syncStepReportUnmarkedModalAfterStepsRender();
             maybeAutoCopyClosedDayReports(isBuddy);
             if (!isBuddy) syncReportsMenuIndicator();
+            if (filters.indexOf('current') !== -1) {
+                window.requestAnimationFrame(function() {
+                    var todayRow = listEl.querySelector('.step-day-divider[data-day-iso="' + stepsScheduleTodayIso() + '"]');
+                    if (todayRow) todayRow.scrollIntoView({ block: 'start', behavior: 'auto' });
+                });
+            }
         }
         function renderStepsDeletedList() {
             var deletedList = document.getElementById('steps-deleted-list');
@@ -9651,6 +9666,11 @@
         function stepIsActiveDebt(step) {
             return !!step && String(step.deadline || '').slice(0, 10) >= '2026-12-01' && stepIsOverdueUtc(step);
         }
+        function stepIsPastMarked(step, todayIso) {
+            if (!step || step.deleted || (!step.completed && !step.waived)) return false;
+            var day = String(step.deadline || '').slice(0, 10);
+            return /^\d{4}-\d{2}-\d{2}$/.test(day) && day < todayIso;
+        }
         /** Отфильтрованный и отсортированный список шагов расписания (как в `renderStepsList`, без «удалённых»). */
         function getScheduleFilteredStepsSorted(activeFilters, isBuddy) {
             var filters = Array.isArray(activeFilters) ? activeFilters : [activeFilters];
@@ -9662,6 +9682,9 @@
                 if (!s || s.deleted) return false;
                 if (filters.indexOf('all') !== -1) return true;
                 var dl = (s.deadline || '').toString().slice(0, 10);
+                // «Сейчас» — хронологическая лента вокруг сегодняшнего дня;
+                // навигация по глубине истории выполняется прокруткой списка.
+                if (filters.indexOf('current') !== -1) return true;
                 var isCurrent = dl && dl >= todayStr && dl <= in7DaysStr && !s.completed && !s.waived;
                 var isOverdue = stepIsActiveDebt(s);
                 var isCompleted = s.completed;
@@ -10558,7 +10581,12 @@
             var mobileItems = [];
             var innerExtraClass = '';
             if (!isReadOnly && canManage) {
-                if (compactSeries && !omitRight && !fin) {
+                if (opts.pastMarked && !fin) {
+                    /* Историческая коррекция статуса согласована только принципиально;
+                       до утверждения конкретной механики действие показываем явно, но не выполняем. */
+                    mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-past-toggle" disabled title="Коррекция исторического статуса пока не разрешена"><span class="step-mobile-action-icon">↔</span><span>Сменить на противоположный статус</span></button>');
+                    mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-delete" data-action="delete"><span class="step-mobile-action-icon">🗑️</span><span>Удалить</span></button>');
+                } else if (compactSeries && !omitRight && !fin) {
                     innerExtraClass = ' step-compact-series-inner';
                     var doneOnC = s.completed ? ' step-done-on' : '';
                     if (s.completed) doneOnC += ' step-done-locked';
