@@ -310,6 +310,16 @@
         #modal-help-close.modal-help-back svg { width: 18px; height: 18px; display: block; }
         .modal-help-message-wrap { position: relative; }
         #modal-help-message { min-height: 240px; padding: 14px 48px 14px 16px !important; resize: vertical; font-size: 18px; line-height: 1.55; overflow-y: hidden; }
+        .modal-help-dream-meta { margin: -8px 0 24px; color: #4f5b53; font-size: 15px; line-height: 1.45; }
+        .modal-help-price { margin: 0 0 6px; font-weight: 700; color: #2f3f35; }
+        .modal-help-product { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .modal-help-product a { min-width: 0; color: #2e7d32; overflow-wrap: anywhere; }
+        .modal-help-product-copy { flex: 0 0 auto; border: 0; background: transparent; color: #68736b; cursor: pointer; padding: 2px 4px; }
+        .modal-help-tabs { display: flex; align-items: flex-end; gap: 4px; margin: 0 0 -1px; position: relative; z-index: 1; }
+        .modal-help-tab { border: 1px solid #cfd8d1; border-bottom: 1px solid #cfd8d1; border-radius: 8px 8px 0 0; background: #f3f6f3; color: #68736b; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+        .modal-help-tab.active { border-bottom-color: #fff; background: #fff; color: #2e7d32; font-weight: 600; }
+        .modal-help-tabs + .modal-help-message-wrap { border-top: 1px solid #cfd8d1; }
+        .modal-help-tabs + .modal-help-message-wrap .modal-help-message { border-top-left-radius: 0; }
         #modal-help-copy.modal-help-copy-icon { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; margin: 0; padding: 5px; border: 0; border-radius: 7px; background: transparent; color: #4f5b53; cursor: pointer; }
         #modal-help-copy.modal-help-copy-icon:hover { background: #eef3ef; color: #2e7d32; }
         #modal-help-copy.modal-help-copy-icon svg { width: 22px; height: 22px; display: block; }
@@ -2182,6 +2192,7 @@
             #modal-help-dream .modal-help-quote { padding-left: 18px; border-left-width: 6px; font-size: 21px; }
             #modal-help-dream .modal-section > h4 { font-size: 16px; }
             #modal-help-message { min-height: 220px; font-size: 16px; }
+            .modal-help-product { align-items: flex-start; }
             #modal-new-dream,
             #modal-edit-dream {
                 inset: 0;
@@ -2665,7 +2676,7 @@
             .container { padding: 10px; }
         }
     </style>
-<link rel="stylesheet" href="/assets/ui/feed-cards.css?v=587">
+<link rel="stylesheet" href="/assets/ui/feed-cards.css?v=588">
 <link rel="stylesheet" href="/assets/ui/resident-profile-modal.css?v=584">
 <link rel="stylesheet" href="/assets/ui/fulfillment.css?v=532">
 <link rel="stylesheet" href="/assets/ui/contact-channels.css?v=584">
@@ -3532,10 +3543,22 @@
                     <div class="modal-section">
                         <p id="modal-help-dream-text" class="modal-help-quote">«—»</p>
                     </div>
+                    <div id="modal-help-dream-meta" class="modal-help-dream-meta hidden">
+                        <div id="modal-help-price" class="modal-help-price"></div>
+                        <div id="modal-help-product" class="modal-help-product">
+                            <a id="modal-help-product-link" href="" target="_blank" rel="noopener noreferrer"></a>
+                            <button type="button" id="modal-help-product-copy" class="modal-help-product-copy" aria-label="Скопировать ссылку" title="Скопировать ссылку">▣</button>
+                        </div>
+                        <span id="modal-help-product-feedback" style="color:#2e7d32;font-size:0.85em;"></span>
+                    </div>
                     <div class="modal-section">
                         <h4>Готовое сообщение</h4>
+                        <div class="modal-help-tabs" role="tablist" aria-label="Тип сообщения">
+                            <button type="button" class="modal-help-tab active" id="modal-help-tab-want" data-help-tab="want" role="tab" aria-selected="true">Хочу</button>
+                            <button type="button" class="modal-help-tab" id="modal-help-tab-helped" data-help-tab="helped" role="tab" aria-selected="false">Помог</button>
+                        </div>
                         <div class="modal-help-message-wrap">
-                            <textarea id="modal-help-message" readonly rows="6" style="width:100%;box-sizing:border-box;"></textarea>
+                            <textarea id="modal-help-message" class="modal-help-message" readonly rows="6" style="width:100%;box-sizing:border-box;"></textarea>
                             <button type="button" class="modal-help-copy-icon" id="modal-help-copy" aria-label="Скопировать сообщение" title="Скопировать"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v10A1.5 1.5 0 0 0 5.5 17H8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
                         </div>
                         <div class="modal-actions" style="margin-top:4px;">
@@ -3799,15 +3822,15 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">587</span>
+                    <span class="app-version" aria-hidden="true">588</span>
                 </div>
             </footer>
         </div>
     </div>
 
     <script src="/assets/ui/feed-cards.js?v=579"></script>
-    <script src="/assets/ui/resident-profile-modal.js?v=587"></script>
-    <script src="/assets/ui/contact-channels.js?v=587"></script>
+    <script src="/assets/ui/resident-profile-modal.js?v=588"></script>
+    <script src="/assets/ui/contact-channels.js?v=588"></script>
     <script>
         // Единый порт 8000: страница и API с одного origin. CORS не нужен. До продакшена порт не меняем.
         var API_BASE_URL = (function() {
@@ -6820,6 +6843,7 @@
             });
         }
         var currentHelpDream = null;
+        var helpActiveTab = 'want';
         var helpReturnToProfile = false;
         var helpScrollY = 0;
         var helpPreviousOverflow = '';
@@ -6856,6 +6880,25 @@
             }
             return owner.surname ? formatGenitiveFullName(owner.first, owner.surname, owner.gender) : formatGenitiveFullName(owner.first, '', owner.gender);
         }
+        function helpMessageForTab(tab) {
+            if (!currentHelpDream) return '';
+            var owner = helpOwnerNameParts(currentHelpDream);
+            var ownerFirst = owner.first || currentHelpDream.user_name || 'тебя';
+            if (tab === 'helped') return ownerFirst + ', я помог вам исполнить вашу мечту! Пожалуйста, отметьте это в нашем приложении';
+            var hn = (currentUser && (currentUser.full_name || '').trim()) || '...';
+            if (currentHelpDream.generic) return 'Привет, ' + (currentHelpDream.user_name || 'друг') + '! Я с Острова и хочу помочь тебе в осуществлении твоих мечт';
+            return 'Привет, ' + ownerFirst + '! Меня зовут ' + hn + '. Я хочу помочь тебе в осуществлении мечты: «' + (currentHelpDream.dream || '') + '», которую я увидел в социальной сети «Остров».';
+        }
+        function setHelpMessageTab(tab) {
+            helpActiveTab = tab === 'helped' ? 'helped' : 'want';
+            document.querySelectorAll('#modal-help-dream .modal-help-tab').forEach(function(btn) {
+                var active = btn.dataset.helpTab === helpActiveTab;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            var messageEl = document.getElementById('modal-help-message');
+            if (messageEl) messageEl.value = helpMessageForTab(helpActiveTab);
+        }
         function openHelpModal(dream) {
             helpReturnToProfile = !!(window.IslandResidentProfile && IslandResidentProfile.isOpen && IslandResidentProfile.isOpen());
             if (helpReturnToProfile && IslandResidentProfile.suspend) IslandResidentProfile.suspend();
@@ -6864,6 +6907,7 @@
             document.body.style.overflow = 'hidden';
             helpBodyLocked = true;
             currentHelpDream = dream;
+            helpActiveTab = 'want';
             var owner = helpOwnerNameParts(dream);
             var ownerGenitive = helpOwnerGenitive(owner);
             var titleEl = document.getElementById('modal-help-title');
@@ -6871,16 +6915,22 @@
             var contactTitleEl = document.getElementById('modal-help-contact-title');
             var contactBtns = document.getElementById('modal-help-contact-buttons');
             var contactFallback = document.getElementById('modal-help-contact-fallback');
-            var msg = (function() {
-                var hn = (currentUser && (currentUser.full_name || '').trim()) || '...';
-                if (currentHelpDream.generic) return 'Привет, ' + (currentHelpDream.user_name || 'друг') + '! Я с Острова и хочу помочь тебе в осуществлении твоих мечт';
-                return 'Привет, ' + (owner.first || dream.user_name || 'тебя') + '! Меня зовут ' + hn + '. Я хочу помочь тебе в осуществлении мечты: «' + (dream.dream || '') + '», которую я увидел в социальной сети «Остров».';
-            })();
+            var msg = helpMessageForTab('want');
             var messageEl = document.getElementById('modal-help-message');
             if (messageEl) messageEl.value = msg;
             if (titleEl) titleEl.textContent = ownerGenitive ? 'Как помочь мечте ' + ownerGenitive : 'Как помочь мечте';
             if (contactTitleEl) contactTitleEl.textContent = helpContactHeading(owner.first);
             if (dreamTextEl) dreamTextEl.textContent = '«' + (dream.dream || 'Нет описания') + '»';
+            var meta = document.getElementById('modal-help-dream-meta');
+            var priceEl = document.getElementById('modal-help-price');
+            var productWrap = document.getElementById('modal-help-product');
+            var productLink = document.getElementById('modal-help-product-link');
+            var productUrl = String(dream.product_url || '').trim();
+            var priceText = formatShowcasePrice(dream.price);
+            if (priceEl) { priceEl.textContent = priceText ? 'Стоимость: ' + priceText : ''; priceEl.classList.toggle('hidden', !priceText); }
+            if (productLink && /^https?:\/\//i.test(productUrl)) { productLink.href = productUrl; productLink.textContent = productUrl; }
+            if (productWrap) productWrap.classList.toggle('hidden', !/^https?:\/\//i.test(productUrl));
+            if (meta) meta.classList.toggle('hidden', !priceText && !/^https?:\/\//i.test(productUrl));
             contactBtns.innerHTML = '';
             contactFallback.textContent = 'Загрузка контактов…';
             document.getElementById('modal-help-dream').classList.remove('hidden');
@@ -6946,12 +6996,7 @@
         window.openHelpModal = openHelpModal;
         function updateHelpModalMessage() {
             if (!currentHelpDream) return;
-            var messageEl = document.getElementById('modal-help-message');
-            var helperName = (currentUser && (currentUser.full_name || '').trim()) || '...';
-            var msg = currentHelpDream.generic
-                ? 'Привет, ' + (currentHelpDream.user_name || 'друг') + '! Я с Острова и хочу помочь тебе в осуществлении твоих мечт'
-                : 'Привет, ' + (helpOwnerNameParts(currentHelpDream).first || currentHelpDream.user_name || 'тебя') + '! Меня зовут ' + helperName + '. Я хочу помочь тебе в осуществлении мечты: «' + (currentHelpDream.dream || '') + '», которую я увидел в социальной сети «Остров».';
-            if (messageEl) messageEl.value = msg;
+            setHelpMessageTab(helpActiveTab);
         }
         function closeHelpModal() {
             document.getElementById('modal-help-dream').classList.add('hidden');
@@ -7008,6 +7053,29 @@
                     var fb = document.getElementById('modal-help-copy-feedback');
                     if (fb) { fb.textContent = 'Скопировано!'; setTimeout(function() { fb.textContent = ''; }, 2000); }
                 });
+            });
+            document.querySelectorAll('#modal-help-dream .modal-help-tab').forEach(function(btn) {
+                btn.addEventListener('click', function() { setHelpMessageTab(btn.dataset.helpTab); });
+            });
+            document.getElementById('modal-help-product-copy').addEventListener('click', function() {
+                var link = document.getElementById('modal-help-product-link');
+                if (!link || !link.href) return;
+                var copied = function() {
+                    var fb = document.getElementById('modal-help-product-feedback');
+                    if (fb) { fb.textContent = 'Ссылка скопирована'; setTimeout(function() { fb.textContent = ''; }, 2000); }
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(link.href).then(copied).catch(function() {});
+                    return;
+                }
+                var tmp = document.createElement('textarea');
+                tmp.value = link.href;
+                tmp.setAttribute('readonly', '');
+                tmp.style.position = 'fixed';
+                tmp.style.opacity = '0';
+                document.body.appendChild(tmp);
+                tmp.select();
+                try { if (document.execCommand('copy')) copied(); } finally { tmp.remove(); }
             });
             document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && document.getElementById('modal-help-dream') && !document.getElementById('modal-help-dream').classList.contains('hidden')) closeHelpModal(); });
         })();
