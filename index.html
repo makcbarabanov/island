@@ -1988,6 +1988,14 @@
         #steps-list .step-today-marked .step-actions-right { display: none; }
         #steps-list .step-today-marked .step-mobile-menu-wrap { display: flex; align-items: flex-start; }
         .step-item-plain.step-waived:not(.step-today-marked) { opacity: 0.92; }
+        /* Открытое меню поднимает всю строку над соседями. Это важно для
+           прошлых невыполненных шагов: opacity строки создаёт stacking context,
+           и одного z-index у дочернего меню недостаточно. */
+        .step-item-plain.step-unified-line.step-row-menu-open,
+        .step-compact-series-row.step-row-menu-open {
+            position: relative;
+            z-index: 40;
+        }
         .step-item-plain.step-waived .step-title-text { color: #6d4c41; }
         /* Компактные кнопки в строке шага; глобально у button уже width: auto */
         .step-waived-btn { flex: 0 0 auto; flex-shrink: 0; width: auto; max-width: 2.25em; min-width: 1.6em; padding: 4px 2px; margin: 0; border: none; border-left: 1px solid #ccc; background: none; cursor: pointer; color: #c62828; font-size: 1.1em; font-weight: 700; line-height: 1; box-sizing: content-box; text-align: center; }
@@ -3832,7 +3840,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">596</span>
+                    <span class="app-version" aria-hidden="true">597</span>
                 </div>
             </footer>
         </div>
@@ -8181,6 +8189,8 @@
             var inner = el.closest ? el.closest('.step-unified-inner') : null;
             if (!inner) return;
             inner.classList.remove('step-mobile-menu-open');
+            var row = inner.closest('.step-item-plain, .step-compact-series-row');
+            if (row) row.classList.remove('step-row-menu-open');
             var toggle = inner.querySelector('.step-mobile-menu-toggle');
             if (toggle) toggle.setAttribute('aria-expanded', 'false');
         }
@@ -10986,6 +10996,8 @@
             var toggle = el.querySelector('.step-mobile-menu-toggle');
             var closeMobileMenu = function() {
                 el.classList.remove('step-mobile-menu-open');
+                var row = el.closest('.step-item-plain, .step-compact-series-row');
+                if (row) row.classList.remove('step-row-menu-open');
                 if (toggle) toggle.setAttribute('aria-expanded', 'false');
             };
             var toggleMobileMenu = function(e) {
@@ -10993,11 +11005,15 @@
                 var wasOpen = el.classList.contains('step-mobile-menu-open');
                 document.querySelectorAll('.step-unified-inner.step-mobile-menu-open').forEach(function(openEl) {
                     openEl.classList.remove('step-mobile-menu-open');
+                    var openRow = openEl.closest('.step-item-plain, .step-compact-series-row');
+                    if (openRow) openRow.classList.remove('step-row-menu-open');
                     var openToggle = openEl.querySelector('.step-mobile-menu-toggle');
                     if (openToggle) openToggle.setAttribute('aria-expanded', 'false');
                 });
                 if (!wasOpen) {
                     el.classList.add('step-mobile-menu-open');
+                    var row = el.closest('.step-item-plain, .step-compact-series-row');
+                    if (row) row.classList.add('step-row-menu-open');
                     if (toggle) toggle.setAttribute('aria-expanded', 'true');
                     if (el.closest('.step-today-marked')) {
                         var menu = el.querySelector('.step-mobile-menu');
@@ -11021,6 +11037,8 @@
                     if (ev.target.closest('.step-mobile-menu-wrap')) return;
                     document.querySelectorAll('.step-unified-inner.step-mobile-menu-open').forEach(function(openEl) {
                         openEl.classList.remove('step-mobile-menu-open');
+                        var openRow = openEl.closest('.step-item-plain, .step-compact-series-row');
+                        if (openRow) openRow.classList.remove('step-row-menu-open');
                         var t = openEl.querySelector('.step-mobile-menu-toggle');
                         if (t) t.setAttribute('aria-expanded', 'false');
                     });
@@ -11216,6 +11234,8 @@
                     if (ev.target.closest('.step-mobile-menu-wrap')) return;
                     document.querySelectorAll('.step-unified-inner.step-mobile-menu-open').forEach(function(openEl) {
                         openEl.classList.remove('step-mobile-menu-open');
+                        var openRow = openEl.closest('.step-item-plain, .step-compact-series-row');
+                        if (openRow) openRow.classList.remove('step-row-menu-open');
                         var t = openEl.querySelector('.step-mobile-menu-toggle');
                         if (t) t.setAttribute('aria-expanded', 'false');
                     });
@@ -11321,11 +11341,15 @@
                         var wasOpen = inner.classList.contains('step-mobile-menu-open');
                         document.querySelectorAll('.step-unified-inner.step-mobile-menu-open').forEach(function(openEl) {
                             openEl.classList.remove('step-mobile-menu-open');
+                            var openRow = openEl.closest('.step-item-plain, .step-compact-series-row');
+                            if (openRow) openRow.classList.remove('step-row-menu-open');
                             var openToggle = openEl.querySelector('.step-mobile-menu-toggle');
                             if (openToggle) openToggle.setAttribute('aria-expanded', 'false');
                         });
                         if (!wasOpen) {
                             inner.classList.add('step-mobile-menu-open');
+                            var row = inner.closest('.step-item-plain, .step-compact-series-row');
+                            if (row) row.classList.add('step-row-menu-open');
                             toggle.setAttribute('aria-expanded', 'true');
                         } else {
                             toggle.setAttribute('aria-expanded', 'false');

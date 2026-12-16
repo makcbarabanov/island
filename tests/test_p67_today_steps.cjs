@@ -76,8 +76,57 @@ async function check(browser, width, height) {
     return scroller && today && sticky && today.getBoundingClientRect().top >= sticky.getBoundingClientRect().bottom - 1 && today.getBoundingClientRect().top <= sticky.getBoundingClientRect().bottom + 48;
   });
   await page.waitForTimeout(100);
+  // Reproduce v596's Android stacking-context case: a waived row gets
+  // opacity (and therefore its own stacking context), while the next row is
+  // positioned over the lower part of the opened menu. Without the row-level
+  // z-index fix, elementFromPoint lands on that neighbor.
+  await page.evaluate(() => {
+    const marked = document.querySelector('#steps-list [data-step-id="1"]');
+    marked.classList.add('step-waived');
+  });
   await row(1).locator('.step-mobile-menu-toggle').tap();
+  const rowOverlay = await row(1).evaluate(el => ({
+    open: el.classList.contains('step-row-menu-open'),
+    zIndex: getComputedStyle(el).zIndex,
+    opacity: getComputedStyle(el).opacity
+  }));
+  assert.equal(rowOverlay.open, true, 'opened menu must mark its whole row');
+  assert.equal(rowOverlay.zIndex, '40');
+  assert.equal(rowOverlay.opacity, '0.92');
   assert.equal(await row(1).locator('.step-mobile-menu').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)');
+  const baselineOverlay = await row(1).evaluate(el => {
+    const menu = el.querySelector('.step-mobile-menu');
+    const neighbor = document.querySelector('#steps-list [data-step-id="2"]');
+    const menuBox = menu.getBoundingClientRect();
+    neighbor.style.position = 'fixed';
+    neighbor.style.top = menuBox.top + 'px';
+    neighbor.style.left = menuBox.left + 'px';
+    neighbor.style.width = menuBox.width + 'px';
+    neighbor.style.height = menuBox.height + 'px';
+    neighbor.style.zIndex = '1';
+    el.classList.remove('step-row-menu-open');
+    const box = menu.getBoundingClientRect();
+    const x = box.left + Math.min(12, Math.max(1, box.width / 2));
+    const y = box.top + Math.min(12, Math.max(1, box.height / 2));
+    const hit = document.elementFromPoint(x, y);
+    el.classList.add('step-row-menu-open');
+    const fixedHit = document.elementFromPoint(x, y);
+    neighbor.removeAttribute('style');
+    return {
+      baseline: !!(hit && (hit === menu || menu.contains(hit))),
+      fixed: !!(fixedHit && (fixedHit === menu || menu.contains(fixedHit)))
+    };
+  });
+  assert.equal(baselineOverlay.baseline, false, 'v596 stacking context fixture must reproduce neighbor overlap');
+  assert.equal(baselineOverlay.fixed, true, 'row-level stacking fix must keep menu above neighbor');
+  const menuHit = await row(1).locator('.step-mobile-menu').evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const x = box.left + Math.min(12, Math.max(1, box.width / 2));
+    const y = box.top + Math.min(12, Math.max(1, box.height / 2));
+    const hit = document.elementFromPoint(x, y);
+    return { inside: !!(hit && (hit === el || el.contains(hit))), tag: hit && hit.tagName };
+  });
+  assert.equal(menuHit.inside, true, 'opened menu must be above adjacent step rows');
   assert.deepEqual(await row(1).locator('.step-mobile-action span:last-child').allTextContents(),
     ['Сменить на „Увы“', 'Снять отметку', 'Удалить']);
   assert.equal(await row(1).locator('.step-mobile-action-past-toggle').isDisabled(), false);
