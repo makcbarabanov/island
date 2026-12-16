@@ -22,7 +22,8 @@ async function check(browser, width, height) {
   const steps = [
     step(1, '2026-12-15', { ...series, series_index: 1, completed: true }),
     step(2, day), step(3, day, { ...series, series_index: 2 }),
-    step(4, '2026-12-17', { ...series, series_index: 3 })
+    step(4, '2026-12-17', { ...series, series_index: 3 }),
+    step(7, '2026-12-14'), step(8, '2026-12-13')
   ];
   const writes = [], errors = [], visualSamples = [];
   let failNext = false;
@@ -68,6 +69,13 @@ async function check(browser, width, height) {
   await page.locator('#header-link-steps').tap();
   const row = id => page.locator('#steps-list [data-step-id="' + id + '"]');
   await row(2).waitFor();
+  await page.waitForFunction(() => {
+    const scroller = document.querySelector('.app-content');
+    const today = document.querySelector('.step-day-divider[data-day-iso="2026-12-16"]');
+    const sticky = document.querySelector('.app-sticky-top');
+    return scroller && today && sticky && today.getBoundingClientRect().top >= sticky.getBoundingClientRect().bottom - 1 && today.getBoundingClientRect().top <= sticky.getBoundingClientRect().bottom + 48;
+  });
+  await page.waitForTimeout(100);
   assert.equal(await row(1).locator('.step-mobile-action-past-toggle').isDisabled(), true);
   assert.equal(await row(5).locator('.step-today-clear').count(), 0);
   for (const id of [2, 3]) {
@@ -109,6 +117,32 @@ async function check(browser, width, height) {
       state = next;
     }
   }
+  // Прошлый неотмеченный день использует тот же оптимистичный путь и не
+  // возвращает ленту к сегодняшнему дню.
+  const pastDone = row(7);
+  await pastDone.scrollIntoViewIfNeeded();
+  const pastTop = await page.locator('.app-content').evaluate(el => el.scrollTop);
+  await pastDone.locator('.step-done-btn').tap();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('#steps-list [data-step-id="7"]');
+    return el && el.classList.contains('step-past-marked');
+  });
+  assert.equal(steps.find(x => x.id === 7).completed, true);
+  assert(Math.abs(await page.locator('.app-content').evaluate(el => el.scrollTop) - pastTop) <= 1);
+
+  // Для прошлого неотмеченного дня минус с «Пропустить» также не открывает
+  // кабинет заново и сохраняет положение списка.
+  const pastWaived = row(8);
+  await pastWaived.scrollIntoViewIfNeeded();
+  const pastWaivedTop = await page.locator('.app-content').evaluate(el => el.scrollTop);
+  await pastWaived.locator('.step-waived-btn').tap();
+  await page.locator('#step-waived-skip').tap();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('#steps-list [data-step-id="8"]');
+    return el && el.classList.contains('step-past-marked');
+  });
+  assert.equal(steps.find(x => x.id === 8).waived, true);
+  assert(Math.abs(await page.locator('.app-content').evaluate(el => el.scrollTop) - pastWaivedTop) <= 1);
   // Отдельно проверяем задержанный ответ: DOM меняется до завершения PATCH.
   const delayed = row(2);
   patchDelay = 350;

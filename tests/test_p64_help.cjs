@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const origin = 'https://island.invalid';
 const link = origin + '/?stay=1&login=1#dream=850';
 const product = 'https://shop.example.org/product?ref=123&color=red#info';
-const dream = { id: 850, user_id: 123, user_name: 'Наталья Пример', dream: 'Встретить рассвет на море', price: 12500 };
+const dream = { id: 850, user_id: 123, user_name: 'Наталья Пример', dream: 'Встретить рассвет на море', price: 12500, date: '2026-12-16' };
 const user = { id: 999, name: 'Тест', surname: 'Проверка' };
 const templates = {
   want: 'Привет, Наталья! Я хочу помочь тебе с мечтой «Встретить рассвет на море».\n\nНапиши, пожалуйста, как удобнее это сделать.\n\nСсылка на мечту: ' + link,
@@ -39,7 +39,10 @@ async function check(browser, width, height) {
       type: 'day', author: dream.user_name, author_id: 123, id: 45, date: '2026-12-16', can_help: true,
       payload: { dreams: [{ id: 850, title: dream.dream, steps: [] }] }
     }] });
-    if (f === '/dreams/showcase') return json({ dreams: [dream], counts: { all: 1 } });
+    if (f === '/dreams/showcase') return json({ dreams: [dream,
+      { ...dream, id: 851, dream: 'Мечта без цены', price: null, date: '2026-12-15' },
+      { ...dream, id: 852, dream: 'Очень дорогая мечта', price: 123456789, date: '2026-12-14' }
+    ], counts: { all: 3 } });
     if (f === '/api/public/island/residents/123/sections/current') return json({ items: [{ id: 850, title: dream.dream }] });
     if (/^\/dreams\/\d+\/contact$/.test(f)) {
       contacts.push(f);
@@ -80,8 +83,20 @@ async function check(browser, width, height) {
     await p.locator('#header-link-showcase').tap();
     const priceBox = await p.locator('.showcase-price').first().boundingBox();
     const coverBox = await p.locator('.showcase-cover').first().boundingBox();
+    const priceSlot = await p.locator('.showcase-price-slot').first().boundingBox();
+    const dateSlot = await p.locator('.showcase-date-slot').first().boundingBox();
     assert(priceBox && coverBox && priceBox.y >= coverBox.y + coverBox.height - 1,
       JSON.stringify({ priceBox, coverBox }));
+    assert(priceSlot && dateSlot && dateSlot.y >= priceSlot.y + priceSlot.height - 1,
+      JSON.stringify({ priceSlot, dateSlot }));
+    for (const card of await p.locator('.showcase-card').all()) {
+      const cover = await card.locator('.showcase-cover').boundingBox();
+      const price = await card.locator('.showcase-price-slot').boundingBox();
+      const date = await card.locator('.showcase-date-slot').boundingBox();
+      assert(cover && price && date && price.y >= cover.y + cover.height - 1 && date.y >= price.y + price.height - 1);
+    }
+    assert.equal(await p.locator('.showcase-card[data-dream-id="851"] .showcase-price').count(), 0);
+    assert.match(await p.locator('.showcase-card[data-dream-id="852"] .showcase-price').innerText(), /млн|млрд/);
     await p.locator('.showcase-help-link').first().tap();
     await productLink.waitFor();
     assert.equal(await productLink.innerText(), '🛒 Где купить ↗');
