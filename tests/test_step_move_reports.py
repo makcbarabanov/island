@@ -180,6 +180,38 @@ def test_closed_dream_does_not_enter_public_snapshot(resident):
     asyncio.run(run())
 
 
+def test_private_library_step_blocks_day_offer_without_public_payload(resident):
+    """P-22: owner-visible private library steps still gate the offer."""
+    async def run():
+        step(resident, DAY, completed=True, title="Открыто")
+        library = sql(
+            """INSERT INTO dreams (user_id, dream, date, is_public, rule_code, settings)
+               VALUES (%s, %s, %s, false, 'books_reading', %s)
+               RETURNING id""",
+            (resident[0], "Библиотека", DAY, '{"library_mode": true}'),
+        )["id"]
+        library_step = sql(
+            """INSERT INTO dreams_steps
+               (dream_id, title, deadline, completed, waived, deleted, reading_step)
+               VALUES (%s, %s, %s, false, false, false, %s)
+               RETURNING id""",
+            (library, "Слушать книгу по 30 минут", DAY,
+             '{"action":"listen","amount":"30","unit":"minute","period":"day","source_id":1}'),
+        )["id"]
+        sql(
+            "INSERT INTO dream_books (dream_id, title, status) VALUES (%s, %s, 'listening')",
+            (library, "Тестовая книга"),
+        )
+        blocked = await offer(resident)
+        assert blocked["ask"] is False
+        sql("UPDATE dreams_steps SET completed=true WHERE id=%s", (library_step,))
+        opened = await offer(resident)
+        assert opened["ask"] is True
+        # The private library dream remains absent from the public report preview.
+        assert all(item["id"] != library for item in opened["preview"]["dreams"])
+    asyncio.run(run())
+
+
 def test_parallel_publication_creates_one_post(resident):
     async def run():
         step(resident,DAY,completed=True)

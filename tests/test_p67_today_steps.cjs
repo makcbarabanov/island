@@ -76,7 +76,21 @@ async function check(browser, width, height) {
     return scroller && today && sticky && today.getBoundingClientRect().top >= sticky.getBoundingClientRect().bottom - 1 && today.getBoundingClientRect().top <= sticky.getBoundingClientRect().bottom + 48;
   });
   await page.waitForTimeout(100);
-  assert.equal(await row(1).locator('.step-mobile-action-past-toggle').isDisabled(), true);
+  await row(1).locator('.step-mobile-menu-toggle').tap();
+  assert.equal(await row(1).locator('.step-mobile-menu').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)');
+  assert.deepEqual(await row(1).locator('.step-mobile-action span:last-child').allTextContents(),
+    ['Сменить на „Увы“', 'Снять отметку', 'Удалить']);
+  assert.equal(await row(1).locator('.step-mobile-action-past-toggle').isDisabled(), false);
+  await row(1).locator('.step-mobile-action-past-toggle').tap();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('#steps-list [data-step-id="1"]');
+    return el && el.classList.contains('step-waived');
+  });
+  await row(1).locator('.step-mobile-menu-toggle').tap();
+  assert.deepEqual(await row(1).locator('.step-mobile-action span:last-child').allTextContents(),
+    ['Сменить на „Успех“', 'Снять отметку', 'Удалить']);
+  await row(1).locator('.step-mobile-action-past-clear').tap();
+  await row(1).locator('.step-done-btn').waitFor({ state: 'attached' });
   assert.equal(await row(5).locator('.step-today-clear').count(), 0);
   for (const id of [2, 3]) {
     const r = row(id);

@@ -2027,7 +2027,8 @@
         .step-mobile-menu-toggle:hover { background: #eceff1; }
         .step-mobile-menu {
             display: none; position: absolute; top: calc(100% + 4px); right: 0; z-index: 30;
-            background: #fff; border: 1px solid #d7dee3; border-radius: 10px; box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+            background: #fff; background-color: #fff; opacity: 1; isolation: isolate;
+            border: 1px solid #d7dee3; border-radius: 10px; box-shadow: 0 8px 20px rgba(0,0,0,0.12);
             min-width: 190px; padding: 6px;
         }
         .step-unified-inner.step-mobile-menu-open .step-mobile-menu { display: block; }
@@ -3831,7 +3832,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">595</span>
+                    <span class="app-version" aria-hidden="true">596</span>
                 </div>
             </footer>
         </div>
@@ -7638,6 +7639,7 @@
                     canManage: canManage,
                     isReadOnly: !canManage,
                     useAccordionDelete: false,
+                    pastMarked: pastMarked,
                     onTodayMark: todayStep ? refreshMark : null,
                     // Прошлые неотмеченные обычные шаги используют тот же
                     // оптимистический путь, но с сохранением текущего дня.
@@ -10798,10 +10800,13 @@
                     mobileItems.push('<button type="button" class="step-mobile-action step-today-toggle"><span>Сменить на „' + (s.completed ? 'Увы' : 'Успех') + '“</span></button>');
                     mobileItems.push('<button type="button" class="step-mobile-action step-today-clear"><span>Снять отметку</span></button>');
                     mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-delete" data-action="delete"><span class="step-mobile-action-icon">🗑️</span><span>Удалить</span></button>');
-                } else if (opts.pastMarked && !fin) {
-                    /* Историческая коррекция статуса согласована только принципиально;
-                       до утверждения конкретной механики действие показываем явно, но не выполняем. */
-                    mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-past-toggle" disabled title="Коррекция исторического статуса пока не разрешена"><span class="step-mobile-action-icon">↔</span><span>Сменить на противоположный статус</span></button>');
+                } else if (opts.pastMarked && !fin && !s.isLibraryStep) {
+                    mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-past-toggle"><span class="step-mobile-action-icon">↔</span><span>Сменить на „' + (s.completed ? 'Увы' : 'Успех') + '“</span></button>');
+                    mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-past-clear"><span>Снять отметку</span></button>');
+                    mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-delete" data-action="delete"><span class="step-mobile-action-icon">🗑️</span><span>Удалить</span></button>');
+                } else if (opts.pastMarked && !fin && s.isLibraryStep) {
+                    /* Библиотечные шаги сохраняют специальную механику книги. */
+                    mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-past-toggle" disabled title="Изменение библиотечного шага выполняется в Библиотеке"><span class="step-mobile-action-icon">↔</span><span>Сменить статус в Библиотеке</span></button>');
                     mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-delete" data-action="delete"><span class="step-mobile-action-icon">🗑️</span><span>Удалить</span></button>');
                 } else if (compactSeries && !omitRight && !fin) {
                     innerExtraClass = ' step-compact-series-inner';
@@ -11059,6 +11064,25 @@
                             if (body.completed) maybeOfferDayPost(data.step && data.step.deadline);
                         }).catch(function() { alert('Не удалось сохранить шаг'); });
                     });
+                });
+            }
+            if (opts.pastMarked && !fin && !s.isLibraryStep) {
+                function savePastMark(body) {
+                    var lockKey = 'step-mark:' + s.id;
+                    if (actionLockIsHeld(lockKey)) return;
+                    var refreshAfterPastMark = opts.onStepMark || onRefresh;
+                    runBusy(null, lockKey, function() {
+                        return patchTodayStepOptimistic(dreamId, s, body, refreshAfterPastMark)
+                            .catch(function() { alert('Не удалось сохранить шаг'); });
+                    });
+                }
+                bindStepAction('.step-mobile-action-past-toggle', function(e) {
+                    e.preventDefault();
+                    savePastMark(s.completed ? { completed: false, waived: true } : { completed: true, waived: false });
+                });
+                bindStepAction('.step-mobile-action-past-clear', function(e) {
+                    e.preventDefault();
+                    savePastMark({ completed: false, waived: false });
                 });
             }
             bindStepAction('.step-done-btn, .step-mobile-action-done', function(e) {

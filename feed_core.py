@@ -245,6 +245,54 @@ def day_is_explicit(groups: list) -> bool:
     return bool(steps) and all(step["completed"] or step["waived"] for step in steps)
 
 
+def day_completion_groups(cur, user_id: int, day) -> list:
+    """Steps that must be explicitly marked before offering a day post.
+
+    Public report groups intentionally remain unchanged.  The owner-visible
+    private library dream is the one exception for the completion gate: its
+    active companion step is rendered in the owner's Steps section and must
+    therefore block the offer while it is unmarked, even though it must not be
+    copied into a public post payload.
+    """
+    cur.execute(
+        f"""
+        SELECT d.id AS dream_id, d.dream AS title, s.title AS step_title,
+               s.completed, s.waived
+        FROM dreams d
+        JOIN dreams_steps s ON s.dream_id = d.id
+        JOIN users u ON u.id = d.user_id
+        WHERE d.user_id = %s
+          AND (
+              (d.is_public IS TRUE
+               AND {showcase_contacts.has_contact_sql("u")})
+              OR (
+                  d.rule_code = 'books_reading'
+                  AND COALESCE(d.settings, '{{}}'::jsonb) @> '{{"library_mode": true}}'::jsonb
+              )
+          )
+          AND COALESCE(d.archived, false) = false
+          AND COALESCE(s.deleted, false) = false
+          AND s.deadline = %s
+          AND {PUBLISHABLE_STEP}
+        ORDER BY d.id, s.id
+        """,
+        (user_id, day),
+    )
+    groups = []
+    index = {}
+    for row in cur.fetchall():
+        dream_id = row["dream_id"]
+        if dream_id not in index:
+            index[dream_id] = {"id": dream_id, "title": (row["title"] or "").strip() or "Мечта", "steps": []}
+            groups.append(index[dream_id])
+        index[dream_id]["steps"].append({
+            "title": (row["step_title"] or "").strip() or "Шаг",
+            "completed": bool(row["completed"]),
+            "waived": bool(row["waived"]),
+        })
+    return groups
+
+
 def _existing(cur, user_id: int, post_type: str, day):
     cur.execute(
         """
@@ -259,6 +307,7 @@ def _existing(cur, user_id: int, post_type: str, day):
 def day_offer(cur, user_id: int, day=None) -> dict:
     day = day or moscow_today()
     groups = day_groups(cur, user_id, day)
+    completion_groups = day_completion_groups(cur, user_id, day)
     preview_groups = copy.deepcopy(groups)
     ids = [int(group["id"]) for group in preview_groups if group.get("id") is not None]
     if ids:
@@ -269,7 +318,7 @@ def day_offer(cur, user_id: int, day=None) -> dict:
                 group["photo_url"] = f"/dreams/{int(group['id'])}/photo"
     existing = _existing(cur, user_id, "day", day)
     return {
-        "ask": day_is_explicit(groups) and existing is None,
+        "ask": bool(groups) and day_is_explicit(completion_groups) and existing is None,
         "date": day.isoformat(),
         "preview": {"dreams": preview_groups},
     }
