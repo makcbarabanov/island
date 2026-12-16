@@ -1941,6 +1941,11 @@ def _public_image_file(request: Request, view: str, path: Optional[str] = None):
                     return None
         else:
             return None
+        # Проверка доступа завершена. Не удерживаем слот пула во время PIL/
+        # файловой конвертации: при параллельной загрузке это исчерпывало пул.
+        if conn is not None:
+            _return_conn(conn)
+            conn = None
         derived = light_file(PRIVATE_MEDIA_DIR / "derived", Path(source), view)
         media = "image/webp" if derived.suffix == ".webp" else None
         return FileResponse(derived, media_type=media, headers={"Cache-Control": cache})
@@ -3716,11 +3721,15 @@ def get_dream_photo(dream_id: int, request: Request):
                 if not is_public
                 else "private, max-age=120"
             }
-            if request.query_params.get("view") == "feed":
-                derived = light_file(PRIVATE_MEDIA_DIR / "derived", path, "feed")
-                media = "image/webp" if derived.suffix == ".webp" else None
-                return FileResponse(derived, media_type=media, headers=headers)
-            return FileResponse(path, headers=headers)
+        # Доступ проверен, поэтому конвертацию изображения выполняем уже
+        # после возврата соединения в пул.
+        _return_conn(conn)
+        conn = None
+        if request.query_params.get("view") == "feed":
+            derived = light_file(PRIVATE_MEDIA_DIR / "derived", path, "feed")
+            media = "image/webp" if derived.suffix == ".webp" else None
+            return FileResponse(derived, media_type=media, headers=headers)
+        return FileResponse(path, headers=headers)
     finally:
         _return_conn(conn)
 
