@@ -1140,7 +1140,7 @@
         @media (prefers-reduced-motion: reduce) {
             .app-header-name.is-marquee .app-header-name-text { animation: none; transform: none; }
         }
-        .app-header-name-actions { display: flex; align-items: center; flex-shrink: 0; gap: 2px; }
+        .app-header-name-actions { display: flex; align-items: center; margin-left: auto; flex-shrink: 0; gap: 2px; }
         .app-header-bell-next-to-name { margin-left: 0; margin-right: 0; width: 36px; height: 36px; font-size: 1.15em; flex-shrink: 0; }
         .header-task-code { font-size: 0.75rem; color: #777; font-weight: normal; margin-left: 4px; }
         .app-header-stats {
@@ -2855,11 +2855,9 @@
                 <div class="app-header-top">
                     <div class="app-header-name-row">
                         <div class="app-header-name" id="profile-full_name">—</div>
-                        <div class="app-header-name-actions" role="group" aria-label="Отчёты, уведомления, библиотека и личный кабинет">
-                        <button type="button" id="header-link-reports" class="app-header-bell app-header-bell-next-to-name" aria-label="Отчёты по дням" title="Отчёты по дням">✈️<span id="header-reports-dot" class="app-header-reports-dot hidden" aria-hidden="true"></span></button>
-                        <button type="button" id="header-bell" class="app-header-bell app-header-bell-next-to-name" aria-label="Уведомления" title="Уведомления"><span class="app-header-bell-icon">🔔</span><span id="header-bell-dot" class="app-header-bell-dot hidden"></span></button>
+                        <div class="app-header-name-actions" role="group" aria-label="Библиотека и уведомления">
                         <button type="button" id="header-books" class="app-header-bell app-header-bell-next-to-name" aria-label="Библиотека" title="Библиотека"><span class="app-header-bell-icon">📚</span></button>
-                        <button type="button" id="header-cabinet" class="app-header-bell app-header-bell-next-to-name" aria-label="Личный кабинет" title="Личный кабинет"><span class="app-header-bell-icon">⚙️</span><span id="header-cabinet-dot" class="app-header-bell-dot hidden"></span></button>
+                        <button type="button" id="header-bell" class="app-header-bell app-header-bell-next-to-name" aria-label="Уведомления" title="Уведомления"><span class="app-header-bell-icon">🔔</span><span id="header-bell-dot" class="app-header-bell-dot hidden"></span></button>
                         </div>
                     </div>
                 </div>
@@ -2887,8 +2885,8 @@
                     <button type="button" class="dreams-filter-btn" data-filter="planned" title="В плане"><span class="dreams-filter-bg">💡</span><span class="dreams-filter-text">План</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="done" title="Сбылись"><span class="dreams-filter-bg">✅</span><span class="dreams-filter-text">Успех</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="helped" title="Мечты, которым ты помог исполниться"><span class="dreams-filter-text">Помог</span></button>
-                    <button type="button" class="dreams-filter-btn" data-filter="failed" title="Мечты, которые не сбылись"><span class="dreams-filter-text">Увы</span></button>
                     <button type="button" class="dreams-filter-btn" data-filter="archive" title="Архив"><span class="dreams-filter-bg">📦</span><span class="dreams-filter-text">Архив</span></button>
+                    <button type="button" class="dreams-filter-btn" data-filter="failed" title="Мечты, которые не сбылись"><span class="dreams-filter-text">Увы</span></button>
                 </div>
                 <div id="dreams-view-toggle" class="dreams-view-toggle hidden" role="group" aria-label="Вид мечт">
                     <button type="button" data-view="slider" aria-label="Карточки" title="Карточки">▦</button>
@@ -3840,7 +3838,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">598</span>
+                    <span class="app-version" aria-hidden="true">599</span>
                 </div>
             </footer>
         </div>
