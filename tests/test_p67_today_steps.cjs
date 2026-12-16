@@ -25,6 +25,11 @@ async function check(browser, width, height) {
     step(4, '2026-12-17', { ...series, series_index: 3 }),
     step(7, '2026-12-14'), step(8, '2026-12-13')
   ];
+  const librarySteps = [
+    step(5, day, { completed: true }),
+    step(6, '2026-12-15', { completed: true })
+  ];
+  const libraryBook = { id: 77, title: 'Тестовая книга', status: 'reading' };
   const writes = [], errors = [], visualSamples = [];
   let failNext = false;
   let patchDelay = 0;
@@ -39,13 +44,13 @@ async function check(browser, width, height) {
     if (f === '/dreams') return json({ dreams: [
       { id: 8, user_id: user.id, dream: 'Чтение', status_id: 2, steps },
       { id: 9, user_id: user.id, dream: 'Библиотека', rule_code: 'books_reading',
-        status_id: 2, steps: [step(5, day, { completed: true })] }
+        status_id: 2, books: [libraryBook], steps: librarySteps }
     ] });
     if (f === '/feed') return json({ enabled: true, posts: [], notices: [] });
     if (f === '/feed/day/offer') return json({ ask: false });
     if (req.method() === 'PATCH') {
       writes.push(f);
-      const s = steps.find(x => f === '/dreams/8/steps/' + x.id);
+      const s = steps.concat(librarySteps).find(x => f === '/dreams/8/steps/' + x.id || f === '/dreams/9/steps/' + x.id);
       if (!s) return route.abort();
       const body = req.postDataJSON();
       if (patchDelay) await new Promise(resolve => setTimeout(resolve, patchDelay));
@@ -140,7 +145,36 @@ async function check(browser, width, height) {
     ['Сменить на „Успех“', 'Снять отметку', 'Удалить']);
   await row(1).locator('.step-mobile-action-past-clear').tap();
   await row(1).locator('.step-done-btn').waitFor({ state: 'attached' });
-  assert.equal(await row(5).locator('.step-today-clear').count(), 0);
+  const todayLibrary = row(5);
+  assert.equal(await todayLibrary.locator('.step-today-clear').count(), 1,
+    'daily library reading step uses the ordinary today menu');
+  await todayLibrary.locator('.step-mobile-menu-toggle').tap();
+  assert.deepEqual(await todayLibrary.locator('.step-mobile-action span:last-child').allTextContents(),
+    ['Сменить на „Увы“', 'Снять отметку', 'Удалить']);
+  await todayLibrary.locator('.step-mobile-action.step-today-clear').tap();
+  await todayLibrary.locator('.step-done-btn').waitFor({ state: 'attached' });
+  await todayLibrary.locator('.step-waived-btn').tap();
+  await page.locator('#step-waived-skip').tap();
+  await page.waitForFunction(() => document.querySelector('#steps-list [data-step-id="5"]')?.classList.contains('step-today-marked'));
+  await todayLibrary.locator('.step-mobile-menu-toggle').tap();
+  assert.deepEqual(await todayLibrary.locator('.step-mobile-action span:last-child').allTextContents(),
+    ['Сменить на „Успех“', 'Снять отметку', 'Удалить']);
+  await todayLibrary.locator('.step-mobile-action.step-today-clear').tap();
+  await todayLibrary.locator('.step-done-btn').waitFor({ state: 'attached' });
+  assert.equal(libraryBook.status, 'reading', 'daily mark must not change Library book status');
+  const pastLibrary = row(6);
+  await pastLibrary.scrollIntoViewIfNeeded();
+  await pastLibrary.locator('.step-mobile-menu-toggle').tap();
+  assert.deepEqual(await pastLibrary.locator('.step-mobile-action span:last-child').allTextContents(),
+    ['Сменить на „Увы“', 'Снять отметку', 'Удалить']);
+  await pastLibrary.locator('.step-mobile-action-past-toggle').tap();
+  await page.waitForFunction(() => document.querySelector('#steps-list [data-step-id="6"]')?.classList.contains('step-waived'));
+  await pastLibrary.locator('.step-mobile-menu-toggle').tap();
+  assert.deepEqual(await pastLibrary.locator('.step-mobile-action span:last-child').allTextContents(),
+    ['Сменить на „Успех“', 'Снять отметку', 'Удалить']);
+  await pastLibrary.locator('.step-mobile-action-past-clear').tap();
+  await pastLibrary.locator('.step-done-btn').waitFor({ state: 'attached' });
+  assert.equal(libraryBook.status, 'reading', 'past mark must not change Library book status');
   for (const id of [2, 3]) {
     const r = row(id);
     let state = 'open';

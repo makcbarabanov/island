@@ -7631,7 +7631,9 @@
                 }
                 var li = document.createElement('li');
                 var pastMarked = stepIsPastMarked(s, todayIso);
-                var todayStep = dayKey === todayIso && !s.isFinStep && !s.isLibraryStep;
+                // Ежедневные действия чтения/прослушивания — обычные шаги.
+                // Статус книги в Библиотеке хранится отдельно и этим PATCH не меняется.
+                var todayStep = dayKey === todayIso && !s.isFinStep;
                 var todayMarked = todayStep && (s.completed || s.waived);
                 li.className = 'step-item-plain step-unified-line' + (s.completed ? ' completed' : '') + (s.waived ? ' step-waived' : '');
                 if (pastMarked || todayMarked) {
@@ -7651,7 +7653,7 @@
                     onTodayMark: todayStep ? refreshMark : null,
                     // Прошлые неотмеченные обычные шаги используют тот же
                     // оптимистический путь, но с сохранением текущего дня.
-                    onStepMark: (!todayStep && !s.isFinStep && !s.isLibraryStep) ? refreshMark : null,
+                    onStepMark: (!todayStep && !s.isFinStep) ? refreshMark : null,
                     onRefresh: function() {
                         dreamIdToRestoreAfterRefresh = s.dream_id;
                         refreshAfterDreamChange();
@@ -10810,13 +10812,9 @@
                     mobileItems.push('<button type="button" class="step-mobile-action step-today-toggle"><span>Сменить на „' + (s.completed ? 'Увы' : 'Успех') + '“</span></button>');
                     mobileItems.push('<button type="button" class="step-mobile-action step-today-clear"><span>Снять отметку</span></button>');
                     mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-delete" data-action="delete"><span class="step-mobile-action-icon">🗑️</span><span>Удалить</span></button>');
-                } else if (opts.pastMarked && !fin && !s.isLibraryStep) {
+                } else if (opts.pastMarked && !fin) {
                     mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-past-toggle"><span class="step-mobile-action-icon">↔</span><span>Сменить на „' + (s.completed ? 'Увы' : 'Успех') + '“</span></button>');
                     mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-past-clear"><span>Снять отметку</span></button>');
-                    mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-delete" data-action="delete"><span class="step-mobile-action-icon">🗑️</span><span>Удалить</span></button>');
-                } else if (opts.pastMarked && !fin && s.isLibraryStep) {
-                    /* Библиотечные шаги сохраняют специальную механику книги. */
-                    mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-past-toggle" disabled title="Изменение библиотечного шага выполняется в Библиотеке"><span class="step-mobile-action-icon">↔</span><span>Сменить статус в Библиотеке</span></button>');
                     mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-delete" data-action="delete"><span class="step-mobile-action-icon">🗑️</span><span>Удалить</span></button>');
                 } else if (compactSeries && !omitRight && !fin) {
                     innerExtraClass = ' step-compact-series-inner';
@@ -11084,7 +11082,7 @@
                     });
                 });
             }
-            if (opts.pastMarked && !fin && !s.isLibraryStep) {
+            if (opts.pastMarked && !fin) {
                 function savePastMark(body) {
                     var lockKey = 'step-mark:' + s.id;
                     if (actionLockIsHeld(lockKey)) return;
