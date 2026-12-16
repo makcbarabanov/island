@@ -1972,14 +1972,17 @@
         .step-item-plain:hover { background: #f9f9f9; }
         .step-item-plain.completed, .step-row.completed { color: #777; font-style: italic; }
         .step-item-plain.completed .step-title-text, .step-row.completed .step-title { text-decoration: line-through; }
-        /* Прошлые финальные статусы показываются как история, без зачёркивания и управляющих отметок. */
-        .step-item-plain.step-past-marked { color: inherit; font-style: normal; }
-        .step-item-plain.step-past-marked .step-title-text { text-decoration: none; }
-        .step-item-plain.step-past-marked.step-past-success .step-title-text { color: #2e7d32; }
-        .step-item-plain.step-past-marked.step-past-failed .step-title-text { color: #c62828; }
+        /* Одинаковые цвета расписания. Доступные действия зависят от даты шага. */
+        .step-item-plain.step-past-marked, .step-item-plain.step-today-marked { color: inherit; font-style: normal; }
+        .step-item-plain:is(.step-past-marked, .step-today-marked) .step-title-text { text-decoration: none; }
+        .step-item-plain:is(.step-past-marked, .step-today-marked).step-past-success .step-title-text { color: #2e7d32; }
+        .step-item-plain:is(.step-past-marked, .step-today-marked).step-past-failed .step-title-text { color: #c62828; }
         .step-item-plain.step-past-marked .step-actions-left { visibility: hidden; width: 0; padding: 0; overflow: hidden; }
         .step-item-plain.step-past-marked .step-actions-right { display: none; }
-        .step-item-plain.step-waived { opacity: 0.92; }
+        #steps-list .step-today-marked .step-actions-left,
+        #steps-list .step-today-marked .step-actions-right { display: none; }
+        #steps-list .step-today-marked .step-mobile-menu-wrap { display: flex; align-items: flex-start; }
+        .step-item-plain.step-waived:not(.step-today-marked) { opacity: 0.92; }
         .step-item-plain.step-waived .step-title-text { color: #6d4c41; }
         /* Компактные кнопки в строке шага; глобально у button уже width: auto */
         .step-waived-btn { flex: 0 0 auto; flex-shrink: 0; width: auto; max-width: 2.25em; min-width: 1.6em; padding: 4px 2px; margin: 0; border: none; border-left: 1px solid #ccc; background: none; cursor: pointer; color: #c62828; font-size: 1.1em; font-weight: 700; line-height: 1; box-sizing: content-box; text-align: center; }
@@ -2023,6 +2026,7 @@
             min-width: 190px; padding: 6px;
         }
         .step-unified-inner.step-mobile-menu-open .step-mobile-menu { display: block; }
+        .step-today-marked .step-mobile-menu.step-menu-above { top: auto; bottom: calc(100% + 4px); }
         .step-mobile-action {
             width: 100%; display: flex; align-items: center; gap: 8px; justify-content: flex-start;
             border: none; background: transparent; padding: 8px 10px; border-radius: 8px; cursor: pointer;
@@ -3822,7 +3826,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">589</span>
+                    <span class="app-version" aria-hidden="true">590</span>
                 </div>
             </footer>
         </div>
@@ -7169,6 +7173,7 @@
                             id: s.id,
                             title: s.title || '',
                             reading_step: s.reading_step || null,
+                            isLibraryStep: !!s.reading_step || d.rule_code === 'books_reading' || !!d.library_reading || !!d.library_protected,
                             completed: s.completed,
                             deadline: s.deadline || null,
                             deleted: s.deleted || false,
@@ -7309,17 +7314,15 @@
             saveBtn.setAttribute('aria-disabled', has ? 'false' : 'true');
         }
         function openStepWaivedModal(dreamId, stepId, opts) {
-            var onSuccess = opts && opts.onSuccess;
+            var prompt = {
+                dreamId: dreamId, stepId: stepId, onSuccess: opts && opts.onSuccess,
+                canSubmit: opts && opts.canSubmit, lockKey: opts && opts.lockKey
+            };
             if (!isStepOptionalDiaryCommentModalEnabled()) {
-                patchStep(dreamId, stepId, { waived: true }).then(function(data) {
-                    finishStepWaivedSuccess(dreamId, onSuccess);
-                    maybeOfferDayPost(data.step && data.step.deadline);
-                }).catch(function() { alert('Не удалось сохранить'); });
+                saveStepWaived(prompt, '');
                 return;
             }
-            stepWaivedModal.dreamId = dreamId;
-            stepWaivedModal.stepId = stepId;
-            stepWaivedModal.onSuccess = onSuccess || null;
+            stepWaivedModal = prompt;
             var ta = document.getElementById('step-waived-note-text');
             if (ta) ta.value = '';
             setStepDiaryNotePlaceholder(ta, getStepObjForModal(dreamId, stepId));
@@ -7473,7 +7476,7 @@
                 if (err) { err.textContent = 'Не удалось обновить дневник. Уже показанные записи сохранены.'; err.classList.remove('hidden'); }
             }
         }
-        function renderStepsList(activeFilters, isBuddy) {
+        function renderStepsList(activeFilters, isBuddy, keepPosition) {
             var listEl = document.getElementById('steps-list');
             var emptyEl = document.getElementById('steps-empty');
             var deletedWrap = document.getElementById('steps-deleted-wrap');
@@ -7481,6 +7484,11 @@
             var filters = Array.isArray(activeFilters) ? activeFilters : [activeFilters];
             var canManage = !isBuddy || selectedSubjectCanWrite();
 
+            // Запоминаем прокрутку до замены строк, включая случай у нижней границы экрана.
+            var scroller = listEl.closest('.app-content');
+            if (!scroller || scroller.scrollHeight <= scroller.clientHeight) scroller = document.scrollingElement;
+            var previousTop = keepPosition && filters.indexOf('current') !== -1 ? scroller.scrollTop : 0;
+            listEl.style.paddingBottom = '';
             var showDeleted = canManage && filters.indexOf('deleted') !== -1;
             if (showDeleted) {
                 deletedWrap.classList.remove('hidden');
@@ -7518,6 +7526,13 @@
             emptyEl.classList.add('hidden');
             var dayStats = buildStepDayPlanStatsFromCache();
             var lastDividerIso = null;
+            var todayIso = stepsScheduleTodayIso();
+            var viewUserId = stepsViewUserId;
+            function refreshMark() {
+                if (viewUserId !== stepsViewUserId || document.getElementById('steps-block').classList.contains('hidden')) return;
+                // patchStep уже синхронизировал шаг. Не сбрасываем прокрутку повторным входом в кабинет.
+                renderStepsList(getStepsFilterActive(), isBuddy, true);
+            }
             list.forEach(function(s) {
                 var dayKey = (s.deadline || '').toString().slice(0, 10);
                 if (/^\d{4}-\d{2}-\d{2}$/.test(dayKey) && dayKey !== lastDividerIso) {
@@ -7532,17 +7547,24 @@
                     lastDividerIso = dayKey;
                 }
                 var li = document.createElement('li');
-                var pastMarked = stepIsPastMarked(s, stepsScheduleTodayIso());
-                li.className = 'step-item-plain step-unified-line' + (s.completed ? ' completed' : '') + (s.waived ? ' step-waived' : '') + (pastMarked ? ' step-past-marked ' + (s.completed ? 'step-past-success' : 'step-past-failed') : '');
+                var pastMarked = stepIsPastMarked(s, todayIso);
+                var todayStep = dayKey === todayIso && !s.isFinStep && !s.isLibraryStep;
+                var todayMarked = todayStep && (s.completed || s.waived);
+                li.className = 'step-item-plain step-unified-line' + (s.completed ? ' completed' : '') + (s.waived ? ' step-waived' : '');
+                if (pastMarked || todayMarked) {
+                    li.classList.add(pastMarked ? 'step-past-marked' : 'step-today-marked',
+                        s.completed ? 'step-past-success' : 'step-past-failed');
+                }
                 li.dataset.dreamId = s.dream_id;
                 li.dataset.stepId = s.id;
-                li.innerHTML = buildUnifiedStepRowHtml(s.dream_id, s, titleCounterMap, { canManage: canManage, pastMarked: pastMarked });
+                li.innerHTML = buildUnifiedStepRowHtml(s.dream_id, s, titleCounterMap, { canManage: canManage, pastMarked: pastMarked, todayMarked: todayMarked });
                 listEl.appendChild(li);
                 var inner = li.querySelector('.step-unified-inner');
                 if (inner) wireUnifiedStepRow(inner, s.dream_id, s, {
                     canManage: canManage,
                     isReadOnly: !canManage,
                     useAccordionDelete: false,
+                    onTodayMark: todayStep ? refreshMark : null,
                     onRefresh: function() {
                         dreamIdToRestoreAfterRefresh = s.dream_id;
                         refreshAfterDreamChange();
@@ -7553,7 +7575,13 @@
             syncStepReportUnmarkedModalAfterStepsRender();
             maybeAutoCopyClosedDayReports(isBuddy);
             if (!isBuddy) syncReportsMenuIndicator();
-            if (filters.indexOf('current') !== -1) {
+            if (previousTop) {
+                // Длинное название после отметки может занять на строку меньше.
+                var shortfall = previousTop + scroller.clientHeight - scroller.scrollHeight;
+                if (shortfall > 0) listEl.style.paddingBottom = shortfall + 'px';
+                scroller.scrollTop = previousTop;
+            }
+            if (!keepPosition && filters.indexOf('current') !== -1) {
                 window.requestAnimationFrame(function() {
                     var todayRow = listEl.querySelector('.step-day-divider[data-day-iso="' + stepsScheduleTodayIso() + '"]');
                     if (todayRow) todayRow.scrollIntoView({ block: 'start', behavior: 'auto' });
@@ -8715,18 +8743,27 @@
                 if ((e.key === 'Enter' || e.key === ' ') && currentUser) { e.preventDefault(); switchMenu('diary'); }
             });
         }
-        function submitStepWaivedFromModal() {
-            if (!stepWaivedModal.dreamId) { closeStepWaivedModal(); return; }
-            var did = stepWaivedModal.dreamId;
-            var onSuccess = stepWaivedModal.onSuccess;
-            var note = (document.getElementById('step-waived-note-text') && document.getElementById('step-waived-note-text').value || '').trim();
+        function saveStepWaived(prompt, note) {
+            if (prompt.canSubmit && !prompt.canSubmit()) {
+                if (stepWaivedModal === prompt) closeStepWaivedModal();
+                return;
+            }
             var body = { waived: true };
             if (note) body.note = note;
-            patchStep(stepWaivedModal.dreamId, stepWaivedModal.stepId, body).then(function(data) {
-                finishStepWaivedSuccess(did, onSuccess);
-                closeStepWaivedModal();
-                maybeOfferDayPost(data.step && data.step.deadline);
-            }).catch(function() { alert('Не удалось сохранить'); });
+            function send() {
+                return patchStep(prompt.dreamId, prompt.stepId, body).then(function(data) {
+                    finishStepWaivedSuccess(prompt.dreamId, prompt.onSuccess);
+                    if (stepWaivedModal === prompt) closeStepWaivedModal();
+                    maybeOfferDayPost(data.step && data.step.deadline);
+                }).catch(function() { alert('Не удалось сохранить'); });
+            }
+            if (prompt.lockKey) runBusy(null, prompt.lockKey, send);
+            else send();
+        }
+        function submitStepWaivedFromModal() {
+            if (!stepWaivedModal.dreamId) { closeStepWaivedModal(); return; }
+            var note = document.getElementById('step-waived-note-text');
+            saveStepWaived(stepWaivedModal, (note && note.value || '').trim());
         }
         var stepWaivedSkip = document.getElementById('step-waived-skip');
         var stepWaivedSave = document.getElementById('step-waived-save');
@@ -10640,7 +10677,7 @@
                 badges += '<span class="step-badge step-badge-overdue">не отмечен</span>';
             }
             if (isDreamStepsContext && s.completed) badges += '<span class="step-badge step-badge-completed">выполнено</span>';
-            if (s.waived) badges += '<span class="step-badge step-badge-waived">не выполнен</span>';
+            if (s.waived && !opts.todayMarked) badges += '<span class="step-badge step-badge-waived">не выполнен</span>';
             var seriesPrefix = s.series_quality_icon ? '<span class="step-series-quality" title="Состояние серии">' + escapeHtml(s.series_quality_icon) + '</span>' : '';
             var seriesRange = s.series_range_label ? '<span class="step-series-range" title="Интервал серии">' + escapeHtml(s.series_range_label) + '</span>' : '';
             var seriesCount = s.series_count_label ? '<span class="step-series-count" title="Количество шагов в серии">(' + escapeHtml(String(s.series_count_label)) + ')</span>' : '';
@@ -10649,7 +10686,11 @@
             var mobileItems = [];
             var innerExtraClass = '';
             if (!isReadOnly && canManage) {
-                if (opts.pastMarked && !fin) {
+                if (opts.todayMarked) {
+                    mobileItems.push('<button type="button" class="step-mobile-action step-today-toggle"><span>' + (s.completed ? 'Увы' : 'Успех') + '</span></button>');
+                    mobileItems.push('<button type="button" class="step-mobile-action step-today-clear"><span>Снять отметку</span></button>');
+                    mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-delete" data-action="delete"><span class="step-mobile-action-icon">🗑️</span><span>Удалить</span></button>');
+                } else if (opts.pastMarked && !fin) {
                     /* Историческая коррекция статуса согласована только принципиально;
                        до утверждения конкретной механики действие показываем явно, но не выполняем. */
                     mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-past-toggle" disabled title="Коррекция исторического статуса пока не разрешена"><span class="step-mobile-action-icon">↔</span><span>Сменить на противоположный статус</span></button>');
@@ -10765,7 +10806,7 @@
                     }
                 }
             }
-            /* Отметки выполняются только кнопками в строке шага; в ⋮ оставляем одно меню действий. */
+            /* Не дублируем кнопки первичной отметки в меню. */
             mobileItems = mobileItems.filter(function(item) {
                 return item.indexOf('step-mobile-action-done') === -1 && item.indexOf('step-mobile-action-waived') === -1;
             });
@@ -10808,6 +10849,13 @@
                 if (!wasOpen) {
                     el.classList.add('step-mobile-menu-open');
                     if (toggle) toggle.setAttribute('aria-expanded', 'true');
+                    if (el.closest('.step-today-marked')) {
+                        var menu = el.querySelector('.step-mobile-menu');
+                        var footer = document.getElementById('app-footer');
+                        var limit = footer && footer.offsetHeight ? footer.getBoundingClientRect().top : window.innerHeight;
+                        menu.classList.remove('step-menu-above');
+                        if (menu.getBoundingClientRect().bottom > limit) menu.classList.add('step-menu-above');
+                    }
                 }
             };
             if (toggle) {
@@ -10841,6 +10889,34 @@
                     });
                 });
             };
+            // Меню может остаться открытым при смене календарного дня.
+            function stillToday() {
+                if (String(s.deadline || '').slice(0, 10) === stepsScheduleTodayIso()) return true;
+                opts.onTodayMark();
+                return false;
+            }
+            function waiveToday() {
+                if (actionLockIsHeld('step-mark:' + s.id)) return;
+                openStepWaivedModal(dreamId, s.id, {
+                    onSuccess: opts.onTodayMark, canSubmit: s.completed ? stillToday : null, lockKey: 'step-mark:' + s.id
+                });
+            }
+            if (opts.onTodayMark) {
+                bindStepAction('.step-today-toggle, .step-today-clear', function(e) {
+                    e.preventDefault();
+                    if (!stillToday() || actionLockIsHeld('step-mark:' + s.id)) return;
+                    var clear = this.classList.contains('step-today-clear');
+                    if (!clear && s.completed) return waiveToday();
+                    // Обе отметки снимаются/меняются одной записью, без промежуточного статуса.
+                    var body = clear ? { completed: false, waived: false } : { completed: true, waived: false };
+                    runBusy(null, 'step-mark:' + s.id, function() {
+                        return patchStep(dreamId, s.id, body).then(function(data) {
+                            opts.onTodayMark();
+                            if (body.completed) maybeOfferDayPost(data.step && data.step.deadline);
+                        }).catch(function() { alert('Не удалось сохранить шаг'); });
+                    });
+                });
+            }
             bindStepAction('.step-done-btn, .step-mobile-action-done', function(e) {
                     e.preventDefault();
                     if (this.disabled) return;
@@ -10864,6 +10940,11 @@
                         }).catch(function() {});
                         return;
                     }
+                    if (opts.onTodayMark) {
+                        return runBusy(null, 'step-mark:' + s.id, function() {
+                            return saveStepCompleted(dreamId, s.id, true).then(opts.onTodayMark).catch(function() {});
+                        });
+                    }
                     saveStepCompleted(dreamId, s.id, true).then(function() {
                         s.completed = true;
                         if (doneBtn) doneBtn.classList.add('step-done-on');
@@ -10872,6 +10953,7 @@
             });
             bindStepAction('.step-waived-btn, .step-mobile-action-waived', function(e) {
                 e.preventDefault();
+                if (opts.onTodayMark) return waiveToday();
                 if (inDayReportModal) {
                     openStepWaivedModal(dreamId, s.id, { onSuccess: onRefresh });
                     return;
@@ -15024,6 +15106,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                     } else {
                         valid = valid && confirmed.completed === body.completed;
                     }
+                    if (body.waived === false) valid = valid && confirmed.waived === false;
                     if (!valid) throw new Error('Сервер не подтвердил отметку шага');
                 }
                 var did = Number(dreamId), sid = Number(stepId);

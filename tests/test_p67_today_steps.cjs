@@ -1,0 +1,101 @@
+// Run with Playwright and Chromium installed. All requests stay inside the fixture.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const root = path.resolve(__dirname, '..');
+const origin = 'https://p67.invalid';
+const day = '2026-12-16';
+const user = { id: 90001, name: 'Тест', surname: 'Проверка' };
+const step = (id, deadline, extra = {}) => ({
+  id, title: 'Шаг ' + id, deadline, completed: false, waived: false, deleted: false, ...extra
+});
+const series = { title: 'Читать книгу', series_id: 'series', series_total: 3 };
+const states = {
+  open: [false, false, 'rgb(0, 0, 0)'],
+  done: [true, false, 'rgb(46, 125, 50)'],
+  waived: [false, true, 'rgb(198, 40, 40)']
+};
+
+async function check(browser, width, height) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true,
+    isMobile: true, timezoneId: 'Europe/Moscow', serviceWorkers: 'block' });
+  const steps = [
+    step(1, '2026-12-15', { ...series, series_index: 1, completed: true }),
+    step(2, day), step(3, day, { ...series, series_index: 2 }),
+    step(4, '2026-12-17', { ...series, series_index: 3 })
+  ];
+  const writes = [], errors = [];
+  await ctx.route('**/*', route => {
+    const req = route.request(), url = new URL(req.url()), f = url.pathname;
+    if (url.origin !== origin) return route.abort();
+    const json = obj => route.fulfill({ json: obj });
+    if (f === '/' || f.startsWith('/assets/')) {
+      return route.fulfill({ path: path.join(root, f === '/' ? 'index.html' : f) });
+    }
+    if (f === '/users/me') return json(user);
+    if (f === '/dreams') return json({ dreams: [
+      { id: 8, user_id: user.id, dream: 'Чтение', status_id: 2, steps },
+      { id: 9, user_id: user.id, dream: 'Библиотека', rule_code: 'books_reading',
+        status_id: 2, steps: [step(5, day, { completed: true })] }
+    ] });
+    if (f === '/feed') return json({ enabled: true, posts: [], notices: [] });
+    if (f === '/feed/day/offer') return json({ ask: false });
+    if (req.method() === 'PATCH') {
+      writes.push(f);
+      const s = steps.find(x => f === '/dreams/8/steps/' + x.id);
+      if (!s) return route.abort();
+      const body = req.postDataJSON();
+      Object.assign(s, body);
+      if (body.waived) s.completed = false;
+      return json({ ok: true, step: s, report_days: [] });
+    }
+    return json([]);
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(5000);
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.setFixedTime(new Date(day + 'T12:00:00+03:00'));
+  await page.addInitScript(u => localStorage.setItem('savedUser', JSON.stringify(u)), user);
+  await page.goto(origin);
+  await page.locator('#header-link-steps').tap();
+  const row = id => page.locator('#steps-list [data-step-id="' + id + '"]');
+  await row(2).waitFor();
+  assert.equal(await row(1).locator('.step-mobile-action-past-toggle').isDisabled(), true);
+  assert.equal(await row(5).locator('.step-today-clear').count(), 0);
+  for (const id of [2, 3]) {
+    const r = row(id);
+    let state = 'open';
+    for (const next of ['done', 'waived', 'done', 'open', 'waived', 'open']) {
+      const before = (await r.boundingBox()).y;
+      const count = writes.length;
+      if (state === 'open') {
+        await r.locator(next === 'done' ? '.step-done-btn' : '.step-waived-btn').tap();
+      } else {
+        await r.locator('.step-mobile-menu-toggle').tap();
+        assert.deepEqual(await r.locator('.step-mobile-action span:last-child').allTextContents(),
+          [state === 'done' ? 'Увы' : 'Успех', 'Снять отметку', 'Удалить']);
+        await r.locator(next === 'open' ? '.step-today-clear' : '.step-today-toggle').tap();
+      }
+      if (next === 'waived') await page.locator('#step-waived-skip').tap();
+      await r.locator(next === 'open' ? '.step-done-btn' :
+        next === 'done' ? '.step-today-toggle:has-text("Увы")' : '.step-today-toggle:has-text("Успех")')
+        .waitFor({ state: 'attached' });
+      assert.deepEqual(writes.slice(count), ['/dreams/8/steps/' + id]);
+      const { completed, waived } = steps.find(x => x.id === id);
+      const color = await r.locator('.step-title-text').evaluate(t => getComputedStyle(t).color);
+      assert.deepEqual([completed, waived, color], states[next]);
+      assert.deepEqual(await r.locator('button:visible').allTextContents(), next === 'open' ? ['✓', '−', '⋮'] : ['⋮']);
+      assert(Math.abs((await r.boundingBox()).y - before) <= 1);
+      state = next;
+    }
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  console.log('PASS P-67', width, 'ordinary and series, six transitions each');
+}
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const [w, h] of [[320, 640], [360, 740], [390, 844]]) await check(browser, w, h);
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });
