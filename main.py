@@ -4182,8 +4182,12 @@ def get_dream_contact(dream_id: int, request: Request):
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("""
+            cur.execute(f"""
                 SELECT u.name, u.surname, u.city, u.telegram, u.vk,
+                       CASE WHEN {resident_profile.PROFILE_DREAM}
+                                 AND {showcase_contacts.has_contact_sql("u")}
+                                 AND d.status_id <> (SELECT id FROM dreams_statuses WHERE code = 'failed')
+                            THEN d.product_url END AS product_url,
                        u.contact_max, u.contact_whatsapp, u.email,
                        CASE WHEN to_jsonb(u)->>'phone_visible' = 'true' THEN u.phone END AS phone
                 FROM dreams d JOIN users u ON u.id = d.user_id
@@ -4195,6 +4199,8 @@ def get_dream_contact(dream_id: int, request: Request):
             full_name = f"{r.get('name') or ''} {r.get('surname') or ''}".strip() or "Участник"
             return {
                 "user_name": full_name,
+                "owner_first_name": (r.get("name") or "").strip() or None,
+                "product_url": r.get("product_url"),
                 "city": (r.get("user_city") or "").strip() or None,
                 "telegram": (r.get("telegram") or "").strip() or None,
                 "contact_max": (r.get("contact_max") or "").strip() or None,

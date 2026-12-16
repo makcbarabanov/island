@@ -309,15 +309,16 @@
         #modal-help-close.modal-help-back { position: absolute; top: 4px; right: 4px; z-index: 3; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--island-danger, #c62828); font-size: 0; }
         #modal-help-close.modal-help-back svg { width: 18px; height: 18px; display: block; }
         .modal-help-message-wrap { position: relative; border: 1px solid #8f8f8f; background: #fff; }
-        #modal-help-message { min-height: 240px; padding: 14px 48px 14px 16px !important; resize: vertical; font-size: 18px; line-height: 1.55; overflow-y: hidden; border: 0 !important; border-radius: 0 !important; display: block; }
+        #modal-help-message { min-height: 240px; padding: 14px 48px 14px 16px !important; resize: vertical; font-size: 18px; line-height: 1.55; overflow-y: auto; overflow-wrap: anywhere; border: 0 !important; border-radius: 0 !important; display: block; }
         .modal-help-dream-meta { margin: -8px 0 24px; color: #4f5b53; font-size: 15px; line-height: 1.45; }
         .modal-help-price { margin: 0 0 6px; font-weight: 700; color: #2f3f35; }
         .modal-help-product { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .modal-help-product.hidden { display: none; }
         .modal-help-product a { min-width: 0; color: #2e7d32; overflow-wrap: anywhere; }
         .modal-help-product-copy { flex: 0 0 auto; border: 0; background: transparent; color: #68736b; cursor: pointer; padding: 2px 4px; }
         .modal-help-tabs { display: flex; align-items: flex-end; gap: 0; margin: 0 0 -1px; position: relative; z-index: 1; }
-        .modal-help-tab { border: 1px solid #8f8f8f; border-bottom: 1px solid #8f8f8f; border-radius: 0; background: #f3f3f3; color: #222; padding: 9px 28px; font-size: 16px; cursor: pointer; }
-        .modal-help-tab.active { border-bottom-color: #fff; background: #fff; color: #2e7d32; font-weight: 600; }
+        .modal-help-tab { margin-bottom: 0; border: 1px solid #8f8f8f; border-bottom: 1px solid #8f8f8f; border-radius: 0; background: #f3f3f3; color: #222; padding: 9px 28px; font-size: 16px; cursor: pointer; }
+        .modal-help-tab.active { opacity: 1; border-bottom-color: #fff; background: #fff; color: #2e7d32; font-weight: 600; }
         .modal-help-tab + .modal-help-tab { border-left: 0; }
         .modal-help-tabs + .modal-help-message-wrap { border-top: 1px solid #8f8f8f; }
         #modal-help-copy.modal-help-copy-icon { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; margin: 0; padding: 5px; border: 0; border-radius: 7px; background: transparent; color: #4f5b53; cursor: pointer; }
@@ -3344,7 +3345,7 @@
                         </div>
                     </div>
                     <div class="dream-form-field">
-                        <label for="new-dream-product-url">Ссылка</label>
+                        <label for="new-dream-product-url">Где купить (ссылка на товар)</label>
                         <input type="url" id="new-dream-product-url" placeholder="https://…" inputmode="url">
                     </div>
                     <label class="dream-measure-toggle" for="new-dream-measure-enabled"><span>Измерить результат</span><input type="checkbox" id="new-dream-measure-enabled" aria-controls="new-dream-measure-fields" aria-expanded="false"></label>
@@ -3404,7 +3405,7 @@
                         </div>
                     </div>
                     <div class="dream-form-field">
-                        <label for="edit-dream-product-url">Ссылка</label>
+                        <label for="edit-dream-product-url">Где купить (ссылка на товар)</label>
                         <input type="url" id="edit-dream-product-url" placeholder="https://…" inputmode="url">
                     </div>
                     <label class="dream-measure-toggle" for="edit-dream-measure-enabled"><span>Измерить результат</span><input type="checkbox" id="edit-dream-measure-enabled" aria-controls="edit-dream-measure-fields" aria-expanded="false"></label>
@@ -3550,7 +3551,7 @@
                     <div id="modal-help-dream-meta" class="modal-help-dream-meta hidden">
                         <div id="modal-help-price" class="modal-help-price"></div>
                         <div id="modal-help-product" class="modal-help-product">
-                            <a id="modal-help-product-link" href="" target="_blank" rel="noopener noreferrer"></a>
+                            <a id="modal-help-product-link" target="_blank" rel="noopener noreferrer">🛒 Где купить <span aria-hidden="true">↗</span></a>
                             <button type="button" id="modal-help-product-copy" class="modal-help-product-copy" aria-label="Скопировать ссылку" title="Скопировать ссылку">▣</button>
                         </div>
                         <span id="modal-help-product-feedback" style="color:#2e7d32;font-size:0.85em;"></span>
@@ -3826,7 +3827,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">590</span>
+                    <span class="app-version" aria-hidden="true">591</span>
                 </div>
             </footer>
         </div>
@@ -4842,6 +4843,31 @@
                 console.log('[Perf] showProfile loaded in', elapsedMs + 'ms');
             }
         }
+        // Ссылка из сообщения помощника адресована владельцу. Используем только его загруженные мечты.
+        function openLinkedOwnerDream(id) {
+            var target = currentUserDreamsCache.find(function(d) {
+                return String(d.id) === id && !d.deleted_at && !isHiddenSystemDream(d);
+            });
+            try { history.replaceState(history.state, '', location.pathname); } catch (ignore) {}
+            if (!target) {
+                switchMenu('island');
+                showDreamNotice('Мечта недоступна');
+                return;
+            }
+            dreamsFilter = dreamIsArchived(target) ? 'archive' : 'all';
+            dreamIdToRestoreAfterRefresh = target.id;
+            switchMenu('dreams');
+            // Слайдер уже переведён на нужный индекс. В списке и таблице центрируем строку под шапкой.
+            requestAnimationFrame(function() {
+                var selected = document.querySelectorAll('#dreams-block :is(tr.dream-row, .dreams-mobile-list-card, .dreams-mobile-card)[data-dream-id="' + id + '"]');
+                selected.forEach(function(item) {
+                    if (!item.getClientRects().length) return;
+                    if (!item.classList.contains('dreams-mobile-card')) item.scrollIntoView({ block: 'center' });
+                    item.classList.add('dream-new-highlight');
+                    setTimeout(function() { item.classList.remove('dream-new-highlight'); }, 2500);
+                });
+            });
+        }
         async function showProfile() {
             document.getElementById('landing-view').classList.add('hidden');
             document.body.classList.remove('landing-visible');
@@ -4867,6 +4893,7 @@
             const tbodyEl = document.getElementById('dreams-tbody');
             const emptyEl = document.getElementById('dreams-empty');
             const errEl = document.getElementById('dreams-error');
+            var linkedDream = null;
             tableEl.classList.add('hidden');
             tbodyEl.innerHTML = '';
             emptyEl.classList.add('hidden');
@@ -4893,6 +4920,7 @@
                 const data = await dreamsRes.json();
                 const dreams = data.dreams || [];
                 currentUserDreamsCache = dreams.slice();
+                linkedDream = location.hash.match(/^#dream=([1-9]\d*)$/);
                 // Статистика в хедере: 0/16 мечт сбылось (или два поля мечт/сбылось), бадди, исполнил
                 var ratioEl2 = document.getElementById('stat-dreams-ratio');
                 var totalEl2 = document.getElementById('stat-dreams-total');
@@ -4932,7 +4960,9 @@
             if (loadingEl) loadingEl.classList.add('hidden');
             var appContent = document.querySelector('.app-content');
             if (appContent) appContent.classList.remove('hidden');
-            if (window.location.hash === '#showcase' && currentUser) {
+            if (linkedDream && currentUser) {
+                openLinkedOwnerDream(linkedDream[1]);
+            } else if (window.location.hash === '#showcase' && currentUser) {
                 switchMenu('showcase');
             } else if (currentUser) {
                 switchMenu('island');
@@ -6847,6 +6877,7 @@
             });
         }
         var currentHelpDream = null;
+        var refreshHelpContacts = null;
         var helpActiveTab = 'want';
         var helpReturnToProfile = false;
         var helpScrollY = 0;
@@ -6884,14 +6915,29 @@
             }
             return owner.surname ? formatGenitiveFullName(owner.first, owner.surname, owner.gender) : formatGenitiveFullName(owner.first, '', owner.gender);
         }
+        function safeProductLink(value) {
+            var raw = String(value || '').trim();
+            if (!/^https?:\/\/[^/\\\s]/i.test(raw) || /[\\\x00-\x1f\x7f]/.test(raw)) return '';
+            try {
+                var url = new URL(raw);
+                if (!url.hostname || /[%\s]/.test(url.hostname) || url.username || url.password) return '';
+                return url.href;
+            } catch (ignore) { return ''; }
+        }
         function helpMessageForTab(tab) {
             if (!currentHelpDream) return '';
-            var owner = helpOwnerNameParts(currentHelpDream);
-            var ownerFirst = owner.first || currentHelpDream.user_name || 'тебя';
-            if (tab === 'helped') return ownerFirst + ', я помог вам исполнить вашу мечту! Пожалуйста, отметьте это в нашем приложении';
-            var hn = (currentUser && (currentUser.full_name || '').trim()) || '...';
-            if (currentHelpDream.generic) return 'Привет, ' + (currentHelpDream.user_name || 'друг') + '! Я с Острова и хочу помочь тебе в осуществлении твоих мечт';
-            return 'Привет, ' + ownerFirst + '! Меня зовут ' + hn + '. Я хочу помочь тебе в осуществлении мечты: «' + (currentHelpDream.dream || '') + '», которую я увидел в социальной сети «Остров».';
+            var name = helpOwnerNameParts(currentHelpDream).first || 'друг';
+            // У итогового слайда дня есть автор, но нет одной выбранной мечты.
+            if (currentHelpDream.generic || !/^[1-9]\d*$/.test(String(currentHelpDream.id))) {
+                if (tab === 'helped') return name + ', я помог вам исполнить вашу мечту! Пожалуйста, отметьте это в нашем приложении';
+                return 'Привет, ' + (currentHelpDream.user_name || 'друг') + '! Я с Острова и хочу помочь тебе в осуществлении твоих мечт';
+            }
+            var link = new URL('/?stay=1&login=1#dream=' + currentHelpDream.id, location.origin).href;
+            var quoted = '«' + currentHelpDream.dream + '»';
+            if (tab === 'helped') {
+                return name + ', я помог осуществить вашу мечту ' + quoted + '!\n\nПожалуйста, отметьте это в приложении.\n\n' + link;
+            }
+            return 'Привет, ' + name + '! Я хочу помочь тебе с мечтой ' + quoted + '.\n\nНапиши, пожалуйста, как удобнее это сделать.\n\nСсылка на мечту: ' + link;
         }
         function setHelpMessageTab(tab) {
             helpActiveTab = tab === 'helped' ? 'helped' : 'want';
@@ -6901,7 +6947,11 @@
                 btn.setAttribute('aria-selected', active ? 'true' : 'false');
             });
             var messageEl = document.getElementById('modal-help-message');
-            if (messageEl) messageEl.value = helpMessageForTab(helpActiveTab);
+            if (messageEl) {
+                messageEl.value = helpMessageForTab(helpActiveTab);
+                messageEl.scrollTop = 0;
+            }
+            if (refreshHelpContacts) refreshHelpContacts();
         }
         function openHelpModal(dream) {
             helpReturnToProfile = !!(window.IslandResidentProfile && IslandResidentProfile.isOpen && IslandResidentProfile.isOpen());
@@ -6910,8 +6960,10 @@
             helpPreviousOverflow = document.body.style.overflow;
             document.body.style.overflow = 'hidden';
             helpBodyLocked = true;
-            currentHelpDream = dream;
-            helpActiveTab = 'want';
+            currentHelpDream = Object.assign({}, dream);
+            var context = currentHelpDream;
+            refreshHelpContacts = null;
+            setHelpMessageTab('want');
             var owner = helpOwnerNameParts(dream);
             var ownerGenitive = helpOwnerGenitive(owner);
             var titleEl = document.getElementById('modal-help-title');
@@ -6919,9 +6971,6 @@
             var contactTitleEl = document.getElementById('modal-help-contact-title');
             var contactBtns = document.getElementById('modal-help-contact-buttons');
             var contactFallback = document.getElementById('modal-help-contact-fallback');
-            var msg = helpMessageForTab('want');
-            var messageEl = document.getElementById('modal-help-message');
-            if (messageEl) messageEl.value = msg;
             if (titleEl) titleEl.textContent = ownerGenitive ? 'Как помочь мечте ' + ownerGenitive : 'Как помочь мечте';
             if (contactTitleEl) contactTitleEl.textContent = helpContactHeading(owner.first);
             if (dreamTextEl) dreamTextEl.textContent = '«' + (dream.dream || 'Нет описания') + '»';
@@ -6929,12 +6978,17 @@
             var priceEl = document.getElementById('modal-help-price');
             var productWrap = document.getElementById('modal-help-product');
             var productLink = document.getElementById('modal-help-product-link');
-            var productUrl = String(dream.product_url || '').trim();
             var priceText = formatShowcasePrice(dream.price);
             if (priceEl) { priceEl.textContent = priceText ? 'Стоимость: ' + priceText : ''; priceEl.classList.toggle('hidden', !priceText); }
-            if (productLink && /^https?:\/\//i.test(productUrl)) { productLink.href = productUrl; productLink.textContent = productUrl; }
-            if (productWrap) productWrap.classList.toggle('hidden', !/^https?:\/\//i.test(productUrl));
-            if (meta) meta.classList.toggle('hidden', !priceText && !/^https?:\/\//i.test(productUrl));
+            function showProduct(value) {
+                var href = safeProductLink(value);
+                if (href) productLink.href = href;
+                else productLink.removeAttribute('href');
+                productWrap.classList.toggle('hidden', !href);
+                meta.classList.toggle('hidden', !priceText && !href);
+                document.getElementById('modal-help-product-feedback').textContent = '';
+            }
+            showProduct(dream.product_url);
             contactBtns.innerHTML = '';
             contactFallback.textContent = 'Загрузка контактов…';
             document.getElementById('modal-help-dream').classList.remove('hidden');
@@ -6942,6 +6996,7 @@
             var d = showcaseDreamsCache.find(function(x) { return x.id === dream.id; });
             if (d && !d.is_helping) { d.is_helping = true; updateShowcaseCount('helping', 1); }
             function renderContactButtons(contact) {
+                var msg = helpMessageForTab(helpActiveTab);
                 contactFallback.textContent = '';
                 var buttons = [];
                 var phone = (contact.phone || '').toString().replace(/\D/g, '');
@@ -6986,13 +7041,14 @@
             var contactUrl = dream.id ? (API_BASE_URL + '/dreams/' + dream.id + '/contact') : (API_BASE_URL + '/users/' + encodeURIComponent(dream.owner_id || '') + '/contact');
             fetch(contactUrl, { cache: 'no-store', signal: ctrl.signal })
                 .then(function(r) { return r.ok ? r.json() : Promise.reject(); })
+                .catch(function() { return { telegram: dream.telegram, vk: dream.vk, phone: dream.phone }; })
                 .then(function(contact) {
                     clearTimeout(timeout);
-                    renderContactButtons(contact);
-                })
-                .catch(function() {
-                    clearTimeout(timeout);
-                    renderContactButtons({ telegram: dream.telegram, vk: dream.vk, phone: dream.phone });
+                    if (currentHelpDream !== context) return;
+                    if (contact.owner_first_name) context.owner_first_name = contact.owner_first_name;
+                    if ('product_url' in contact) showProduct(contact.product_url);
+                    refreshHelpContacts = function() { renderContactButtons(contact); };
+                    updateHelpModalMessage();
                 });
         }
         // Доступно внешнему модулю профиля жителя: используется то же окно помощи,
@@ -7005,6 +7061,7 @@
         function closeHelpModal() {
             document.getElementById('modal-help-dream').classList.add('hidden');
             currentHelpDream = null;
+            refreshHelpContacts = null;
             if (helpBodyLocked) {
                 document.body.style.overflow = helpPreviousOverflow;
                 helpBodyLocked = false;
@@ -11540,8 +11597,9 @@
             showDreamNotice._t = setTimeout(function() { el.classList.remove('is-on'); }, 3000);
         }
         function buildDreamProductLinkHtml(d) {
-            if (!d || !d.product_url) return '';
-            return '<a class="dream-product-link" href="' + escapeAttr(d.product_url) + '" target="_blank" rel="noopener noreferrer">Ссылка на мечту ↗</a>';
+            var link = safeProductLink(d && d.product_url);
+            if (!link) return '';
+            return '<a class="dream-product-link" href="' + escapeAttr(link) + '" target="_blank" rel="noopener noreferrer">Ссылка на мечту ↗</a>';
         }
         function buildDreamStepPagerHtml(dreamId, steps, titleCounterMap, opts) {
             opts = opts || {};
