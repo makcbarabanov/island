@@ -78,6 +78,10 @@ async function check(browser, width, height) {
       assert.equal(await p.locator('label[for="' + id + '-dream-product-url"]').textContent(), 'Где купить (ссылка на товар)');
     }
     await p.locator('#header-link-showcase').tap();
+    const priceBox = await p.locator('.showcase-price').first().boundingBox();
+    const coverBox = await p.locator('.showcase-cover').first().boundingBox();
+    assert(priceBox && coverBox && priceBox.y >= coverBox.y + coverBox.height - 1,
+      JSON.stringify({ priceBox, coverBox }));
     await p.locator('.showcase-help-link').first().tap();
     await productLink.waitFor();
     assert.equal(await productLink.innerText(), '🛒 Где купить ↗');
