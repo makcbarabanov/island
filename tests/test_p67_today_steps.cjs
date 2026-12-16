@@ -24,8 +24,10 @@ async function check(browser, width, height) {
     step(2, day), step(3, day, { ...series, series_index: 2 }),
     step(4, '2026-12-17', { ...series, series_index: 3 })
   ];
-  const writes = [], errors = [];
-  await ctx.route('**/*', route => {
+  const writes = [], errors = [], visualSamples = [];
+  let failNext = false;
+  let patchDelay = 0;
+  await ctx.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url()), f = url.pathname;
     if (url.origin !== origin) return route.abort();
     const json = obj => route.fulfill({ json: obj });
@@ -45,6 +47,11 @@ async function check(browser, width, height) {
       const s = steps.find(x => f === '/dreams/8/steps/' + x.id);
       if (!s) return route.abort();
       const body = req.postDataJSON();
+      if (patchDelay) await new Promise(resolve => setTimeout(resolve, patchDelay));
+      if (failNext) {
+        failNext = false;
+        return route.fulfill({ status: 500, json: { detail: 'synthetic failure' } });
+      }
       Object.assign(s, body);
       if (body.waived) s.completed = false;
       return json({ ok: true, step: s, report_days: [] });
@@ -53,6 +60,7 @@ async function check(browser, width, height) {
   });
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
+  page.on('dialog', dialog => dialog.dismiss());
   page.on('pageerror', e => errors.push(e.message));
   await page.clock.setFixedTime(new Date(day + 'T12:00:00+03:00'));
   await page.addInitScript(u => localStorage.setItem('savedUser', JSON.stringify(u)), user);
@@ -68,20 +76,32 @@ async function check(browser, width, height) {
     for (const next of ['done', 'waived', 'done', 'open', 'waived', 'open']) {
       const before = (await r.boundingBox()).y;
       const count = writes.length;
+      const visualStarted = await page.evaluate(() => performance.now());
       if (state === 'open') {
         await r.locator(next === 'done' ? '.step-done-btn' : '.step-waived-btn').tap();
       } else {
         await r.locator('.step-mobile-menu-toggle').tap();
         assert.deepEqual(await r.locator('.step-mobile-action span:last-child').allTextContents(),
-          [state === 'done' ? 'Увы' : 'Успех', 'Снять отметку', 'Удалить']);
+          ['Сменить на „' + (state === 'done' ? 'Увы' : 'Успех') + '“', 'Снять отметку', 'Удалить']);
         await r.locator(next === 'open' ? '.step-today-clear' : '.step-today-toggle').tap();
       }
       if (next === 'waived') await page.locator('#step-waived-skip').tap();
       await r.locator(next === 'open' ? '.step-done-btn' :
         next === 'done' ? '.step-today-toggle:has-text("Увы")' : '.step-today-toggle:has-text("Успех")')
         .waitFor({ state: 'attached' });
+      const visualMs = await page.evaluate(start => performance.now() - start, visualStarted);
+      visualSamples.push(visualMs);
+      // Playwright tap includes mobile hit-target dispatch; the prior regression
+      // was >1s. Keep a generous device-independent bound while proving the
+      // optimistic path is well below that delay.
+      assert(visualMs < 500, 'optimistic mark visual response was ' + visualMs + 'ms');
       assert.deepEqual(writes.slice(count), ['/dreams/8/steps/' + id]);
       const { completed, waived } = steps.find(x => x.id === id);
+      const expectedColor = states[next][2];
+      await page.waitForFunction(({ id, expectedColor }) => {
+        const t = document.querySelector('#steps-list [data-step-id="' + id + '"] .step-title-text');
+        return t && getComputedStyle(t).color === expectedColor;
+      }, { id, expectedColor });
       const color = await r.locator('.step-title-text').evaluate(t => getComputedStyle(t).color);
       assert.deepEqual([completed, waived, color], states[next]);
       assert.deepEqual(await r.locator('button:visible').allTextContents(), next === 'open' ? ['✓', '−', '⋮'] : ['⋮']);
@@ -89,9 +109,31 @@ async function check(browser, width, height) {
       state = next;
     }
   }
+  // Отдельно проверяем задержанный ответ: DOM меняется до завершения PATCH.
+  const delayed = row(2);
+  patchDelay = 350;
+  const delayedStarted = await page.evaluate(() => performance.now());
+  await delayed.locator('.step-done-btn').tap();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('#steps-list [data-step-id="2"]');
+    return el && el.classList.contains('step-today-marked');
+  });
+  const delayedVisualMs = await page.evaluate(start => performance.now() - start, delayedStarted);
+  visualSamples.push(delayedVisualMs);
+  assert(delayedVisualMs < 500);
+  await page.waitForTimeout(400);
+  assert.equal(steps.find(x => x.id === 2).completed, true);
+  // Ошибка сохранения возвращает исходное состояние после уже показанного
+  // оптимистичного изменения.
+  failNext = true;
+  await delayed.locator('.step-mobile-menu-toggle').tap();
+  await delayed.locator('.step-today-clear').tap();
+  await delayed.locator('.step-done-btn').waitFor({ state: 'attached' });
+  await page.waitForTimeout(50);
+  assert.equal(steps.find(x => x.id === 2).completed, true);
   assert.deepEqual(errors, []);
   await ctx.close();
-  console.log('PASS P-67', width, 'ordinary and series, six transitions each');
+  console.log('PASS P-67', width, 'ordinary and series, six transitions each; visual_ms=' + Math.min(...visualSamples).toFixed(1) + '-' + Math.max(...visualSamples).toFixed(1));
 }
 (async () => {
   const browser = await chromium.launch();

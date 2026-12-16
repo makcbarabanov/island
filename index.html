@@ -3827,7 +3827,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">592</span>
+                    <span class="app-version" aria-hidden="true">593</span>
                 </div>
             </footer>
         </div>
@@ -7544,7 +7544,9 @@
             // Запоминаем прокрутку до замены строк, включая случай у нижней границы экрана.
             var scroller = listEl.closest('.app-content');
             if (!scroller || scroller.scrollHeight <= scroller.clientHeight) scroller = document.scrollingElement;
-            var previousTop = keepPosition && filters.indexOf('current') !== -1 ? scroller.scrollTop : 0;
+            // После отметки сохраняем положение для любого фильтра, а не только
+            // «Сейчас»: исторический день не должен внезапно заменяться сегодняшним.
+            var previousTop = keepPosition ? scroller.scrollTop : 0;
             listEl.style.paddingBottom = '';
             var showDeleted = canManage && filters.indexOf('deleted') !== -1;
             if (showDeleted) {
@@ -8808,8 +8810,13 @@
             var body = { waived: true };
             if (note) body.note = note;
             function send() {
-                return patchStep(prompt.dreamId, prompt.stepId, body).then(function(data) {
-                    finishStepWaivedSuccess(prompt.dreamId, prompt.onSuccess);
+                var todayObj = prompt.lockKey ? getStepObjForModal(prompt.dreamId, prompt.stepId) : null;
+                var optimisticToday = !!(prompt.lockKey && todayObj);
+                var request = optimisticToday
+                    ? patchTodayStepOptimistic(prompt.dreamId, todayObj, body, prompt.onSuccess)
+                    : patchStep(prompt.dreamId, prompt.stepId, body);
+                return request.then(function(data) {
+                    finishStepWaivedSuccess(prompt.dreamId, optimisticToday ? null : prompt.onSuccess);
                     if (stepWaivedModal === prompt) closeStepWaivedModal();
                     maybeOfferDayPost(data.step && data.step.deadline);
                 }).catch(function() { alert('Не удалось сохранить'); });
@@ -10744,7 +10751,7 @@
             var innerExtraClass = '';
             if (!isReadOnly && canManage) {
                 if (opts.todayMarked) {
-                    mobileItems.push('<button type="button" class="step-mobile-action step-today-toggle"><span>' + (s.completed ? 'Увы' : 'Успех') + '</span></button>');
+                    mobileItems.push('<button type="button" class="step-mobile-action step-today-toggle"><span>Сменить на „' + (s.completed ? 'Увы' : 'Успех') + '“</span></button>');
                     mobileItems.push('<button type="button" class="step-mobile-action step-today-clear"><span>Снять отметку</span></button>');
                     mobileItems.push('<button type="button" class="step-mobile-action step-mobile-action-delete" data-action="delete"><span class="step-mobile-action-icon">🗑️</span><span>Удалить</span></button>');
                 } else if (opts.pastMarked && !fin) {
@@ -10883,6 +10890,43 @@
                 mobileMenu +
                 '</div>';
         }
+        /**
+         * Для сегодняшних обычных шагов сначала меняем локальное состояние,
+         * затем подтверждаем его на сервере. При ошибке возвращаем исходное
+         * состояние и перерисовываем тот же день.
+         */
+        function patchTodayStepOptimistic(dreamId, s, body, onRefresh) {
+            var row = stepsFlatCache.find(function(x) {
+                return Number(x.dream_id) === Number(dreamId) && Number(x.id) === Number(s.id);
+            });
+            var snapshot = {
+                completed: !!s.completed,
+                waived: !!s.waived,
+                rowCompleted: row ? !!row.completed : null,
+                rowWaived: row ? !!row.waived : null
+            };
+            if (body.completed !== undefined) s.completed = !!body.completed;
+            if (body.waived !== undefined) s.waived = !!body.waived;
+            if (body.waived === true) s.completed = false;
+            if (row) {
+                mergeStepRowAfterPatchOptimistic(row, body);
+                syncDreamsNestedStepFromFlatRow(dreamId, s.id, null);
+            }
+            if (onRefresh) onRefresh();
+            return patchStep(dreamId, s.id, body).catch(function(error) {
+                s.completed = snapshot.completed;
+                s.waived = snapshot.waived;
+                if (row) {
+                    row.completed = snapshot.rowCompleted;
+                    row.waived = snapshot.rowWaived;
+                    normalizeStepForUi(row);
+                    syncDreamsNestedStepFromFlatRow(dreamId, s.id, null);
+                }
+                if (onRefresh) onRefresh();
+                throw error;
+            });
+        }
+
         function wireUnifiedStepRow(el, dreamId, s, opts) {
             opts = opts || {};
             var canManage = !!opts.canManage;
@@ -10949,7 +10993,7 @@
             // Меню может остаться открытым при смене календарного дня.
             function stillToday() {
                 if (String(s.deadline || '').slice(0, 10) === stepsScheduleTodayIso()) return true;
-                opts.onTodayMark();
+                if (typeof opts.onTodayMark === 'function') opts.onTodayMark();
                 return false;
             }
             function waiveToday() {
@@ -10967,8 +11011,7 @@
                     // Обе отметки снимаются/меняются одной записью, без промежуточного статуса.
                     var body = clear ? { completed: false, waived: false } : { completed: true, waived: false };
                     runBusy(null, 'step-mark:' + s.id, function() {
-                        return patchStep(dreamId, s.id, body).then(function(data) {
-                            opts.onTodayMark();
+                        return patchTodayStepOptimistic(dreamId, s, body, opts.onTodayMark).then(function(data) {
                             if (body.completed) maybeOfferDayPost(data.step && data.step.deadline);
                         }).catch(function() { alert('Не удалось сохранить шаг'); });
                     });
@@ -10999,7 +11042,9 @@
                     }
                     if (opts.onTodayMark) {
                         return runBusy(null, 'step-mark:' + s.id, function() {
-                            return saveStepCompleted(dreamId, s.id, true).then(opts.onTodayMark).catch(function() {});
+                            return patchTodayStepOptimistic(dreamId, s, { completed: true, waived: false }, opts.onTodayMark)
+                                .then(function(data) { maybeOfferDayPost(data.step && data.step.deadline); })
+                                .catch(function() { alert('Не удалось сохранить шаг'); });
                         });
                     }
                     saveStepCompleted(dreamId, s.id, true).then(function() {
