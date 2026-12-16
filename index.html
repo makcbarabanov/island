@@ -3831,7 +3831,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">594</span>
+                    <span class="app-version" aria-hidden="true">595</span>
                 </div>
             </footer>
         </div>
@@ -8850,13 +8850,17 @@
             var body = { waived: true };
             if (note) body.note = note;
             function send() {
-                var todayObj = prompt.lockKey ? getStepObjForModal(prompt.dreamId, prompt.stepId) : null;
-                var optimisticToday = !!(prompt.lockKey && todayObj);
-                var request = optimisticToday
-                    ? patchTodayStepOptimistic(prompt.dreamId, todayObj, body, prompt.onSuccess)
+                var localObj = getStepObjForModal(prompt.dreamId, prompt.stepId);
+                var localRefresh = typeof prompt.onSuccess === 'function' ? prompt.onSuccess : null;
+                var optimisticLocal = !!(localObj && localRefresh);
+                // Закрываем комментарий и перерисовываем строку до ответа API.
+                // Полная загрузка кабинета для действия внутри списка не нужна.
+                if (optimisticLocal && stepWaivedModal === prompt) closeStepWaivedModal();
+                var request = optimisticLocal
+                    ? patchTodayStepOptimistic(prompt.dreamId, localObj, body, localRefresh)
                     : patchStep(prompt.dreamId, prompt.stepId, body);
                 return request.then(function(data) {
-                    finishStepWaivedSuccess(prompt.dreamId, optimisticToday ? null : prompt.onSuccess);
+                    if (!optimisticLocal) finishStepWaivedSuccess(prompt.dreamId, prompt.onSuccess);
                     if (stepWaivedModal === prompt) closeStepWaivedModal();
                     maybeOfferDayPost(data.step && data.step.deadline);
                 }).catch(function() { alert('Не удалось сохранить'); });

@@ -134,7 +134,16 @@ async function check(browser, width, height) {
   // кабинет заново и сохраняет положение списка.
   const pastWaived = row(8);
   await pastWaived.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
   const pastWaivedTop = await page.locator('.app-content').evaluate(el => el.scrollTop);
+  await page.evaluate(() => {
+    window.__p67Samples = [];
+    window.__p67Monitor = setInterval(() => {
+      const loading = document.getElementById('profile-loading');
+      const content = document.querySelector('.app-content');
+      window.__p67Samples.push({ loadingHidden: !loading || loading.classList.contains('hidden'), contentHidden: !content || content.classList.contains('hidden') });
+    }, 20);
+  });
   await pastWaived.locator('.step-waived-btn').tap();
   await page.locator('#step-waived-skip').tap();
   await page.waitForFunction(() => {
@@ -143,6 +152,9 @@ async function check(browser, width, height) {
   });
   assert.equal(steps.find(x => x.id === 8).waived, true);
   assert(Math.abs(await page.locator('.app-content').evaluate(el => el.scrollTop) - pastWaivedTop) <= 1);
+  const samples = await page.evaluate(() => { clearInterval(window.__p67Monitor); return window.__p67Samples || []; });
+  assert(samples.length > 0 && samples.every(s => s.loadingHidden && !s.contentHidden));
+  assert.equal(await page.locator('#profile-loading').evaluate(el => el.classList.contains('hidden')), true);
   // Отдельно проверяем задержанный ответ: DOM меняется до завершения PATCH.
   const delayed = row(2);
   patchDelay = 350;
