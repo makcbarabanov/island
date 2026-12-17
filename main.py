@@ -5045,7 +5045,7 @@ def update_dream_measure(dream_id: int, body: MeasureUpdate, user_id: int, viewe
 
 
 @app.get("/feed")
-def list_feed(request: Request, response: Response):
+def list_feed(request: Request, response: Response, before: Optional[int] = None, after: Optional[int] = None):
     """Опубликованные посты для вошедшего. Закрытые мечты не отдаются. Гость не проходит."""
     actor_id = _require_session_user(request)
     with_public_headers(response)
@@ -5053,10 +5053,16 @@ def list_feed(request: Request, response: Response):
     try:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            posts = list_visible_posts(cur, actor_id)
-            samples = list_day_finale_samples(cur, actor_id) + list_collective_samples(cur, actor_id)
+            posts, cursor = list_visible_posts(cur, actor_id, before=before, after=after, paginated=True)
+            samples = [] if (before is not None or after is not None) else (
+                list_day_finale_samples(cur, actor_id) + list_collective_samples(cur, actor_id)
+            )
             conn.commit()
-            return {"posts": samples + posts}
+            return {
+                "posts": samples + posts,
+                "next_before": cursor if after is None else None,
+                "next_after": cursor if after is not None else None,
+            }
     finally:
         _return_conn(conn)
 

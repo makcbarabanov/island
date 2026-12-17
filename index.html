@@ -3838,7 +3838,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">600</span>
+                    <span class="app-version" aria-hidden="true">601</span>
                 </div>
             </footer>
         </div>
@@ -14813,15 +14813,92 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 list.style.marginTop = extra > 0 ? extra + 'px' : '0px';
             });
         }
-        function renderIslandPosts(posts) {
+        var islandFeedBefore = null;
+        var islandFeedAfter = null;
+        var islandFeedLoading = false;
+        var islandFeedSeen = new Set();
+        var islandFeedImages = null;
+        var islandFeedScrollBound = false;
+        function setupIslandFeedImages(root, eagerCount) {
+            var host = document.getElementById('island-feed');
+            if (!host || !root) return;
+            if (!islandFeedImages) {
+                islandFeedImages = new IntersectionObserver(function(entries, observer) {
+                    entries.forEach(function(entry) {
+                        if (!entry.isIntersecting) return;
+                        restorePublicBackground(entry.target);
+                        entry.target.querySelectorAll('[data-public-style]').forEach(restorePublicBackground);
+                        entry.target.querySelectorAll('img[data-island-feed-src]').forEach(function(img) {
+                            img.src = img.dataset.islandFeedSrc;
+                            img.removeAttribute('data-island-feed-src');
+                        });
+                        observer.unobserve(entry.target);
+                    });
+                }, {root: null, rootMargin: '240px 0px', threshold: 0.01});
+            }
+            var cards = root.querySelectorAll('.feed-post');
+            cards.forEach(function(card, index) {
+                var postId = card.dataset.feedPostId || '';
+                card.querySelectorAll('img[src]').forEach(function(img) {
+                    img.loading = 'lazy';
+                    img.decoding = 'async';
+                    if (index < eagerCount) return;
+                    var src = img.getAttribute('src');
+                    if (!src || img.hasAttribute('data-island-feed-src')) return;
+                    img.dataset.islandFeedSrc = src;
+                    img.removeAttribute('src');
+                });
+                if (index >= eagerCount) {
+                    parkPublicBackground(card);
+                    card.querySelectorAll('[style]').forEach(parkPublicBackground);
+                    islandFeedImages.observe(card);
+                }
+                if (postId) card.dataset.feedPostId = postId;
+            });
+        }
+        function bindIslandFeedScroll() {
+            if (islandFeedScrollBound) return;
+            islandFeedScrollBound = true;
+            window.addEventListener('scroll', function() {
+                if (islandFeedLoading || !islandFeedBefore) return;
+                var bottom = window.scrollY + window.innerHeight;
+                if (bottom >= document.documentElement.scrollHeight - Math.max(480, window.innerHeight * 1.5)) {
+                    loadIslandFeed('before');
+                }
+            }, {passive: true});
+        }
+        function renderIslandPosts(posts, append) {
             var host = document.getElementById('island-feed');
             if (!host) return;
-            if (!posts || !posts.length) {
+            var incoming = (posts || []).filter(function(post) {
+                var key = post && post.id != null ? String(post.id) : '';
+                if (!key) return true;
+                if (islandFeedSeen.has(key)) return false;
+                islandFeedSeen.add(key);
+                return true;
+            });
+            if (!append && !incoming.length) {
                 host.innerHTML = '<p class="island-empty">Лента пока пуста. Здесь появятся «День в пути» и «Событие».</p>';
                 return;
             }
-            host.innerHTML = renderFeedCards(posts, false);
-            bindFeedCards(host, false);
+            if (!append) {
+                host.innerHTML = renderFeedCards(incoming, false);
+                host.querySelectorAll('.feed-post').forEach(function(card, index) {
+                    if (incoming[index] && incoming[index].id != null) card.dataset.feedPostId = String(incoming[index].id);
+                });
+                bindFeedCards(host, false);
+                setupIslandFeedImages(host, 2);
+            } else if (incoming.length) {
+                var page = document.createElement('div');
+                page.style.display = 'contents';
+                page.innerHTML = renderFeedCards(incoming, false);
+                page.querySelectorAll('.feed-post').forEach(function(card, index) {
+                    if (incoming[index] && incoming[index].id != null) card.dataset.feedPostId = String(incoming[index].id);
+                });
+                host.appendChild(page);
+                bindFeedCards(page, false);
+                setupIslandFeedImages(page, 0);
+            }
             if (residentFeedAnchor) {
                 var anchor = host.querySelector('[data-island-share="' + residentFeedAnchor + '"]');
                 residentFeedAnchor = null;
@@ -15056,11 +15133,18 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                 if (res.ok) loadIslandFeed();
             } catch (e) {}
         }
-        async function loadIslandFeed() {
+        async function loadIslandFeed(direction) {
             var host = document.getElementById('island-feed');
-            if (!currentUser) return;
+            if (!currentUser || (direction && islandFeedLoading)) return;
+            if (!direction) {
+                islandFeedBefore = null;
+                islandFeedAfter = null;
+                islandFeedSeen = new Set();
+                if (islandFeedImages) { islandFeedImages.disconnect(); islandFeedImages = null; }
+            }
+            islandFeedLoading = true;
             try {
-                if (!residentFeedAnchor) {
+                if (!direction && !residentFeedAnchor) {
                     var demo = await fetch(API_BASE_URL + '/feed/demo', { cache: 'no-store' });
                     if (demo.status === 401) { if (host) host.innerHTML = '<p class="island-empty">Войдите снова, чтобы открыть ленту.</p>'; return; }
                     if (demo.ok) {
@@ -15068,13 +15152,21 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
                         if (demoData && demoData.enabled) { renderDemoFeed(demoData); return; }
                     }
                 }
-                var res = await fetch(API_BASE_URL + '/feed', { cache: 'no-store' });
+                var endpoint = API_BASE_URL + '/feed';
+                if (direction === 'before' && islandFeedBefore) endpoint += '?before=' + encodeURIComponent(islandFeedBefore);
+                else if (direction === 'after' && islandFeedAfter) endpoint += '?after=' + encodeURIComponent(islandFeedAfter);
+                var res = await fetch(endpoint, { cache: 'no-store' });
                 if (res.status === 401) { if (host) host.innerHTML = '<p class="island-empty">Войдите снова, чтобы открыть ленту.</p>'; return; }
                 if (!res.ok) { if (host) host.innerHTML = '<p class="island-empty">Не удалось открыть ленту.</p>'; return; }
                 var data = await res.json();
-                renderIslandPosts(data.posts || []);
+                renderIslandPosts(data.posts || [], Boolean(direction));
+                islandFeedBefore = data.next_before || null;
+                islandFeedAfter = data.next_after || null;
+                bindIslandFeedScroll();
             } catch (e) {
-                if (host) host.innerHTML = '<p class="island-empty">Не удалось открыть ленту.</p>';
+                if (!direction && host) host.innerHTML = '<p class="island-empty">Не удалось открыть ленту.</p>';
+            } finally {
+                islandFeedLoading = false;
             }
         }
         var feedPostPhotos = Object.create(null);

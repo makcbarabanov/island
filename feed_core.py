@@ -907,23 +907,34 @@ def _live_help_snapshots(cur, user_ids: set[int]) -> dict[int, dict[str, int]]:
     }
 
 
-def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None, before=None, after=None) -> list:
+def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None, before=None, after=None, paginated=False) -> list:
     """Опубликованные посты для любого вошедшего. Закрытые мечты в ответ не попадают."""
     if not public:
         prepare_real_feed(cur)
     selection = ""
     params = ()
-    if public:
+    if public or paginated:
         if post_id is not None:
             selection = " AND f.id = %s"
             params = (post_id,)
         elif before is not None:
-            selection = " AND f.id < %s"
+            if paginated and not public:
+                selection = " AND (f.created_at, f.id) < (SELECT created_at, id FROM feed_posts WHERE id = %s)"
+            else:
+                selection = " AND f.id < %s"
             params = (before,)
         elif after is not None:
-            selection = " AND f.id > %s"
+            if paginated and not public:
+                selection = " AND (f.created_at, f.id) > (SELECT created_at, id FROM feed_posts WHERE id = %s)"
+            else:
+                selection = " AND f.id > %s"
             params = (after,)
-    ordering = (" ORDER BY f.id ASC LIMIT 40" if after is not None else " ORDER BY f.id DESC LIMIT 40") if public else " ORDER BY f.created_at DESC, f.id DESC"
+    if public:
+        ordering = " ORDER BY f.id ASC LIMIT 40" if after is not None else " ORDER BY f.id DESC LIMIT 40"
+    elif paginated:
+        ordering = " ORDER BY f.created_at DESC, f.id DESC LIMIT 40"
+    else:
+        ordering = " ORDER BY f.created_at DESC, f.id DESC"
     contact_predicate = showcase_contacts.has_contact_sql("u")
     cur.execute(
         f"""
@@ -1047,6 +1058,8 @@ def list_visible_posts(cur, viewer_id: int | None, *, public=False, post_id=None
     if public:
         if after is not None:
             posts.reverse()
+        return posts, rows[-1]["id"] if len(rows) == 40 else None
+    if paginated:
         return posts, rows[-1]["id"] if len(rows) == 40 else None
     return posts
 
