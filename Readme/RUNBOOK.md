@@ -4,6 +4,17 @@
 
 **Связанные файлы:** [docker-compose.yml](../docker-compose.yml), [docker-compose.dev.yml](../docker-compose.dev.yml), [Dockerfile](../Dockerfile). Секреты и `DB_*` — только в **`.env`** (не коммитить).
 
+## Проверенный live-контур (18.12.2026)
+
+- Production v601: commit `48b80edf201e63740794cf4f6a0a0fb20633d18c`, image `sha256:beb959ce911c6392230ff45a0cd7002a1f59f932b866e1178f4458eb9767e161`, Service Worker `island-pwa-v601`.
+- Постоянный checkout: `/home/makc/Apps/island-reactions-release-21e4cad`, ветка `fix/notifications-install-v566`.
+- Compose production: `docker-compose.yml` + `docker-compose.production-storage.yml`; контейнер `island-app-1` за Nginx.
+- Медиа mounts: `/home/makc/Apps/island/media` и `/home/makc/Apps/island/private_media`. Не переключать production на временные `island-*-release-*` каталоги и не удалять эти mounts.
+- Единственный исполняемый путь выпуска: `scripts/release_production.sh`. Он вызывает preflight, сборку, deployment, smoke и cleanup, а также пишет `df`/`docker system df` в `/home/makc/Apps/island/logs/release_disk_usage.log`.
+- Rollback-образы после v601: `island-app:rollback-1` (v601) и `island-app:rollback-2` (v600). Дамп БД и restore обязательны до изменений приложения, способ проверки — `scripts/verify_restore_tmpfs.sh`.
+
+Команды в исторических разделах ниже, где фигурируют `/home/makc/Apps/island`, `origin main` или прямой `docker compose up -d --build`, не использовать для текущего production: они сохранены как архивный контекст и заменены этим блоком.
+
 ---
 
 ## Принципы безопасного релиза
@@ -67,13 +78,7 @@ curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8001/dreams?user_id=1"
 
 Форж выкладывает согласованную задачу после своих технических проверок, без повторного вопроса. Команда **«Деплой»** запускает тот же цикл. Пока нет песочницы, доступной с телефона, мобильную приёмку Макс делает на production. Перед выкладкой известна стабильная версия и есть откат. С ноута (SSH-ключ на прод уже настроен):
 
-```bash
-# 1–2. в песочнице, после коммита
-git push origin main
-
-# 3. на проде: обновить регламент, проверить диск и сохранить три образа
-ssh makc@188.225.44.48 'cd /home/makc/Apps/island && git pull --ff-only origin main && ./scripts/release_disk_guard.sh preflight && docker compose up -d --build'
-```
+> **Исторический пример.** Для текущего production этот фрагмент не запускается: используйте `scripts/release_production.sh` из постоянного checkout, указанного в live-блоке выше.
 
 `release_disk_guard.sh preflight` блокирует новый релиз при свободном месте менее 2 GiB, предупреждает ниже 4 GiB и поддерживает метки `island-app:rollback-1` и `island-app:rollback-2`: текущий рабочий образ и два предыдущих проверенных образа. Совместимая метка `island-app:rollback` указывает на `rollback-1`. Образы других проектов не трогать.
 
@@ -107,7 +112,9 @@ Production обслуживается из одного постоянного c
 
 ---
 
-## Прод (Продагент), Docker — запасной канал
+## Прод (Продагент), Docker — исторический запасной канал
+
+> Этот раздел сохранён для разбора старых выпусков. Для v601 и следующих релизов он **не является рабочей инструкцией**: не использовать `/home/makc/Apps/island`, `origin/main`, прямой `docker compose up -d --build` или `git reset --hard`. Используйте постоянный checkout и `scripts/release_production.sh` из live-блока выше.
 
 Каталог на сервере: **`/home/makc/Apps/island`**. В команде **не** должно быть `-f docker-compose.dev.yml`.
 

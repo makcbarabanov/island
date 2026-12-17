@@ -167,11 +167,13 @@
 | `user_id`   | INT NOT NULL REFERENCES `users(id)` ON DELETE CASCADE | Кто совершил действие. |
 | `event_type`| VARCHAR(40) NOT NULL | Например: `waived`, `waived_cleared`, `comment`, `deadline_changed` (типы `completed`/`series_completed` считаются legacy и удаляются серверной политикой дневника). |
 | `message`   | TEXT NULL      | Текст для дневника / комментарий. |
-| `linked_dream_ids` | JSONB NULL | Для `event_type=journal`: id мечт (привязка «ко всей мечте»). Миграция `_sql/mig_diary_entry_links.sql`. |
-| `linked_step_ids`  | JSONB NULL | Для `event_type=journal`: id конкретных шагов. |
+| `linked_dream_ids` | JSONB NULL | Для `event_type=journal`: id мечт (привязка «ко всей мечте»). Предусмотрено миграцией `_sql/mig_diary_entry_links.sql`, но в production-схеме v601 колонка не обнаружена; миграция не считается применённой. |
+| `linked_step_ids`  | JSONB NULL | Для `event_type=journal`: id конкретных шагов. Предусмотрено той же миграцией, но в production-схеме v601 колонка не обнаружена. |
 | `created_at`| TIMESTAMPTZ NOT NULL DEFAULT NOW() | |
 
 Индексы: `idx_dreams_steps_events_user_created`, `idx_dreams_steps_events_step`.
+
+**Расхождение production v601:** код поддерживает чтение/запись этих двух полей, однако read-only проверка `information_schema` production `default_db` 18.12.2026 их не нашла. Не выполнять миграцию в рамках документального I-60; перед использованием привязок дневника требуется отдельное согласование, backup/restore и проверка совместимости.
 
 ---
 
@@ -349,7 +351,7 @@ UNIQUE(user_id, dream_id).
 
 ### 9.2. `buddy_step_daily_reports`
 
-**Назначение:** Серверный факт «отчёт за день отправлен» (📋 copy или ✈️ share в центре отчётов). Заменяет client-only `localStorage` для cross-device и digest «отчёт не отправлен». Спецификация: [buddy-alerts.md](buddy-alerts.md).
+**Назначение (проект схемы):** таблица предназначена для серверного факта «отчёт за день отправлен». В актуальном коде v601 copy/share не создают запись (`created=false`), поэтому наличие таблицы само по себе не доказывает сдачу отчёта. Спецификация: [buddy-alerts.md](buddy-alerts.md).
 
 | Колонка       | Тип            | Описание |
 |---------------|----------------|----------|

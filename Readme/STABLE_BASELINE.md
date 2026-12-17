@@ -1,5 +1,15 @@
 # Стабильная baseline (заморозка)
 
+## Live baseline production (проверено 18.12.2026)
+
+Текущий production — **v601**, кодовый commit `48b80edf201e63740794cf4f6a0a0fb20633d18c`, Docker image `sha256:beb959ce911c6392230ff45a0cd7002a1f59f932b866e1178f4458eb9767e161`. Service Worker: `island-pwa-v601`.
+
+Production обслуживается из постоянного checkout `/home/makc/Apps/island-reactions-release-21e4cad`, ветка `fix/notifications-install-v566`, контейнер `island-app-1`. Production Compose использует `docker-compose.yml` и `docker-compose.production-storage.yml`; media mounts остаются в `/home/makc/Apps/island/media` и `/home/makc/Apps/island/private_media`.
+
+Штатный выпуск и откат описаны в [RUNBOOK.md](RUNBOOK.md); единственный wrapper — `scripts/release_production.sh`. Rollback после v601: `island-app:rollback-1` (текущий v601) и `island-app:rollback-2` (v600, image `sha256:6f38928ccda6ce14c2a48116269a06a6e8d5fc2a818826826c46c744ad8070e2272`). PostgreSQL не откатывается Git-коммитом — используйте проверенный dump.
+
+Ниже находится историческая заморозка от 02.12.2026. Она сохранена для аудита и не описывает текущий сайт.
+
 ## Что обслуживает пользователей сейчас
 
 Перед выкладкой коллективного итога 2 декабря 2026 стабильная версия для отката: коммит `10ef590`, номер **453**, образ `sha256:e05bd7fabd54e93db0bb622540b5528dcfba1313552270435862b3160e6c7d9f`. Копия базы: `prod_default_db_20261202_1422_before_v456.dump`, sha256 `1c035aa0dff27a4fd2f1e41bdece6bc3266a035a32d2d418b7f79c282e80f751`. Восстановление прошло: 114 жителей, 398 мечт, 8472 шага, 4 поста. Откат образа: `docker tag island-app:rollback island-app:latest && docker compose up -d`.
@@ -40,7 +50,7 @@
 
 ## Для сравнения с продом
 
-Живой номер смотри в разделе выше. После деплоя футер на `islanddream.ru` должен совпасть с `.app-version` в том `index.html`, который реально лежит в `/home/makc/Apps/island` на сервере. Число **161** относится только к исторической заморозке таблицы.
+Для live-версии используй верхний блок этого файла и [CURRENT_STATE.md](CURRENT_STATE.md). Историческое упоминание `/home/makc/Apps/island` ниже не является production checkout: v601 обслуживается из `/home/makc/Apps/island-reactions-release-21e4cad`. Число **161** относится только к исторической заморозке таблицы.
 
 ## Git-тег (по желанию, после `git pull` на `main`)
 

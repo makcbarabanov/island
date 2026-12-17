@@ -1,5 +1,7 @@
 # ИИ-команда ОСТРОВ — справочник ролей
 
+> **Актуальная сверка 18.12.2026:** live production — v601 из постоянного checkout `/home/makc/Apps/island-reactions-release-21e4cad`, ветка `fix/notifications-install-v566`, commit `48b80edf201e63740794cf4f6a0a0fb20633d18c`. Для оперативного состояния и единого release-маршрута см. [CURRENT_STATE.md](CURRENT_STATE.md) и [RUNBOOK.md](RUNBOOK.md). Исторические пути и команды ниже не отменяют эти документы.
+
 Единый справочник «ДНК ИИ-семьи». Агент в Cursor сверяется с `.cursor/rules/identity.mdc` перед ответом. Codex в VS Code этих правил сам не подхватывает: начало работы для обоих — корневой [AGENTS.md](../AGENTS.md), затем этот файл.
 
 ## Маршрутизатор личности
@@ -56,7 +58,7 @@ bash .vscode/apply-cursor-env.sh
 **Обычный релиз.** Согласованная задача после технических проверок Форжа выкладывается без повторного разрешения. Команда «Деплой» запускает тот же путь. Пока нет песочницы с телефона, мобильную приёмку Макс делает на production.
 
 ```
-Форж (песок) → commit → git push main → SSH 188.225.44.48 → git pull --ff-only → `scripts/release_disk_guard.sh preflight` → docker compose up -d --build → smoke → `scripts/release_disk_guard.sh cleanup --smoke-ok`
+Форж (песок) → commit → push согласованной ветки → постоянный production checkout → `scripts/release_production.sh` (preflight, build, deploy, smoke, cleanup). Прямой `docker compose up -d --build` в production не используется.
 ```
 
 Правило: `.cursor/rules/island-deploy.mdc`.

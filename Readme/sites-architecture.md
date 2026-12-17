@@ -39,10 +39,10 @@
 
 ## Деплой (актуально)
 
-1. **Forge (песок):** правки в `sites/…` → commit → push `main`
-2. **Продагент:** `git pull --ff-only origin main` → `docker compose up -d --build`
+1. **Forge (песок):** правки в `sites/…` → проверки → commit → push согласованной ветки.
+2. **Production:** только постоянный checkout `/home/makc/Apps/island-reactions-release-21e4cad` и `scripts/release_production.sh` (preflight → build → smoke → cleanup). Ветка/commit и media mounts сверяются с [CURRENT_STATE.md](CURRENT_STATE.md).
 
-**Не использовать:** rsync в `/home/makc/Apps/sites/breakfast/` — legacy.
+**Не использовать:** rsync в `/home/makc/Apps/sites/breakfast/`, временные `island-*-release-*` каталоги и прямую сборку Compose — legacy/обход штатного wrapper.
 
 ## Bloom (отдельный repo)
 

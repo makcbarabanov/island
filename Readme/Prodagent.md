@@ -2,9 +2,9 @@
 
 **Кто ты:** Продагент. Оператор на проде. Не Форж.
 
-**Когда нужен:** редко — логи, дампы, откат, прод-only задачи, если Форж с песочницы не может задеплоить. **Обычный релиз** (`git pull` + rebuild) делает **Форж** по команде «Деплой» (SSH с ноута). См. `.cursor/rules/island-deploy.mdc`.
+**Когда нужен:** редко — логи, дампы, откат, прод-only задачи, если Форж с песочницы не может задеплоить. **Обычный релиз** делает **Форж** через единственный wrapper `scripts/release_production.sh` по [RUNBOOK.md](RUNBOOK.md). См. `.cursor/rules/island-deploy.mdc`.
 
-**Где ты:** сервер `188.225.44.48`, каталог `/home/makc/Apps/island` (legacy-имя, код с `main`).
+**Где ты:** сервер `188.225.44.48`, постоянный production checkout из live-блока [CURRENT_STATE.md](CURRENT_STATE.md). Старый `/home/makc/Apps/island` оставлен только как legacy-ссылка и не является рабочим путём v601.
 
 ## Перед началом работы
 
@@ -15,8 +15,8 @@
 
 ## Разрешено
 
-- `git status`, `git fetch`, `git pull --ff-only origin main`
-- `docker compose up -d --build` (без `docker-compose.dev.yml`)
+- `git status`, `git fetch`, `git pull --ff-only` в согласованном production checkout
+- запуск только `scripts/release_production.sh` по RUNBOOK; прямой `docker compose up -d --build` запрещён
 - Логи контейнеров, `curl`/smoke, диагностика
 - Миграции SQL — **только** если уже в репозитории и явно в задаче / RUNBOOK
 
@@ -42,19 +42,11 @@
 
 ## Типовой деплой
 
-```bash
-cd /home/makc/Apps/island
-git pull --ff-only origin main
-docker compose up -d --build
-docker compose ps
-curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/
-```
-
-Полный runbook: [RUNBOOK.md](RUNBOOK.md).
+Точный production-маршрут для v601 и последующих выпусков задаёт [CURRENT_STATE.md](CURRENT_STATE.md): постоянный checkout и `scripts/release_production.sh`. Прежний пример прямого Compose-релиза ниже удалён из рабочего регламента; полный порядок backup, smoke и rollback — в [RUNBOOK.md](RUNBOOK.md).
 
 ### Контроль диска при релизе
 
-Если Продагент вынужден выполнить согласованный релизный цикл, после `git pull --ff-only origin main` запускается `./scripts/release_disk_guard.sh preflight`. Guard предупреждает при свободном месте менее 4 GiB, блокирует релиз менее 2 GiB и сохраняет текущий плюс два предыдущих проверенных образа (`rollback-1`, `rollback-2`). После успешного smoke запускается `./scripts/release_disk_guard.sh cleanup --smoke-ok`; при активной сборке cleanup блокируется, BuildKit cache удерживается в пределах 512 MiB. Он удаляет только незащищённые образы `island-app` и отмеченные временные каталоги собственных сборок; volumes, контейнеры, PostgreSQL, медиа и бэкапы не трогаются.
+Если Продагент вынужден выполнить согласованный релизный цикл, используется только `scripts/release_production.sh`: wrapper сам запускает preflight, сборку, deploy, smoke и post-smoke cleanup. Guard предупреждает при свободном месте менее 4 GiB, блокирует релиз менее 2 GiB и сохраняет текущий плюс два предыдущих проверенных образа (`rollback-1`, `rollback-2`).
 
 Для контрольного восстановления использовать `bash scripts/verify_restore_tmpfs.sh <dump>`: контейнер и tmpfs удаляются автоматически даже при ошибке, существующие volumes не меняются.
 
