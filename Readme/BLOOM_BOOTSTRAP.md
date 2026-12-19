@@ -129,6 +129,12 @@ venv/bin/python3 bloom/send_digest.py --send
 марафонную перекличку. Показатели берутся read-only из PostgreSQL; закрытые
 мечты и персональные данные в текст не попадают.
 
+Секреты Bloom загружаются из `bloom/.env`. При запуске из отдельного
+production release-checkout используется существующий файл
+`/home/makc/Apps/island/bloom/.env`; файл не копируется в release и не
+коммитится. Это Telegram-конфигурация Bloom и не относится к cron
+`scripts/publish_feed_day.py`, который публикует ежедневный пост в ленте.
+
 ```cron
 59 20 * * * cd /home/makc/Apps/island && /home/makc/Apps/island/venv/bin/python3 bloom/evening_pulse.py --send >> /home/makc/Apps/island/logs/bloom_evening_pulse.log 2>&1
 ```

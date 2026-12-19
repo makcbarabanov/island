@@ -46,6 +46,12 @@ class EveningPulseTest(unittest.TestCase):
         next_day_has_reminder = any(item in next_day_text for item in INSTALL_REMINDERS)
         self.assertNotEqual(weekly_has_reminder, next_day_has_reminder)
 
+    def test_evening_pulse_uses_existing_bloom_env_loader(self):
+        import bloom.evening_pulse as pulse
+
+        self.assertEqual(pulse._load_bloom_env.__name__, "_load_bloom_env")
+        self.assertEqual(pulse._load_bloom_env.__module__, "send_digest")
+
 
 if __name__ == "__main__":
     unittest.main()

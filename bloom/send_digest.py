@@ -38,25 +38,33 @@ from marathon_digest_format import (  # noqa: E402
 from telegram_client import probe_telegram_api, send_telegram_message  # noqa: E402
 
 BLOOM_ENV = BLOOM_DIR / ".env"
+# The production release checkout is rotated, while Bloom's existing secret
+# file stays in the persistent checkout. Keep the established location as a
+# read-only fallback; no credentials are copied into the release tree.
+LEGACY_BLOOM_ENV = Path("/home/makc/Apps/island/bloom/.env")
 DIAG_LOG = ROOT / "logs" / "bloom_digest_diag.jsonl"
 
 
 def _load_bloom_env() -> None:
     _load_env()
-    if not BLOOM_ENV.exists():
-        return
-    try:
-        from dotenv import load_dotenv
+    candidates = [BLOOM_ENV]
+    if LEGACY_BLOOM_ENV != BLOOM_ENV:
+        candidates.append(LEGACY_BLOOM_ENV)
+    for env_file in candidates:
+        if not env_file.exists():
+            continue
+        try:
+            from dotenv import load_dotenv
 
-        load_dotenv(BLOOM_ENV)
-    except ImportError:
-        for line in BLOOM_ENV.read_text(encoding="utf-8", errors="replace").splitlines():
-            s = line.strip()
-            if not s or s.startswith("#") or "=" not in s:
-                continue
-            k, _, v = s.partition("=")
-            if k.strip() and k.strip() not in os.environ:
-                os.environ[k.strip()] = v.strip().strip("\"'")
+            load_dotenv(env_file)
+        except ImportError:
+            for line in env_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                s = line.strip()
+                if not s or s.startswith("#") or "=" not in s:
+                    continue
+                k, _, v = s.partition("=")
+                if k.strip() and k.strip() not in os.environ:
+                    os.environ[k.strip()] = v.strip().strip("\"'")
 
 
 def _log_diagnostics(diagnostics: dict, *, target_date: date, sent: bool) -> None:

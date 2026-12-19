@@ -21,7 +21,8 @@ BLOOM_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(BLOOM_DIR))
 
-from build_marathon_snapshot import _connect, _load_env  # noqa: E402
+from build_marathon_snapshot import _connect  # noqa: E402
+from send_digest import _load_bloom_env  # noqa: E402
 from telegram_client import send_telegram_message  # noqa: E402
 
 TZ = ZoneInfo(os.getenv("MARATHON_SNAPSHOT_TZ", "Europe/Moscow"))
@@ -328,7 +329,7 @@ def target_date_for_run(now: datetime | None = None) -> date:
 
 
 def main() -> int:
-    _load_env()
+    _load_bloom_env()
     parser = argparse.ArgumentParser(description="Bloom: вечерний пульс Острова")
     parser.add_argument("--date", help="Дата для dry-run YYYY-MM-DD")
     parser.add_argument("--dry-run", action="store_true")
