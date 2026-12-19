@@ -122,6 +122,21 @@ venv/bin/python3 bloom/send_digest.py --send
 
 ## 5. Cron
 
+### Вечерний пульс Острова (актуальный ночной запуск)
+
+Новый основной запуск Bloom — один пост о жизни социальной сети в 23:59 МСК.
+На сервере UTC это `20:59`. Он использует `bloom/evening_pulse.py`, а не
+марафонную перекличку. Показатели берутся read-only из PostgreSQL; закрытые
+мечты и персональные данные в текст не попадают.
+
+```cron
+59 20 * * * cd /home/makc/Apps/island && /home/makc/Apps/island/venv/bin/python3 bloom/evening_pulse.py --send >> /home/makc/Apps/island/logs/bloom_evening_pulse.log 2>&1
+```
+
+Перед включением проверить `--dry-run`. История марафонного `send_digest.py`
+не удаляется, но его ночные `evening/control` строки не должны оставаться
+активными одновременно с новым пульсом.
+
 Сервер: **Etc/UTC**. Ubuntu Vixie cron (`cron 3.0pl1`) **не** поддерживает `CRON_TZ` / per-user timezone:
 `TZ=` в crontab влияет только на окружение команды, **не** на момент запуска.
 Поэтому Bloom-слоты задаём в **UTC**, эквивалентных Europe/Moscow (MSK = UTC+3, без DST).
