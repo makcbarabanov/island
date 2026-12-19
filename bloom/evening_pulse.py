@@ -28,6 +28,12 @@ TZ = ZoneInfo(os.getenv("MARATHON_SNAPSHOT_TZ", "Europe/Moscow"))
 LOG_PATH = ROOT / "logs" / "bloom_evening_pulse.jsonl"
 LOCK_PATH = ROOT / "logs" / "bloom_evening_pulse.lock"
 SITE_URL = "https://islanddream.ru"
+INSTALL_REMINDERS = (
+    "Если Остров ещё не на главном экране, его можно установить как приложение 📱",
+    "Небольшой лайфхак: добавь Остров на главный экран — так он всегда рядом 🏝️",
+    "Остров удобно установить на телефон, чтобы возвращаться к мечтам одним нажатием 📱",
+    "Для тех, кто хочет быть ближе: установи Остров как приложение ❤️",
+)
 
 
 def _day_bounds(day: date) -> tuple[datetime, datetime]:
@@ -280,8 +286,12 @@ def _choose(metrics: dict, last_key: str | None, target_date: date) -> tuple[str
         candidate_key = f"{key}:{index}"
         if candidate_key != last_key or len(variants) == 1:
             text = variants[index].format(**values) + f"\n\n{SITE_URL}"
+            if target_date.toordinal() % 7 == 0:
+                text += "\n\n" + INSTALL_REMINDERS[target_date.toordinal() % len(INSTALL_REMINDERS)]
             return candidate_key, text
     text = variants[start].format(**values) + f"\n\n{SITE_URL}"
+    if target_date.toordinal() % 7 == 0:
+        text += "\n\n" + INSTALL_REMINDERS[target_date.toordinal() % len(INSTALL_REMINDERS)]
     return f"{key}:{start}", text
 
 

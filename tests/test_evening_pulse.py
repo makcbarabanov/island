@@ -37,6 +37,15 @@ class EveningPulseTest(unittest.TestCase):
         self.assertTrue(key.startswith("steps:"))
         self.assertIn("3", text)
 
+    def test_install_reminder_is_periodic_not_daily(self):
+        from bloom.evening_pulse import INSTALL_REMINDERS
+
+        _, weekly_text = _choose({}, None, datetime(2026, 12, 20).date())
+        _, next_day_text = _choose({}, None, datetime(2026, 12, 21).date())
+        weekly_has_reminder = any(item in weekly_text for item in INSTALL_REMINDERS)
+        next_day_has_reminder = any(item in next_day_text for item in INSTALL_REMINDERS)
+        self.assertNotEqual(weekly_has_reminder, next_day_has_reminder)
+
 
 if __name__ == "__main__":
     unittest.main()
