@@ -365,7 +365,12 @@ def main() -> int:
         if not token or not chat_id:
             print("TELEGRAM_BOT_TOKEN/MARATHON_CHAT_ID не настроены", file=sys.stderr)
             return 2
-        result = send_telegram_message(token, chat_id, text)
+        try:
+            result = send_telegram_message(token, chat_id, text)
+        except Exception as exc:
+            # Never print the transport command: it may contain the bot token.
+            print(f"Telegram error: {type(exc).__name__}", file=sys.stderr)
+            return 3
         if not result.get("ok"):
             print(f"Telegram error: {result}", file=sys.stderr)
             return 3
