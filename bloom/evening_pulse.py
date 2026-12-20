@@ -119,7 +119,8 @@ def collect_metrics(cur, target_date: date) -> dict:
             f"""SELECT COUNT(DISTINCT l.dream_id) FROM dreams_log l
                 JOIN dreams d ON d.id=l.dream_id
                 WHERE l.confirmed_at >= %s AND l.confirmed_at < %s
-                  AND {_public_dream_predicate(cur)}""",
+                  AND (l.source = 'owner_confirmed' OR
+                       (l.source = 'legacy' AND l.fulfilled_by_user_id = d.user_id))""",
             (start, end),
         )
         if _has_table(cur, "dream_fulfillment_helpers"):
@@ -137,7 +138,9 @@ def collect_metrics(cur, target_date: date) -> dict:
             cur,
             f"""SELECT COUNT(DISTINCT l.dream_id) FROM dreams_log l
                 JOIN dreams d ON d.id=l.dream_id
-                WHERE l.date = %s AND {_public_dream_predicate(cur)}""",
+                WHERE l.date = %s
+                  AND (l.source = 'owner_confirmed' OR
+                       (l.source = 'legacy' AND l.fulfilled_by_user_id = d.user_id))""",
             (target_date,),
         )
 

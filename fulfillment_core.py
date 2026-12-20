@@ -94,7 +94,7 @@ def lock_dream(cur, dream_id, owner_id):
 
 
 def confirmed_count(cur, dream_id):
-    cur.execute("""SELECT count(*) AS n FROM dreams_log l JOIN dreams d ON d.id=l.dream_id
+    cur.execute("""SELECT count(DISTINCT l.dream_id) AS n FROM dreams_log l JOIN dreams d ON d.id=l.dream_id
                    WHERE l.dream_id=%s AND (l.source='owner_confirmed' OR
                    (l.source='legacy' AND l.fulfilled_by_user_id=d.user_id))""", (dream_id,))
     return int(cur.fetchone()['n'])
@@ -145,6 +145,20 @@ def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, exte
             raise HTTPException(409, 'Этот запрос уже сохранён с другими данными')
         return {'fulfillment_id': old['id'], 'count': confirmed_count(cur,dream_id), 'already': True}
     dream = lock_dream(cur, dream_id, owner_id)
+    # A dream may be confirmed only once. The dream row lock above serializes
+    # concurrent requests even when clients generate different request_key
+    # values; this check must therefore happen after acquiring that lock.
+    cur.execute('''SELECT l.id
+                   FROM dreams_log l
+                   JOIN dreams d ON d.id=l.dream_id
+                   WHERE l.dream_id=%s
+                     AND (l.source='owner_confirmed' OR
+                          (l.source='legacy' AND l.fulfilled_by_user_id=d.user_id))
+                   ORDER BY l.confirmed_at NULLS FIRST, l.id
+                   LIMIT 1''', (dream_id,))
+    existing = cur.fetchone()
+    if existing:
+        return {'fulfillment_id': existing['id'], 'count': confirmed_count(cur,dream_id), 'already': True}
     if helpers:
         cur.execute('SELECT id FROM users WHERE id=ANY(%s)', (helpers,))
         if {r['id'] for r in cur.fetchall()} != set(helpers):
@@ -329,12 +343,12 @@ CONFIRMED_FULFILLMENT_EVENT = (
 
 
 def daily_count(cur, day):
-    """Число подтверждённых исполнений за московский календарный день (по событиям)."""
+    """Число уникальных мечт, подтверждённых за московский календарный день."""
     start = datetime.combine(day, time.min, MOSCOW)
     end = start + timedelta(days=1)
     cur.execute(
         f"""
-        SELECT count(*) AS n
+        SELECT count(DISTINCT l.dream_id) AS n
         FROM dreams_log l
         JOIN dreams d ON d.id = l.dream_id
         WHERE {CONFIRMED_FULFILLMENT_EVENT}
@@ -349,14 +363,14 @@ def daily_count(cur, day):
 
 
 def total_event_count(cur, day=None):
-    """Накопительное число подтверждённых исполнений по событиям (не DISTINCT).
+    """Накопительное число уникальных подтверждённых мечт.
 
     Если day задан — строго до конца этого московского дня.
     """
     if day is None:
         cur.execute(
             f"""
-            SELECT count(*) AS n
+            SELECT count(DISTINCT l.dream_id) AS n
             FROM dreams_log l
             JOIN dreams d ON d.id = l.dream_id
             WHERE {CONFIRMED_FULFILLMENT_EVENT}
@@ -366,7 +380,7 @@ def total_event_count(cur, day=None):
         end = datetime.combine(day, time.min, MOSCOW) + timedelta(days=1)
         cur.execute(
             f"""
-            SELECT count(*) AS n
+            SELECT count(DISTINCT l.dream_id) AS n
             FROM dreams_log l
             JOIN dreams d ON d.id = l.dream_id
             WHERE {CONFIRMED_FULFILLMENT_EVENT}
@@ -381,5 +395,5 @@ def total_event_count(cur, day=None):
 
 
 def total_unique_count(cur, day=None):
-    """Совместимость со старыми вызовами: то же, что total_event_count."""
+    """Совместимость со старыми вызовами: уникальный счётчик мечт."""
     return total_event_count(cur, day)

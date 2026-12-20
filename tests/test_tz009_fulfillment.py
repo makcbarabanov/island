@@ -78,10 +78,10 @@ def test_confirmation_idempotency_and_real_repeat(people):
     row=sql('SELECT date,confirmed_at,private_thanks FROM dreams_log WHERE id=%s',(first['fulfillment_id'],))
     assert row['confirmed_at'] and row['private_thanks']=='Личная благодарность'
     second=confirmation(owner,did,dict(payload,request_key=str(uuid4())))
-    assert second['count']==2
+    assert second['fulfillment_id']==first['fulfillment_id'] and second['already'] and second['count']==1
     c=main.get_db_connection()
     try:
-        with c.cursor() as q:assert core.help_totals(q,helper)=={'dreams':1,'residents':1,'cases':2}
+        with c.cursor() as q:assert core.help_totals(q,helper)=={'dreams':1,'residents':1,'cases':1}
     finally:main._return_conn(c)
     changed=dict(payload,private_thanks='Изменённый повтор')
     assert call(owner,'POST',f'/dreams/{did}/fulfillments',changed).status_code==409
@@ -92,6 +92,16 @@ def test_concurrent_same_request_one_event(people):
     with ThreadPoolExecutor(max_workers=6) as pool:
         results=list(pool.map(lambda _:confirmation(owner,did,payload),range(6)))
     assert len({r['fulfillment_id'] for r in results})==1
+
+
+def test_concurrent_different_requests_same_dream_one_event(people):
+    owner=people[0];did=dream(owner)
+    payloads=[body(request_key=str(uuid4()),publish=False) for _ in range(6)]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results=list(pool.map(lambda p:confirmation(owner,did,p),payloads))
+    assert len({r['fulfillment_id'] for r in results})==1
+    assert sum(not r.get('already') for r in results)==1
+    assert sql('SELECT count(*) AS n FROM dreams_log WHERE dream_id=%s',(did,))['n']==1
 
 
 def test_concurrent_uuid_for_different_dreams_is_conflict_not_500(people):
@@ -121,7 +131,7 @@ def test_same_dream_one_post_and_actual_execution_date(people):
     owner=people[0];did=dream(owner);payload=body();payload['fulfilled_on']=(date.today()-timedelta(days=2)).isoformat()
     one=confirmation(owner,did,payload);two=confirmation(owner,did)
     assert one['publication']['status']=='published'
-    assert two['publication']['reason']=='dream_day_limit'
+    assert two['already'] and two['fulfillment_id']==one['fulfillment_id']
     p=sql('SELECT payload,post_date FROM feed_posts WHERE id=%s',(one['publication']['post_id'],))
     assert p['payload']['fulfilled_on']==payload['fulfilled_on']
     assert p['post_date'].isoformat()!=payload['fulfilled_on']
@@ -265,9 +275,12 @@ def test_invalid_photo_is_rejected_before_fulfillment_is_created(people):
 def test_midnight_new_quota_and_confirmation_calendar(people,monkeypatch):
     owner=people[0];did=dream(owner);day=date(2026,12,15)
     monkeypatch.setattr(core,'publication_day',lambda cur:day)
-    assert confirmation(owner,did)['publication']['status']=='published'
+    first=confirmation(owner,did)
+    assert first['publication']['status']=='published'
+    second=confirmation(owner,did)
+    assert second['already'] and second['fulfillment_id']==first['fulfillment_id']
     monkeypatch.setattr(core,'publication_day',lambda cur:day+timedelta(days=1))
-    assert confirmation(owner,did)['publication']['status']=='published'
+    assert confirmation(owner,did)['already']
     sql("UPDATE dreams_log SET confirmed_at='2026-12-15 20:59:59+00' WHERE dream_id=%s",(did,))
     c=main.get_db_connection()
     try:
