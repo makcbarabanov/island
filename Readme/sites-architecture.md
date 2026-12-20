@@ -33,7 +33,10 @@
 
 ## Статистика марафона (`/stat/`)
 
-- Снимок марафона: `sites/stat/data/marathon_snapshot.json` — `scripts/build_marathon_snapshot.py` (cron ~03:05 MSK)
+- Снимок марафона: `sites/stat/data/marathon_snapshot.json` — технический артефакт
+  `scripts/build_marathon_snapshot.py` (cron ~03:05 MSK), не единственный SSOT.
+- Live API `/stat/api/snapshot.json` формируется приложением из PostgreSQL при
+  запросе; наличие JSON-файла не доказывает актуальность live-ответа.
 - **Сервер (VPS):** `sites/stat/data/server_health.json` — `scripts/build_server_health_snapshot.py` (cron ~08:00 MSK); UI → вкладка **Сервер**
 - Прототип по чату: `sites/stat/legacy/` (не SSOT)
 

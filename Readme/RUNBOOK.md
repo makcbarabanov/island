@@ -1,17 +1,17 @@
 # RUNBOOK — запуск и деплой (ОСТРОВ)
 
-Единый операционный документ: **локальная песочница** и **прод** работают через **Docker Compose**. Прод на **188.225.44.48** (islanddream.ru) — контейнер `app` за Nginx; старый `island.service` не используется.
+Единый операционный документ: **локальная песочница** и **прод** работают через **Docker Compose**. Прод на VPS **94.228.124.49** (islanddream.ru) — контейнер `app` за Nginx; старый `island.service` не используется.
 
 **Связанные файлы:** [docker-compose.yml](../docker-compose.yml), [docker-compose.dev.yml](../docker-compose.dev.yml), [Dockerfile](../Dockerfile). Секреты и `DB_*` — только в **`.env`** (не коммитить).
 
-## Проверенный live-контур (18.12.2026)
+## Проверенный live-контур (20.12.2026)
 
-- Production v601: commit `48b80edf201e63740794cf4f6a0a0fb20633d18c`, image `sha256:beb959ce911c6392230ff45a0cd7002a1f59f932b866e1178f4458eb9767e161`, Service Worker `island-pwa-v601`.
+- Production v603: commit `040c2be7292a34c78e9faf30ccd694c91263d555`, image `sha256:c1fa87e2c3eff376a3a75d12d8de60a316499b064949e86c084ade76f4cdf77b`, Service Worker `island-pwa-v603`.
 - Постоянный checkout: `/home/makc/Apps/island-reactions-release-21e4cad`, ветка `fix/notifications-install-v566`.
 - Compose production: `docker-compose.yml` + `docker-compose.production-storage.yml`; контейнер `island-app-1` за Nginx.
 - Медиа mounts: `/home/makc/Apps/island/media` и `/home/makc/Apps/island/private_media`. Не переключать production на временные `island-*-release-*` каталоги и не удалять эти mounts.
 - Единственный исполняемый путь выпуска: `scripts/release_production.sh`. Он вызывает preflight, сборку, deployment, smoke и cleanup, а также пишет `df`/`docker system df` в `/home/makc/Apps/island/logs/release_disk_usage.log`.
-- Rollback-образы после v601: `island-app:rollback-1` (v601) и `island-app:rollback-2` (v600). Дамп БД и restore обязательны до изменений приложения, способ проверки — `scripts/verify_restore_tmpfs.sh`.
+- Rollback-образы после v603: `island-app:rollback-1` (`sha256:c1fa87e2c3eff376a3a75d12d8de60a316499b064949e86c084ade76f4cdf77b`) и `island-app:rollback-2` (`sha256:691c3a84886000f5202e57d7236fb5257d0f14b092da74cfb6631a348218f558`). Дамп БД и restore обязательны до изменений приложения, способ проверки — `scripts/verify_restore_tmpfs.sh`.
 
 Команды в исторических разделах ниже, где фигурируют `/home/makc/Apps/island`, `origin main` или прямой `docker compose up -d --build`, не использовать для текущего production: они сохранены как архивный контекст и заменены этим блоком.
 

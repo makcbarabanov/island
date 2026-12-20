@@ -1,5 +1,13 @@
 # Bootstrap Bloom на проде (Продагент)
 
+> **Актуальный production (20.12.2026):** приложение работает из постоянного
+> checkout `/home/makc/Apps/island-reactions-release-21e4cad`, ветка
+> `fix/notifications-install-v566`, commit `040c2be...`, v603. Приведённые
+> ниже команды `cd /home/makc/Apps/island` и прямой `docker compose up` —
+> исторический bootstrap-процесс; для штатного выпуска используется только
+> `scripts/release_production.sh` из release checkout. Не выполняйте этот
+> раздел как инструкцию релиза без сверки с `Readme/RUNBOOK.md`.
+
 Код Bloom живёт в **`island/bloom/`** (один `git pull`). Продагент **не пишет код** — только деплой, `.env`, cron, прогон скриптов данных.
 
 **Предусловие:** Форж запушил коммит с `bloom/`, сидером и фиксом счётчика.

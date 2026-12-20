@@ -1,5 +1,12 @@
 # Bloom (внутри island)
 
+Актуальный production-снимок на 20.12.2026: v603, commit
+`040c2be7292a34c78e9faf30ccd694c91263d555`, постоянный checkout
+`/home/makc/Apps/island-reactions-release-21e4cad`. Текущий cron запускает
+`evening_pulse.py` из этого checkout в 20:59 UTC (23:59 МСК); пример ниже с
+`send_digest.py` сохранён как исторический ручной запуск и не является
+актуальным расписанием.
+
 Bloom публикует вечерний пульс социальной сети «Остров» в существующий
 Telegram-чат. Код в git; секреты в `bloom/.env` (не коммитить). Учёт выполнения
 шагов и марафонная статистика остаются в социальной сети и PostgreSQL, а не в
@@ -59,7 +66,7 @@ venv/bin/python3 bloom/evening_pulse.py --date 2026-12-18 --dry-run
 
 См. [Readme/BLOOM_BOOTSTRAP.md](../Readme/BLOOM_BOOTSTRAP.md).
 
-## Cron (пример, 23:10 MSK)
+## Исторический ручной запуск (не production-расписание)
 
 ```
 10 23 * * * cd /home/makc/Apps/island && /home/makc/Apps/island/venv/bin/python3 bloom/send_digest.py --send >> logs/bloom_digest.log 2>&1

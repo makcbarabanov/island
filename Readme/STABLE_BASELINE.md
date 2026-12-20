@@ -1,12 +1,12 @@
 # Стабильная baseline (заморозка)
 
-## Live baseline production (проверено 18.12.2026)
+## Live baseline production (проверено 20.12.2026)
 
-Текущий production — **v601**, кодовый commit `48b80edf201e63740794cf4f6a0a0fb20633d18c`, Docker image `sha256:beb959ce911c6392230ff45a0cd7002a1f59f932b866e1178f4458eb9767e161`. Service Worker: `island-pwa-v601`.
+Текущий production — **v603**, кодовый commit `040c2be7292a34c78e9faf30ccd694c91263d555`, Docker image `sha256:c1fa87e2c3eff376a3a75d12d8de60a316499b064949e86c084ade76f4cdf77b`. Service Worker: `island-pwa-v603`.
 
 Production обслуживается из постоянного checkout `/home/makc/Apps/island-reactions-release-21e4cad`, ветка `fix/notifications-install-v566`, контейнер `island-app-1`. Production Compose использует `docker-compose.yml` и `docker-compose.production-storage.yml`; media mounts остаются в `/home/makc/Apps/island/media` и `/home/makc/Apps/island/private_media`.
 
-Штатный выпуск и откат описаны в [RUNBOOK.md](RUNBOOK.md); единственный wrapper — `scripts/release_production.sh`. Rollback после v601: `island-app:rollback-1` (текущий v601) и `island-app:rollback-2` (v600, image `sha256:6f38928ccda6ce14c2a48116269a06a6e8d5fc2a818826826c46c744ad8070e2272`). PostgreSQL не откатывается Git-коммитом — используйте проверенный dump.
+Штатный выпуск и откат описаны в [RUNBOOK.md](RUNBOOK.md); единственный wrapper — `scripts/release_production.sh`. Rollback после v603: `island-app:rollback-1` (текущий image `sha256:c1fa87e2c3eff376a3a75d12d8de60a316499b064949e86c084ade76f4cdf77b`) и `island-app:rollback-2` (`sha256:691c3a84886000f5202e57d7236fb5257d0f14b092da74cfb6631a348218f558`). PostgreSQL не откатывается Git-коммитом — используйте проверенный dump.
 
 Ниже находится историческая заморозка от 02.12.2026. Она сохранена для аудита и не описывает текущий сайт.
 
@@ -18,7 +18,7 @@ Production обслуживается из постоянного checkout `/hom
 
 | | |
 |---|---|
-| Каталог | `/home/makc/Apps/island` на `188.225.44.48` |
+| Каталог | Историческая freeze-запись: `/home/makc/Apps/island` на `188.225.44.48`; текущий production — постоянный checkout `/home/makc/Apps/island-reactions-release-21e4cad` на `94.228.124.49` (см. верхний live-блок) |
 | Git на сайте | ветка `main`, коммит `a53fc6b`, версия **450**. Этот документ на сайт ещё не выкладывался |
 | Версия в HTML | **451** после выкладки общих карточек ленты |
 | Процесс | контейнер `island-app-1`, образ `island-app` |

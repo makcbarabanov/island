@@ -4,9 +4,13 @@
 
 Решения ленты здесь не дублируются. Они собраны в [feed_spec.md](feed_spec.md).
 
-## Фактическая сверка v601 (18.12.2026)
+## Фактическая сверка v603 (20.12.2026)
 
 Этот блок отделяет live-факты от исторических ADR ниже:
+
+- production: `/home/makc/Apps/island-reactions-release-21e4cad`, ветка
+  `fix/notifications-install-v566`, commit `040c2be`; `/sw.js` —
+  `island-pwa-v603`;
 
 - отчётная отметка шага и личный кабинет остаются источниками данных для пользовательских шагов; парсинг Telegram не является API ленты;
 - `/stat/api/snapshot.json` строит актуальный ответ из БД при запросе через `scripts/build_stat_snapshot.py`; старые описания ночного JSON-снимка следует читать как исторический контекст;
@@ -63,7 +67,7 @@
 | D-001 | **SSOT отчётов марафона** — ЛК (`dreams_steps`, 📋/✈️, `buddy_step_daily_reports`), не парсинг Telegram-чата |
 | D-002 | **Активный участник v1** — есть шаги с `deadline = сегодня` (Europe/Moscow) |
 | D-003 | **Stat** — `sites/stat/` в git, URL `/stat/`, снимок `data/marathon_snapshot.json`, cron `scripts/build_marathon_snapshot.py` |
-| D-004 | **Bloom** — каталог `island/bloom/` в том же git (MVP digest); runtime на **188.225.44.48**; bootstrap — [BLOOM_BOOTSTRAP.md](BLOOM_BOOTSTRAP.md). *(ранее: отдельный repo `~/Apps/bloom` — отложено)* |
+| D-004 | **Bloom** — каталог `island/bloom/` в том же git (MVP digest); исторический runtime ранее был на **188.225.44.48**; текущий production VPS — **94.228.124.49**, см. live-блок выше; bootstrap — [BLOOM_BOOTSTRAP.md](BLOOM_BOOTSTRAP.md). *(ранее: отдельный repo `~/Apps/bloom` — отложено)* |
 | D-005 | **Git** — канон `makcbarabanov/island` (бывший `studing`); архив `island_archive` |
 | D-006 | **Локальный путь** — `~/Apps/island` (не `OSTROV/web-app`, без symlink) |
 | D-007 | **Контракт** — `Readme/bloom-api.md`, `Readme/bloom-db-shared.md`; `island-bridge-contract` → архив |

@@ -77,7 +77,7 @@
 **Backend:** образ приложения `python:3.11-slim`, FastAPI, psycopg2-binary, dotenv.  
 **Frontend:** статический HTML/JS/CSS в `index.html`, Fetch API.  
 **БД:** PostgreSQL 17.12 на отдельном сервере (`DB_HOST`), не контейнер приложения; PostgreSQL — источник истины пользовательских данных.
-**Прод (веб):** **Docker Compose** (`app`), **Nginx**, TLS, домен islanddream.ru; приложение на хосте **188.225.44.48**. Проверенный live-снимок v601, checkout, image и rollback — в [CURRENT_STATE.md](CURRENT_STATE.md) и верхнем блоке [STABLE_BASELINE.md](STABLE_BASELINE.md).
+**Прод (веб):** **Docker Compose** (`app`), **Nginx**, TLS, домен islanddream.ru; VPS **94.228.124.49**. Проверенный live-снимок v603, checkout, image и rollback — в [CURRENT_STATE.md](CURRENT_STATE.md) и верхнем блоке [STABLE_BASELINE.md](STABLE_BASELINE.md). Сверка Б1–Б15 — [DOC_AUDIT_20261220.md](DOC_AUDIT_20261220.md).
 
 Пул соединений в `main.py` есть: `ThreadedConnectionPool`. Лента — [feed_spec.md](feed_spec.md).
 
@@ -92,7 +92,7 @@
 - **Forge:** локальная песочница `~/Apps/island` — разработка, документация, коммиты, локальные проверки.
 - **Продагент:** работа на production только через постоянный checkout и `scripts/release_production.sh` по [RUNBOOK.md](RUNBOOK.md); прямой `docker compose up -d --build` является историческим обходом и не используется.
 
-**Идентификация:** IP **188.225.44.48** → роль **Продагент**; локальная машина Макса с проектом `~/Apps/island` → **Forge**. Роли взаимоисключающие.
+**Идентификация:** VPS **94.228.124.49** → production-операции; постоянный production checkout `/home/makc/Apps/island-reactions-release-21e4cad`; локальная машина Макса с проектом `~/Apps/island` → Forge. Legacy-каталог `/home/makc/Apps/island` не является production-кодом. Роли взаимоисключающие.
 
 **SOP (кратко):** задача → проверка роли → разработка у Forge → свои технические проверки → `git push` и выкладка. Отдельно спрашивать разрешение на деплой согласованной задачи не нужно. Команда «Деплой» остаётся явным запуском того же цикла. Forge ставит метку `island-app:rollback`, делает `git pull`, пересборку контейнера и smoke. Продагент нужен для редкой работы только на сервере. Код на сервере вручную не правят.
 
