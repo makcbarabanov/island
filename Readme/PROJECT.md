@@ -77,7 +77,7 @@
 **Backend:** образ приложения `python:3.11-slim`, FastAPI, psycopg2-binary, dotenv.  
 **Frontend:** статический HTML/JS/CSS в `index.html`, Fetch API.  
 **БД:** PostgreSQL 17.12 на отдельном сервере (`DB_HOST`), не контейнер приложения; PostgreSQL — источник истины пользовательских данных.
-**Прод (веб):** **Docker Compose** (`app`), **Nginx**, TLS, домен islanddream.ru; VPS **94.228.124.49**. Проверенный live-снимок v603, checkout, image и rollback — в [CURRENT_STATE.md](CURRENT_STATE.md) и верхнем блоке [STABLE_BASELINE.md](STABLE_BASELINE.md). Сверка Б1–Б15 — [DOC_AUDIT_20261220.md](DOC_AUDIT_20261220.md).
+**Прод (веб):** **Docker Compose** (`app`), **Nginx**, TLS, домен islanddream.ru; VPS **94.228.124.49**. Проверенный live-снимок v604, checkout, image и rollback — в [CURRENT_STATE.md](CURRENT_STATE.md) и верхнем блоке [STABLE_BASELINE.md](STABLE_BASELINE.md). Сверка Б1–Б15 — [DOC_AUDIT_20261220.md](DOC_AUDIT_20261220.md).
 
 Пул соединений в `main.py` есть: `ThreadedConnectionPool`. Лента — [feed_spec.md](feed_spec.md).
 

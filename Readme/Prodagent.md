@@ -4,7 +4,7 @@
 
 **Когда нужен:** редко — логи, дампы, откат, прод-only задачи, если Форж с песочницы не может задеплоить. **Обычный релиз** делает **Форж** через единственный wrapper `scripts/release_production.sh` по [RUNBOOK.md](RUNBOOK.md). См. `.cursor/rules/island-deploy.mdc`.
 
-**Где ты:** VPS `94.228.124.49`, постоянный production checkout из live-блока [CURRENT_STATE.md](CURRENT_STATE.md). Старый `/home/makc/Apps/island` оставлен только как legacy-ссылка и не является рабочим путём v603.
+**Где ты:** VPS `94.228.124.49`, постоянный production checkout из live-блока [CURRENT_STATE.md](CURRENT_STATE.md). Старый `/home/makc/Apps/island` оставлен только как legacy-ссылка и не является рабочим путём v604.
 
 ## Перед началом работы
 

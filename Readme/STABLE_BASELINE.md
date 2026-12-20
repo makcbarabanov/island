@@ -1,12 +1,12 @@
 # Стабильная baseline (заморозка)
 
-## Live baseline production (проверено 20.12.2026)
+## Live baseline production (проверено 21.12.2026)
 
-Текущий production — **v603**, кодовый commit `040c2be7292a34c78e9faf30ccd694c91263d555`, Docker image `sha256:c1fa87e2c3eff376a3a75d12d8de60a316499b064949e86c084ade76f4cdf77b`. Service Worker: `island-pwa-v603`.
+Текущий production — **v604**, кодовый commit `acd84a2ce93f7b44503379a4c4961b7c4d55b463`, Docker image `sha256:7d633f3afdc3099d23e4d2b1a8003b93238852516e0b3d585461f9f27546fa68`. Service Worker: `island-pwa-v604`.
 
 Production обслуживается из постоянного checkout `/home/makc/Apps/island-reactions-release-21e4cad`, ветка `fix/notifications-install-v566`, контейнер `island-app-1`. Production Compose использует `docker-compose.yml` и `docker-compose.production-storage.yml`; media mounts остаются в `/home/makc/Apps/island/media` и `/home/makc/Apps/island/private_media`.
 
-Штатный выпуск и откат описаны в [RUNBOOK.md](RUNBOOK.md); единственный wrapper — `scripts/release_production.sh`. Rollback после v603: `island-app:rollback-1` (текущий image `sha256:c1fa87e2c3eff376a3a75d12d8de60a316499b064949e86c084ade76f4cdf77b`) и `island-app:rollback-2` (`sha256:691c3a84886000f5202e57d7236fb5257d0f14b092da74cfb6631a348218f558`). PostgreSQL не откатывается Git-коммитом — используйте проверенный dump.
+Штатный выпуск и откат описаны в [RUNBOOK.md](RUNBOOK.md); единственный wrapper — `scripts/release_production.sh`. Rollback для v604: `island-app:rollback-1` (`sha256:c1fa87e2c3eff376a3a75d12d8de60a316499b064949e86c084ade76f4cdf77b`) и `island-app:rollback-2` (`sha256:691c3a84886000f5202e57d7236fb5257d0f14b092da74cfb6631a348218f558`). PostgreSQL не откатывается Git-коммитом — используйте проверенный dump.
 
 Ниже находится историческая заморозка от 02.12.2026. Она сохранена для аудита и не описывает текущий сайт.
 

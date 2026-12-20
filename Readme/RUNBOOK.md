@@ -6,12 +6,12 @@
 
 ## Проверенный live-контур (20.12.2026)
 
-- Production v603: commit `040c2be7292a34c78e9faf30ccd694c91263d555`, image `sha256:c1fa87e2c3eff376a3a75d12d8de60a316499b064949e86c084ade76f4cdf77b`, Service Worker `island-pwa-v603`.
+- Production v604: commit `acd84a2ce93f7b44503379a4c4961b7c4d55b463`, image `sha256:7d633f3afdc3099d23e4d2b1a8003b93238852516e0b3d585461f9f27546fa68`, Service Worker `island-pwa-v604`.
 - Постоянный checkout: `/home/makc/Apps/island-reactions-release-21e4cad`, ветка `fix/notifications-install-v566`.
 - Compose production: `docker-compose.yml` + `docker-compose.production-storage.yml`; контейнер `island-app-1` за Nginx.
 - Медиа mounts: `/home/makc/Apps/island/media` и `/home/makc/Apps/island/private_media`. Не переключать production на временные `island-*-release-*` каталоги и не удалять эти mounts.
 - Единственный исполняемый путь выпуска: `scripts/release_production.sh`. Он вызывает preflight, сборку, deployment, smoke и cleanup, а также пишет `df`/`docker system df` в `/home/makc/Apps/island/logs/release_disk_usage.log`.
-- Rollback-образы после v603: `island-app:rollback-1` (`sha256:c1fa87e2c3eff376a3a75d12d8de60a316499b064949e86c084ade76f4cdf77b`) и `island-app:rollback-2` (`sha256:691c3a84886000f5202e57d7236fb5257d0f14b092da74cfb6631a348218f558`). Дамп БД и restore обязательны до изменений приложения, способ проверки — `scripts/verify_restore_tmpfs.sh`.
+- Rollback-образы после v604: `island-app:rollback-1` (`sha256:c1fa87e2c3eff376a3a75d12d8de60a316499b064949e86c084ade76f4cdf77b`) и `island-app:rollback-2` (`sha256:691c3a84886000f5202e57d7236fb5257d0f14b092da74cfb6631a348218f558`). Дамп БД и restore обязательны до изменений приложения, способ проверки — `scripts/verify_restore_tmpfs.sh`.
 
 Команды в исторических разделах ниже, где фигурируют `/home/makc/Apps/island`, `origin main` или прямой `docker compose up -d --build`, не использовать для текущего production: они сохранены как архивный контекст и заменены этим блоком.
 

@@ -8,7 +8,7 @@
 
 Читай **[Readme/RUNBOOK.md](Readme/RUNBOOK.md)** — единый пульт: песочница с `docker-compose.dev.yml`, production только через `scripts/release_production.sh`, без legacy-systemd в операционном контуре.
 
-Фактический live-снимок production и порядок чтения для нового инженера — **[Readme/CURRENT_STATE.md](Readme/CURRENT_STATE.md)**. На 20.12.2026 production проверен как v603; исторические версии в документах ниже не являются текущим состоянием.
+Фактический live-снимок production и порядок чтения для нового инженера — **[Readme/CURRENT_STATE.md](Readme/CURRENT_STATE.md)**. На 21.12.2026 production проверен как v604; исторические версии в документах ниже не являются текущим состоянием.
 
 Независимая сверка документации Б1–Б15: [Readme/DOC_AUDIT_20261220.md](Readme/DOC_AUDIT_20261220.md).
 
@@ -46,7 +46,7 @@
 | **[Readme/bloom-db-shared.md](Readme/bloom-db-shared.md)** | Общие таблицы БД и SSOT |
 | **[Readme/sites-architecture.md](Readme/sites-architecture.md)** | Подсайты `/breakfast/`, `/landing/`, `/stat/` |
 | **[Readme/STABLE_BASELINE.md](Readme/STABLE_BASELINE.md)** | Стабильная baseline, тег, счётчик версии |
-| **[Readme/CURRENT_STATE.md](Readme/CURRENT_STATE.md)** | Проверенный live-снимок production v603 и точка входа нового инженера |
+| **[Readme/CURRENT_STATE.md](Readme/CURRENT_STATE.md)** | Проверенный live-снимок production v604 и точка входа нового инженера |
 
 Дополнительно: `migrations_applied.md`, `help_flow_spec.md`, `steps-editing-rfc.md`, `delete_users.md`, `archive-special-rules.md`, `Forge.md`. Архив наследия: **[Readme/archive/](Readme/archive/)**.
 

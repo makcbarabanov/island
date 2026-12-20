@@ -2,7 +2,7 @@
 
 > **Актуальный production (20.12.2026):** приложение работает из постоянного
 > checkout `/home/makc/Apps/island-reactions-release-21e4cad`, ветка
-> `fix/notifications-install-v566`, commit `040c2be...`, v603. Приведённые
+> `fix/notifications-install-v566`, commit `acd84a2...`, v604. Приведённые
 > ниже команды `cd /home/makc/Apps/island` и прямой `docker compose up` —
 > исторический bootstrap-процесс; для штатного выпуска используется только
 > `scripts/release_production.sh` из release checkout. Не выполняйте этот

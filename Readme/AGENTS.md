@@ -1,6 +1,6 @@
 # ИИ-команда ОСТРОВ — справочник ролей
 
-> **Актуальная сверка 20.12.2026:** live production — v603 из постоянного checkout `/home/makc/Apps/island-reactions-release-21e4cad`, ветка `fix/notifications-install-v566`, commit `040c2be7292a34c78e9faf30ccd694c91263d555`. Для оперативного состояния и единого release-маршрута см. [CURRENT_STATE.md](CURRENT_STATE.md), [RUNBOOK.md](RUNBOOK.md) и [DOC_AUDIT_20261220.md](DOC_AUDIT_20261220.md). Исторические пути и команды ниже не отменяют эти документы.
+> **Актуальная сверка 21.12.2026:** live production — v604 из постоянного checkout `/home/makc/Apps/island-reactions-release-21e4cad`, ветка `fix/notifications-install-v566`, commit `acd84a2ce93f7b44503379a4c4961b7c4d55b463`. Для оперативного состояния и единого release-маршрута см. [CURRENT_STATE.md](CURRENT_STATE.md), [RUNBOOK.md](RUNBOOK.md) и [DOC_AUDIT_20261220.md](DOC_AUDIT_20261220.md). Исторические пути и команды ниже не отменяют эти документы.
 
 Единый справочник «ДНК ИИ-семьи». Агент в Cursor сверяется с `.cursor/rules/identity.mdc` перед ответом. Codex в VS Code этих правил сам не подхватывает: начало работы для обоих — корневой [AGENTS.md](../AGENTS.md), затем этот файл.
 

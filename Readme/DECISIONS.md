@@ -4,13 +4,13 @@
 
 Решения ленты здесь не дублируются. Они собраны в [feed_spec.md](feed_spec.md).
 
-## Фактическая сверка v603 (20.12.2026)
+## Фактическая сверка v604 (21.12.2026)
 
 Этот блок отделяет live-факты от исторических ADR ниже:
 
 - production: `/home/makc/Apps/island-reactions-release-21e4cad`, ветка
-  `fix/notifications-install-v566`, commit `040c2be`; `/sw.js` —
-  `island-pwa-v603`;
+  `fix/notifications-install-v566`, commit `acd84a2`; `/sw.js` —
+  `island-pwa-v604`;
 
 - отчётная отметка шага и личный кабинет остаются источниками данных для пользовательских шагов; парсинг Telegram не является API ленты;
 - `/stat/api/snapshot.json` строит актуальный ответ из БД при запросе через `scripts/build_stat_snapshot.py`; старые описания ночного JSON-снимка следует читать как исторический контекст;
