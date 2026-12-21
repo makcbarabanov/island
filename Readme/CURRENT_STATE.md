@@ -15,18 +15,18 @@
 | Параметр | Подтверждённое значение |
 |---|---|
 | Домен / хост | `https://www.islanddream.ru` / `94.228.124.49` |
-| Версия | **v604**; `/sw.js` отдаёт `island-pwa-v604` |
-| Production checkout | `/home/makc/Apps/island-reactions-release-21e4cad` |
+| Версия | **v606**; `/sw.js` отдаёт `island-pwa-v606` |
+| Production checkout | `/home/makc/Apps/island` |
 | Ветка checkout | `fix/notifications-install-v566` |
-| Кодовый commit v604 | `acd84a2ce93f7b44503379a4c4961b7c4d55b463` |
-| Production image | `sha256:7d633f3afdc3099d23e4d2b1a8003b93238852516e0b3d585461f9f27546fa68` |
+| Кодовый commit v606 | `0e95f719ec78b22253aa6d5bb018781397e1d09b` |
+| Production image | `sha256:e3d77dac4fac52af709d83481e5cc3d17be4f955a30d6b56631bab5fe9dc8691` |
 | Контейнер | `island-app-1`, Docker Compose за Nginx |
 | Compose для production | `docker-compose.yml` + `docker-compose.production-storage.yml` |
 | Release wrapper | `scripts/release_production.sh` |
 
-После v601 были выпущены v603 и v604; Bloom commits `4826cdc`, `57a65ea`, `6e78cb0`, `040c2be`, затем dedup-исправление `acd84a2`. Текущий production checkout и image подтверждены smoke 21.12.
+После v601 были выпущены v603, v604, v605 и v606. v606 — нейтральное повышение номера сборки и PWA cache namespace; функциональность, дизайн, данные и cron не менялись. Текущий production checkout и image подтверждены smoke 21.12: root/www `200`, `/feed` без сессии `401`, `/stat/` `200`.
 
-Постоянный production checkout использует код из release-каталога. Медиа подключаются отдельными mounts из `/home/makc/Apps/island/media` и `/home/makc/Apps/island/private_media`; эти каталоги нельзя заменять временным checkout или удалять при релизе.
+Постоянный production checkout использует `/home/makc/Apps/island`. Медиа подключаются отдельными mounts из `/home/makc/Apps/island/media` и `/home/makc/Apps/island/private_media`; эти каталоги нельзя заменять временным checkout или удалять при релизе.
 
 ## Архитектура
 
@@ -41,7 +41,7 @@
 
 Штатный маршрут: `git push` → production checkout `git pull --ff-only` → `scripts/release_production.sh` (preflight, build, deploy, smoke, cleanup). Прямой `docker compose up -d --build` в production запрещён. Wrapper журналирует `df` и `docker system df` в `release_disk_usage.log`.
 
-Перед изменениями, затрагивающими приложение или БД, нужен свежий `pg_dump`; восстановление проверяется `scripts/verify_restore_tmpfs.sh`. Git откатывает код, но не пользовательские данные: для БД нужен отдельный проверенный dump. Для v604 сохранены текущий образ и rollback-1 `sha256:c1fa87e2c3eff376a3a75d12d8de60a316499b064949e86c084ade76f4cdf77b`, rollback-2 `sha256:691c3a84886000f5202e57d7236fb5257d0f14b092da74cfb6631a348218f558`.
+Перед изменениями, затрагивающими приложение или БД, нужен свежий `pg_dump`; восстановление проверяется `scripts/verify_restore_tmpfs.sh`. Для v606 dump `prod_default_db_20261221_092123.dump`, SHA-256 `601aaee17cf1e621ce01a929737da740a3e10a7f658aba027bfa2c176a965d4b`; restore в tmpfs вернул `124|440|85`. Git откатывает код, но не пользовательские данные: для БД нужен отдельный проверенный dump. После v606 сохранены rollback-1 `sha256:966819fa9f3245d56dca54b825ff768a131882e862b313d38b6a0f6e30d42c2b` и rollback-2 `sha256:07229fcabcebe215f04ddc72a27665ab608a6d645b44d8f0e2c832de64371ff4`.
 
 ## Что реализовано и что не следует предполагать
 
@@ -56,7 +56,7 @@
 - В репозитории исторически отслеживаются файлы `db_backups/*.dump` (повторно проверено: 36 dump-файлов). Это противоречит правилу «данные БД не в Git» и требует отдельной согласованной процедуры ограничения доступа/очистки истории. В рамках этой сверки файлы и историю не удалялись.
 - Часть старых тестов содержит жёсткие ожидания прежних номеров версий и считается baseline; перед выпуском отличать устаревший тест от новой регрессии.
 - Статистика `/stat/`, Bloom и подсайты имеют собственные документы и источники данных; не считать их автоматически эквивалентом личной ленты или отчётов.
-- Исторический аудит Astra (15.12.2026, раздел Б1–Б15) фиксировал расхождения документации и риски приватности. Он является основанием для сверки, но не доказательством текущего состояния после v604.
+- Исторический аудит Astra (15.12.2026, раздел Б1–Б15) фиксировал расхождения документации и риски приватности. Он является основанием для сверки, но не доказательством текущего состояния после v606.
 - Специальные финансовые правила и часть библиотечной механики фактически реализованы в `main.py`; документ `rules.md` не заменяет проверку кода и профильные тесты.
 - Старый реестр реакций в исторических разделах неполон: текущая лента использует независимые группы реакций и поддержку. Не переносить историческую таблицу реакций в описание live-механики без сверки с `feed_core.py` и `assets/ui/feed-cards.js`.
 - Для buddy-отчётов текущий copy/share endpoint возвращает `created=false`; таблица `buddy_step_daily_reports` остаётся частью схемы, но подтверждённого серверного факта сдачи через этот путь нет.
