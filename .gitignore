@@ -27,6 +27,7 @@ sites/breakfast/.promo-screenshot.png
 logs/*.jsonl
 logs/app.log
 logs/app.log.*
+logs/release_disk_usage.log*
 !logs/.gitkeep
 
 # Локальное venv
