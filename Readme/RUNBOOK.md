@@ -6,8 +6,22 @@
 
 ## Проверенный live-контур (20.12.2026)
 
-- Production v604: commit `acd84a2ce93f7b44503379a4c4961b7c4d55b463`, image `sha256:7d633f3afdc3099d23e4d2b1a8003b93238852516e0b3d585461f9f27546fa68`, Service Worker `island-pwa-v604`.
-- Постоянный checkout: `/home/makc/Apps/island-reactions-release-21e4cad`, ветка `fix/notifications-install-v566`.
+### Каноническая рабочая директория
+
+Решением Макса от 21.12.2026 единственная постоянная рабочая директория проекта
+`island` на ноутбуке и production — `/home/makc/Apps/island`. На ноутбуке этот
+путь может быть symlink на `/home/makc/Data/Apps/island`. Between Us не входит в
+production-контур.
+
+Переход выполняется только после свежего dump БД, проверенного восстановления,
+архивирования `.env`, cron/Bloom, logs и manifest медиа. Нельзя перезаписывать
+`.env`, `media`, `private_media`, `logs`, backups и PostgreSQL. Старый
+release-checkout сохраняется как rollback до успешного smoke и контрольного
+периода.
+
+- Production v605: code commit `d65649fb80e794428296a80e598654f58eeb93ec`, documentation commit `69232e04d27a9515ac0cbece929c71f3d0c29268`, image `sha256:8ae212cc97ceb093cb5bb65c570b552c6dbad96277fdd9ca057120dd70632baa`, Service Worker `island-pwa-v605`.
+- Целевой постоянный checkout: `/home/makc/Apps/island`, ветка `fix/notifications-install-v566`.
+- Текущий `/home/makc/Apps/island-reactions-release-21e4cad` сохраняется как rollback до отдельного разрешения на удаление.
 - Compose production: `docker-compose.yml` + `docker-compose.production-storage.yml`; контейнер `island-app-1` за Nginx.
 - Медиа mounts: `/home/makc/Apps/island/media` и `/home/makc/Apps/island/private_media`. Не переключать production на временные `island-*-release-*` каталоги и не удалять эти mounts.
 - Единственный исполняемый путь выпуска: `scripts/release_production.sh`. Он вызывает preflight, сборку, deployment, smoke и cleanup, а также пишет `df`/`docker system df` в `/home/makc/Apps/island/logs/release_disk_usage.log`.
