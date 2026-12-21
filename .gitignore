@@ -32,6 +32,7 @@ logs/release_disk_usage.log*
 
 # Локальное venv
 .venv/
+venv/
 
 # Одноразовые экспорты чатов
 chat/ai-studio-export-*.md
