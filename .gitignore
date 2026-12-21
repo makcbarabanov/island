@@ -29,6 +29,7 @@ logs/app.log
 logs/app.log.*
 logs/release_disk_usage.log*
 logs/bloom_evening_pulse.lock
+logs/buddy_digest.log
 !logs/.gitkeep
 
 # Локальное venv
