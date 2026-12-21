@@ -4,7 +4,7 @@ set -Eeuo pipefail
 # Единственный production release path. Скрипт предполагает, что checkout уже
 # проверен и находится на согласованном commit; он не изменяет БД и не удаляет
 # рабочие каталоги.
-APP_DIR="${ISLAND_PROD_CHECKOUT:-/home/makc/Apps/island-reactions-release-21e4cad}"
+APP_DIR="${ISLAND_PROD_CHECKOUT:-/home/makc/Apps/island}"
 LOG_FILE="${ISLAND_RELEASE_DISK_LOG:-/home/makc/Apps/island/logs/release_disk_usage.log}"
 COMPOSE=(docker compose -p island -f docker-compose.yml -f docker-compose.production-storage.yml)
 BUILD_COMPOSE=(docker compose -p island-reactions-release -f docker-compose.yml -f docker-compose.production-storage.yml)
