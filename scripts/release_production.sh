@@ -51,8 +51,16 @@ docker tag island-reactions-release-app:latest island-app:latest
 "${COMPOSE[@]}" up -d --no-build app
 record_disk after_deploy
 
-curl -fsS https://www.islanddream.ru/ >/dev/null
-curl -fsS https://www.islanddream.ru/sw.js | grep -q 'island-pwa-v'
+ready=0
+for _ in $(seq 1 30); do
+    if curl -fsS https://www.islanddream.ru/ >/dev/null \
+        && curl -fsS https://www.islanddream.ru/sw.js | grep -q 'island-pwa-v'; then
+        ready=1
+        break
+    fi
+    sleep 2
+done
+(( ready == 1 )) || fail "production smoke did not become ready"
 record_disk after_smoke
 
 ./scripts/release_disk_guard.sh cleanup --smoke-ok
