@@ -206,7 +206,7 @@
         state.registered=state.helpers.length>0; state.external=state.manualHelpers.length>0||state.thanks.trim().length>0;
         if(!state.self&&!state.registered&&!state.external){err.textContent='Укажи, кто помог исполнить мечту.';return;}
         if(!state.date || state.date>today()){err.textContent='Проверь дату исполнения.';return;}
-        var payload=state.pendingPayload||{request_key:state.key,fulfilled_on:state.date,helper_ids:state.helpers,external_helpers:state.manualHelpers,private_thanks:state.thanks.trim().slice(0,300),external_help:state.external,publish:state.publish,photo_data:state.photoData||null};
+        var payload=state.pendingPayload||{request_key:state.key,fulfilled_on:state.date,helper_ids:state.helpers,external_helpers:state.manualHelpers,private_thanks:state.thanks.trim().slice(0,300),external_help:state.external,publish:state.publish,photo_data:state.photoData||null,repeat:!!state.repeat};
         state.pendingPayload=payload;if(err)err.textContent='';busy(true);
         try {
             var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/fulfillments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -239,14 +239,14 @@
         try {var r=await fetch(API_BASE_URL+'/dreams/'+state.dream.id+'/failure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});var answer=await r.json();if(!r.ok)throw Error(answer.detail||'Не удалось сохранить');busy(false);requestClose();closeEditDreamModal();await refreshAfterDreamChange();showToast('Мечта перенесена в «Увы».');}
         catch(e){if(!state)return;busy(false);overlay.querySelector('.tz009-error').textContent=e.message;}
     }
-    function open(id,mode) {
+    function open(id,mode,repeat) {
         if(state && (state.busy || state.pendingPayload)) {
             requestClose();
             return;
         }
         var d=dreamById(id);
         if(!d)return;
-        var draft={dream:d,mode:mode,key:crypto.randomUUID(),helpers:[],manualHelpers:[],self:true,registered:false,external:false,thanks:'',photoData:'',photoName:'',date:today(),publish:true,publishAvailable:true,publishHint:'',busy:false,pendingPayload:null,pendingKind:'',fulfillmentSaved:false};
+        var draft={dream:d,mode:mode,repeat:mode==='fulfilled'&&repeat===true,key:crypto.randomUUID(),helpers:[],manualHelpers:[],self:true,registered:false,external:false,thanks:'',photoData:'',photoName:'',date:today(),publish:true,publishAvailable:true,publishHint:'',busy:false,pendingPayload:null,pendingKind:'',fulfillmentSaved:false};
         state=draft;
         form();
         if(mode!=='fulfilled')return;
@@ -271,7 +271,7 @@
             var mode=target.code==='done'?'fulfilled':'failed';
             select.value=d.status_id;
             await oldEditor();
-            if(document.getElementById('modal-edit-dream').classList.contains('hidden'))open(id,mode);
+            if(document.getElementById('modal-edit-dream').classList.contains('hidden'))open(id,mode,mode==='fulfilled'&&Number(d&&d.fulfillment_count)>0);
             return;
         }
         return oldEditor();
@@ -287,7 +287,7 @@
         }).join('');
     };
     var originalSave=saveDreamStatus;
-    saveDreamStatus=async function(id,statusId,confirmIncomplete) {var target=getStatusList().find(function(x){return x.id===Number(statusId);});if(target&&['done','failed'].includes(target.code)){open(id,target.code==='done'?'fulfilled':'failed');return;}return originalSave(id,statusId,confirmIncomplete);};
+    saveDreamStatus=async function(id,statusId,confirmIncomplete) {var target=getStatusList().find(function(x){return x.id===Number(statusId);});if(target&&['done','failed'].includes(target.code)){var selected=dreamById(id)||{};open(id,target.code==='done'?'fulfilled':'failed',target.code==='done'&&Number(selected.fulfillment_count)>0);return;}return originalSave(id,statusId,confirmIncomplete);};
     openAcceptCompletionModal=function(id){open(id,'fulfilled');};
     buildStatusPickerHtml=function(id,statusId) {var d=dreamById(id)||{},list=getStatusList();var current=list.find(function(x){return x.id===statusId;})||list[0];var completed=Number(d.fulfillment_count)>0||current.code==='done';var options=(completed?list.filter(function(o){return o.code==='done';}):list.filter(function(o){return o.code!=='failed'||!completed;})).map(function(o){var label=completed?'Ещё раз':(o.code==='done'?'Сбылась':statusLabel(d,o.code));return '<button type="button" class="status-picker-option" data-status-id="'+o.id+'">'+esc(label)+'</button>';}).join('');return '<div class="status-picker tz-status" data-dream-id="'+id+'"><button type="button" class="status-picker-current" data-code="'+current.code+'" aria-label="Изменить статус мечты">'+esc(statusLabel(d,current.code))+' <span aria-hidden="true">⌄</span></button><div class="status-picker-dropdown">'+options+'</div></div>';};
     document.addEventListener('click',function(e){var picker=e.target.closest('.tz-status');if(!picker)return;e.preventDefault();e.stopImmediatePropagation();var option=e.target.closest('[data-status-id]');if(option){picker.querySelector('.status-picker-dropdown').classList.remove('open');saveDreamStatus(Number(picker.dataset.dreamId),Number(option.dataset.statusId));}else if(e.target.closest('.status-picker-current'))picker.querySelector('.status-picker-dropdown').classList.toggle('open');},true);

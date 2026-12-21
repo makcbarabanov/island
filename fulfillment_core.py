@@ -94,7 +94,8 @@ def lock_dream(cur, dream_id, owner_id):
 
 
 def confirmed_count(cur, dream_id):
-    cur.execute("""SELECT count(DISTINCT l.dream_id) AS n FROM dreams_log l JOIN dreams d ON d.id=l.dream_id
+    """Number of confirmed fulfillment events for the personal ×N counter."""
+    cur.execute("""SELECT count(*) AS n FROM dreams_log l JOIN dreams d ON d.id=l.dream_id
                    WHERE l.dream_id=%s AND (l.source='owner_confirmed' OR
                    (l.source='legacy' AND l.fulfilled_by_user_id=d.user_id))""", (dream_id,))
     return int(cur.fetchone()['n'])
@@ -116,7 +117,7 @@ def public_help_snapshot(cur, user_id):
     return {key:totals[key] for key in ('dreams','residents')}
 
 
-def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, external_helpers=None, private_thanks, publish, external_help=False):
+def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, external_helpers=None, private_thanks, publish, external_help=False, repeat=False):
     require_writes()
     require_active_schema(cur)
     if fulfilled_on > datetime.now(MOSCOW).date():
@@ -157,8 +158,10 @@ def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, exte
                    ORDER BY l.confirmed_at NULLS FIRST, l.id
                    LIMIT 1''', (dream_id,))
     existing = cur.fetchone()
-    if existing:
+    if existing and not repeat:
         return {'fulfillment_id': existing['id'], 'count': confirmed_count(cur,dream_id), 'already': True}
+    if repeat and not existing:
+        raise HTTPException(409, 'Повторное исполнение доступно только для уже исполненной мечты')
     if helpers:
         cur.execute('SELECT id FROM users WHERE id=ANY(%s)', (helpers,))
         if {r['id'] for r in cur.fetchall()} != set(helpers):

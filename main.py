@@ -5310,6 +5310,9 @@ class DreamFulfillmentBody(BaseModel):
     # Browser-only data URL. It is consumed during publication and is never
     # stored in dreams_log or retained when no post is created.
     photo_data: Optional[str] = Field(default=None, max_length=12_000_000)
+    # Explicit intent distinguishes the approved “Ещё раз” action from a
+    # retry/duplicate of the original confirmation. It is not persisted.
+    repeat: bool = False
 
 
 class DreamFailureBody(BaseModel):
@@ -5330,7 +5333,8 @@ def confirm_dream_fulfillment(dream_id: int, body: DreamFulfillmentBody, request
             result = fulfillment_core.confirm(cur, dream_id, owner_id,
                 request_key=body.request_key, fulfilled_on=body.fulfilled_on,
                 helpers=body.helper_ids, external_helpers=body.external_helpers,
-                private_thanks=body.private_thanks, publish=body.publish, external_help=body.external_help)
+                private_thanks=body.private_thanks, publish=body.publish, external_help=body.external_help,
+                repeat=body.repeat)
         conn.commit()
         # Publication failure cannot roll back the already committed event.
         result['publication'] = {'status': 'not_published', 'reason': 'declined'}

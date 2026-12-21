@@ -61,7 +61,9 @@ def dream(owner,public=True):
 
 
 def body(**kw):
-    return dict(request_key=str(uuid4()),fulfilled_on=core.datetime.now(core.MOSCOW).date().isoformat(),helper_ids=[],private_thanks='',publish=True,**kw)
+    payload=dict(request_key=str(uuid4()),fulfilled_on=core.datetime.now(core.MOSCOW).date().isoformat(),helper_ids=[],private_thanks='',publish=True)
+    payload.update(kw)
+    return payload
 
 
 def confirmation(owner,did,payload=None):
@@ -77,11 +79,13 @@ def test_confirmation_idempotency_and_real_repeat(people):
     assert sql('SELECT count(*) AS n FROM dreams_log WHERE dream_id=%s',(did,))['n']==1
     row=sql('SELECT date,confirmed_at,private_thanks FROM dreams_log WHERE id=%s',(first['fulfillment_id'],))
     assert row['confirmed_at'] and row['private_thanks']=='Личная благодарность'
-    second=confirmation(owner,did,dict(payload,request_key=str(uuid4())))
-    assert second['fulfillment_id']==first['fulfillment_id'] and second['already'] and second['count']==1
+    accidental=confirmation(owner,did,dict(payload,request_key=str(uuid4())))
+    assert accidental['fulfillment_id']==first['fulfillment_id'] and accidental['already'] and accidental['count']==1
+    second=confirmation(owner,did,dict(payload,request_key=str(uuid4()),repeat=True))
+    assert second['fulfillment_id']!=first['fulfillment_id'] and not second['already'] and second['count']==2
     c=main.get_db_connection()
     try:
-        with c.cursor() as q:assert core.help_totals(q,helper)=={'dreams':1,'residents':1,'cases':1}
+        with c.cursor() as q:assert core.help_totals(q,helper)=={'dreams':1,'residents':1,'cases':2}
     finally:main._return_conn(c)
     changed=dict(payload,private_thanks='Изменённый повтор')
     assert call(owner,'POST',f'/dreams/{did}/fulfillments',changed).status_code==409
@@ -102,6 +106,16 @@ def test_concurrent_different_requests_same_dream_one_event(people):
     assert len({r['fulfillment_id'] for r in results})==1
     assert sum(not r.get('already') for r in results)==1
     assert sql('SELECT count(*) AS n FROM dreams_log WHERE dream_id=%s',(did,))['n']==1
+
+
+def test_parallel_same_intent_repeat_one_event(people):
+    owner=people[0];did=dream(owner);first=confirmation(owner,did,body(publish=False))
+    repeat_payload=body(publish=False,repeat=True)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results=list(pool.map(lambda _:confirmation(owner,did,repeat_payload),range(6)))
+    assert len({r['fulfillment_id'] for r in results})==1
+    assert sum(not r.get('already') for r in results)==1
+    assert sql('SELECT count(*) AS n FROM dreams_log WHERE dream_id=%s',(did,))['n']==2
 
 
 def test_concurrent_uuid_for_different_dreams_is_conflict_not_500(people):
