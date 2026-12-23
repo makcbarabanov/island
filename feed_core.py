@@ -1175,6 +1175,7 @@ def unread_support_count(cur, user_id):
         ) + (
             SELECT count(*) FROM app_install_notifications n
             WHERE n.user_id = %s AND n.read_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM pwa_install_state s WHERE s.user_id = n.user_id)
         ) AS count
     """, (user_id, user_id, user_id))
     return cur.fetchone()["count"]
