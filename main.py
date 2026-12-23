@@ -15,6 +15,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from random import choice
 import re
+from io import BytesIO
 from threading import Lock
 from urllib.parse import urlparse
 import psycopg2
@@ -2331,7 +2332,7 @@ def landing_stats():
 
 
 # --- Эндпоинт: ЗАГРУЗКА АВАТАРА ---
-AVATAR_EXTENSIONS = frozenset((".jpg", ".jpeg", ".png", ".webp", ".gif"))
+AVATAR_EXTENSIONS = frozenset((".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif"))
 AVATAR_MAX_BYTES = 20 * 1024 * 1024  # 20 МБ
 
 @app.post("/avatar")
@@ -2360,6 +2361,24 @@ def upload_avatar(
             status_code=400,
             detail=f"Файл не более {max_mb} МБ. Получено: {size_mb} МБ.",
         )
+    # iPhone may provide HEIC/HEIF. Convert it server-side so the resident
+    # does not need to change camera settings or pre-convert the photo.
+    if ext in (".heic", ".heif"):
+        try:
+            from PIL import Image, ImageOps
+            from pillow_heif import register_heif_opener
+            register_heif_opener()
+            with Image.open(BytesIO(content)) as source:
+                image = ImageOps.exif_transpose(source).convert("RGB")
+                image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+                converted = BytesIO()
+                image.save(converted, "JPEG", quality=88, optimize=True)
+                content = converted.getvalue()
+            ext = ".jpg"
+        except ImportError:
+            raise HTTPException(status_code=415, detail="HEIC пока недоступен на сервере. Выберите JPEG или PNG.")
+        except Exception:
+            raise HTTPException(status_code=400, detail="Не удалось преобразовать HEIC/HEIF. Выберите другую фотографию.")
     # Сохраняем как avatars/{user_id}.{ext}
     safe_ext = ".jpg" if ext == ".jpeg" else ext
     filename = f"{user_id}{safe_ext}"
