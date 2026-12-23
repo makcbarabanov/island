@@ -3838,7 +3838,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">606</span>
+                    <span class="app-version" aria-hidden="true">607</span>
                 </div>
             </footer>
         </div>
@@ -5988,6 +5988,15 @@
             return card;
         }
         var supportListRevision = 0;
+        var pwaInstallStateSent = false;
+        function reportPwaInstalled() {
+            if (!currentUser || !currentUser.id || pwaInstallStateSent) return;
+            pwaInstallStateSent = true;
+            var ua = navigator.userAgent || '';
+            var platform = /iPhone|iPad|iPod/i.test(ua) ? 'ios' : (/Android/i.test(ua) ? 'android' : 'other');
+            fetch('/pwa/install-state', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({source: 'automatic', platform: platform})})
+                .catch(function() { pwaInstallStateSent = false; });
+        }
         async function acknowledgeShownSupport(ids, favorites, installIds, user, revision) {
             if (revision !== supportListRevision || !currentUser || currentUser.id !== user ||
                 document.hidden || document.getElementById('notifications-block').classList.contains('hidden')) return;
@@ -6247,7 +6256,9 @@
         function loadNotifications() {
             if (!currentUser || !currentUser.id) return;
             var user = currentUser.id, revision = ++supportListRevision;
-            var pwaMode = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? '&pwa=1' : '';
+            var isPwa = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+            if (isPwa) reportPwaInstalled();
+            var pwaMode = isPwa ? '&pwa=1' : '';
             fetch(API_BASE_URL + '/dreams/notifications?user_id=' + user + pwaMode, { cache: 'no-store' })
                 .then(function(r) { if (!r.ok) throw new Error('notifications unavailable'); return r.json(); })
                 .then(function(data) {
@@ -6290,11 +6301,20 @@
                             var installButton = document.createElement('button');
                             installButton.type = 'button';
                             installButton.className = 'install-notice__button';
-                            installButton.textContent = 'Установить приложение';
+                            installButton.textContent = 'Установить';
                             installButton.addEventListener('click', function() { openInstallFromNotification(); });
+                            var alreadyButton = document.createElement('button');
+                            alreadyButton.type = 'button';
+                            alreadyButton.className = 'install-notice__button';
+                            alreadyButton.textContent = 'Уже есть приложение';
+                            alreadyButton.addEventListener('click', function() {
+                                fetch('/pwa/install-state', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({source: 'manual'})})
+                                    .then(function() { loadNotifications(); syncHeaderBellDot(); });
+                            });
                             installCopy.appendChild(installTitle);
                             installCopy.appendChild(installText);
                             installCopy.appendChild(installButton);
+                            installCopy.appendChild(alreadyButton);
                             installCard.appendChild(installCopy);
                             list.appendChild(installCard);
                             return;

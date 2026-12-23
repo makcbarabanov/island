@@ -4435,6 +4435,39 @@ def retired_showcase_help(dream_id: int):
     raise HTTPException(410, "Ведутся технические работы. Скоро эта функция будет доступна")
 
 
+class PwaInstallStateBody(BaseModel):
+    source: Literal["automatic", "manual"] = "automatic"
+    platform: Optional[str] = None
+
+
+@app.post("/pwa/install-state")
+def record_pwa_install_state(body: PwaInstallStateBody, request: Request):
+    user_id = _require_session_user(request)
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO pwa_install_state (user_id, source, platform)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (user_id) DO UPDATE SET
+                    source = CASE WHEN pwa_install_state.source = 'automatic'
+                                  AND EXCLUDED.source = 'manual'
+                                  THEN 'manual' ELSE pwa_install_state.source END,
+                    platform = COALESCE(EXCLUDED.platform, pwa_install_state.platform),
+                    updated_at = NOW()
+                RETURNING user_id, source
+                """,
+                (user_id, body.source, (body.platform or "")[:32] or None),
+            )
+            row = cur.fetchone()
+        return {"ok": True, "user_id": row[0], "source": row[1]}
+    finally:
+        if conn:
+            _return_conn(conn)
+
+
 @app.get("/dreams/notifications")
 def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
     """Уведомления владельца мечты для колокольчика."""
@@ -4537,6 +4570,8 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
             cur.execute("SELECT id, created_at, read_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC LIMIT 1", (user_id,))
             latest_row = cur.fetchone()
             latest_install = latest_row["created_at"] if latest_row else None
+            cur.execute("SELECT 1 FROM pwa_install_state WHERE user_id = %s", (user_id,))
+            installed_state = cur.fetchone() is not None
             newer_count = 0
             for item in countable:
                 try:
@@ -4546,23 +4581,24 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
                 if latest_install is None or (item_at is not None and item_at > latest_install):
                     newer_count += 1
             day_elapsed = latest_install is None or (datetime.now(timezone.utc) - latest_install >= timedelta(days=1))
-            if not pwa and countable and (latest_install is None or (day_elapsed and newer_count >= 3)):
+            if not pwa and not installed_state and (latest_install is None or (day_elapsed and newer_count >= 3)):
                 cur.execute("INSERT INTO app_install_notifications (user_id) VALUES (%s) RETURNING id, created_at", (user_id,))
                 created = cur.fetchone()
                 conn.commit()
             # Служебные уведомления должны быть видимы и в обычном браузере, и в PWA.
             # Режим pwa влияет только на создание нового напоминания выше.
-            cur.execute("SELECT id, created_at, read_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC", (user_id,))
-            for row in cur.fetchall():
-                at_val = row["created_at"]
-                out.append({
-                    "type": "install_app",
-                    "id": row["id"],
-                    "subject_name": "Островёнок Тим",
-                    "message": "Установи приложение Острова — так заходить на Остров будет удобнее и быстрее.",
-                    "unread": row["read_at"] is None,
-                    "_at": at_val.isoformat() if at_val and hasattr(at_val, "isoformat") else str(at_val or ""),
-                })
+            if not installed_state:
+                cur.execute("SELECT id, created_at, read_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC", (user_id,))
+                for row in cur.fetchall():
+                    at_val = row["created_at"]
+                    out.append({
+                        "type": "install_app",
+                        "id": row["id"],
+                        "subject_name": "Островёнок Тим",
+                        "message": "Дорогой друг, если ты до сих пор входишь через браузер, то поставь наше приложение, в нём удобнее.",
+                        "unread": row["read_at"] is None,
+                        "_at": at_val.isoformat() if at_val and hasattr(at_val, "isoformat") else str(at_val or ""),
+                    })
             visible = [item for item in out if bell_keeps(item.get("type"))]
             visible.sort(key=lambda x: x.get("_at") or "", reverse=True)
             with conn:
