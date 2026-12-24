@@ -93,6 +93,27 @@ def lock_dream(cur, dream_id, owner_id):
     return dream
 
 
+def cancel_open_steps_after_fulfillment(cur, dream_id, cutoff):
+    """Soft-cancel only today's and future unmarked steps.
+
+    Historical rows and already marked rows remain intact.  The returned IDs
+    are recorded in dream_status_events so the operation is auditable and can
+    be reversed by a separately approved data operation if needed.
+    """
+    cur.execute(
+        """UPDATE dreams_steps
+           SET deleted = true
+           WHERE dream_id = %s
+             AND deadline >= %s
+             AND NOT COALESCE(completed, false)
+             AND NOT COALESCE(waived, false)
+             AND NOT COALESCE(deleted, false)
+           RETURNING id""",
+        (dream_id, cutoff),
+    )
+    return [int(row["id"]) for row in cur.fetchall()]
+
+
 def confirmed_count(cur, dream_id):
     """Number of confirmed fulfillment events for the personal ×N counter."""
     cur.execute("""SELECT count(*) AS n FROM dreams_log l JOIN dreams d ON d.id=l.dream_id
@@ -176,7 +197,29 @@ def confirm(cur, dream_id, owner_id, *, request_key, fulfilled_on, helpers, exte
     cur.execute("SELECT id FROM dreams_statuses WHERE code='done'")
     done = cur.fetchone()['id']
     cur.execute('UPDATE dreams SET status_id=%s,updated_at=clock_timestamp() WHERE id=%s', (done,dream_id))
-    return {'fulfillment_id': event_id, 'count': confirmed_count(cur,dream_id), 'already': False}
+    cancelled_step_ids = cancel_open_steps_after_fulfillment(
+        cur, dream_id, datetime.now(MOSCOW).date()
+    )
+    if cancelled_step_ids:
+        cur.execute(
+            '''INSERT INTO dream_status_events(
+                   dream_id,user_id,previous_status,next_status,comment,cancelled_step_ids
+               ) VALUES(%s,%s,%s,%s,%s,%s)''',
+            (
+                dream_id,
+                owner_id,
+                dream.get('status_id'),
+                done,
+                'Будущие шаги отменены при подтверждении исполнения мечты',
+                cancelled_step_ids,
+            ),
+        )
+    return {
+        'fulfillment_id': event_id,
+        'count': confirmed_count(cur,dream_id),
+        'already': False,
+        'cancelled_steps': len(cancelled_step_ids),
+    }
 
 
 def snapshot_photo(cur, post_id, dream_id, stored_path):

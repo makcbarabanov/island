@@ -91,6 +91,35 @@ def test_confirmation_idempotency_and_real_repeat(people):
     assert call(owner,'POST',f'/dreams/{did}/fulfillments',changed).status_code==409
 
 
+def test_fulfillment_cancels_only_today_and_future_open_steps(people):
+    owner = people[0]
+    did = dream(owner)
+    today = datetime.now(core.MOSCOW).date()
+    past_done = sql("INSERT INTO dreams_steps(dream_id,title,deadline,completed) VALUES(%s,'past done',%s,true) RETURNING id", (did, today - timedelta(days=1),))['id']
+    past_open = sql("INSERT INTO dreams_steps(dream_id,title,deadline) VALUES(%s,'past open',%s) RETURNING id", (did, today - timedelta(days=1),))['id']
+    today_open = sql("INSERT INTO dreams_steps(dream_id,title,deadline) VALUES(%s,'today open',%s) RETURNING id", (did, today))['id']
+    future_open = sql("INSERT INTO dreams_steps(dream_id,title,deadline) VALUES(%s,'future open',%s) RETURNING id", (did, today + timedelta(days=1),))['id']
+    result = confirmation(owner, did, body(publish=False))
+    assert result['cancelled_steps'] == 2
+    assert sql('SELECT completed,deleted FROM dreams_steps WHERE id=%s', (past_done,)) == {'completed': True, 'deleted': False}
+    assert sql('SELECT completed,deleted FROM dreams_steps WHERE id=%s', (past_open,)) == {'completed': False, 'deleted': False}
+    assert sql('SELECT completed,deleted FROM dreams_steps WHERE id=%s', (today_open,)) == {'completed': False, 'deleted': True}
+    assert sql('SELECT completed,deleted FROM dreams_steps WHERE id=%s', (future_open,)) == {'completed': False, 'deleted': True}
+    event = sql('SELECT cancelled_step_ids FROM dream_status_events WHERE dream_id=%s ORDER BY id DESC LIMIT 1', (did,))
+    assert set(event['cancelled_step_ids']) == {today_open, future_open}
+
+
+def test_repeat_cancels_only_new_today_and_future_steps(people):
+    owner = people[0]
+    did = dream(owner)
+    first = confirmation(owner, did, body(publish=False))
+    today = datetime.now(core.MOSCOW).date()
+    new_step = sql("INSERT INTO dreams_steps(dream_id,title,deadline) VALUES(%s,'repeat future',%s) RETURNING id", (did, today + timedelta(days=2),))['id']
+    second = confirmation(owner, did, body(publish=False, repeat=True))
+    assert second['cancelled_steps'] == 1 and second['fulfillment_id'] != first['fulfillment_id']
+    assert sql('SELECT deleted FROM dreams_steps WHERE id=%s', (new_step,))['deleted']
+
+
 def test_concurrent_same_request_one_event(people):
     owner=people[0];did=dream(owner);payload=body();payload['publish']=False
     with ThreadPoolExecutor(max_workers=6) as pool:
