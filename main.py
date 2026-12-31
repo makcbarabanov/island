@@ -4622,6 +4622,7 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0, insta
             latest_install = latest_row["created_at"] if latest_row else None
             cur.execute("SELECT 1 FROM pwa_install_state WHERE user_id = %s", (user_id,))
             installed_state = cur.fetchone() is not None
+            legacy_installed = installed_state and not iid
             newer_count = 0
             for item in countable:
                 try:
@@ -4631,7 +4632,7 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0, insta
                 if latest_install is None or (item_at is not None and item_at > latest_install):
                     newer_count += 1
             day_elapsed = latest_install is None or (datetime.now(timezone.utc) - latest_install >= timedelta(days=1))
-            if not pwa and not installed_state and not device_installed and countable and (latest_install is None or (day_elapsed and newer_count >= 3)):
+            if not pwa and not legacy_installed and not device_installed and countable and (latest_install is None or (day_elapsed and newer_count >= 3)):
                 cur.execute("INSERT INTO app_install_notifications (user_id, installation_id) VALUES (%s, %s) RETURNING id, created_at", (user_id, iid))
                 created = cur.fetchone()
                 conn.commit()
@@ -4642,7 +4643,7 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0, insta
             if iid:
                 install_sql += " AND (installation_id IS NULL OR installation_id = %s)"
                 install_params.append(iid)
-            if installed_state or device_installed:
+            if legacy_installed or device_installed:
                 install_rows = []
             else:
                 install_sql += " ORDER BY created_at DESC"

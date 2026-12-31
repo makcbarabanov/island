@@ -1168,6 +1168,8 @@ def unread_support_count(cur, user_id, installation_id=None):
     if installation_id:
         install_clause += " AND (n.installation_id IS NULL OR n.installation_id = %s)"
         params.append(str(installation_id))
+    else:
+        install_clause += " AND NOT EXISTS (SELECT 1 FROM pwa_install_state s WHERE s.user_id = n.user_id)"
     cur.execute(f"""
         SELECT (
             SELECT count(*) FROM feed_reactions r JOIN feed_posts f ON f.id = r.post_id
