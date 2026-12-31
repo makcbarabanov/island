@@ -28,7 +28,7 @@
   }
   function close(el) { if (el) el.remove(); shown = false; }
   function action(code, name, payload) {
-    return api('/tim/advice/action', { method: 'POST', body: JSON.stringify({ action_id: (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now())), advice_code: code, action: name, installation_id: installationId(), payload: payload || {} }) });
+    return api('/api/tim/advice/action', { method: 'POST', body: JSON.stringify({ action_id: (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now())), advice_code: code, action: name, installation_id: installationId(), payload: payload || {} }) });
   }
   function render(item) {
     if (!item || shown) return;
@@ -53,7 +53,7 @@
     });
     el.querySelector('.tim-advice-close').addEventListener('click', function () { close(el); });
     document.body.appendChild(el);
-    api('/tim/advice/claim', { method: 'POST', body: JSON.stringify({ action_id: (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now())), advice_code: item.code, installation_id: installationId(), action: 'claim' }) }).then(function (r) { if (r.ok) return api('/tim/advice/shown', { method: 'POST', body: JSON.stringify({ action_id: (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now())), advice_code: item.code, installation_id: installationId(), action: 'shown' }) }); }).catch(function () {});
+    api('/api/tim/advice/claim', { method: 'POST', body: JSON.stringify({ action_id: (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now())), advice_code: item.code, installation_id: installationId(), action: 'claim' }) }).then(function (r) { if (r.ok) return api('/api/tim/advice/shown', { method: 'POST', body: JSON.stringify({ action_id: (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now())), advice_code: item.code, installation_id: installationId(), action: 'shown' }) }); }).catch(function () {});
   }
   function load() {
     if (loaded) return;
@@ -62,7 +62,7 @@
     if (!saved || !saved.id) return;
     loaded = true;
     recordInstall();
-    api('/tim/advice/state?installation_id=' + encodeURIComponent(installationId() || '')).then(function (r) { return r.ok ? r.json() : null; }).then(function (state) { if (state && state.auto_enabled && state.top) render(state.top); }).catch(function () {});
+    api('/api/tim/advice/state?installation_id=' + encodeURIComponent(installationId() || '')).then(function (r) { return r.ok ? r.json() : null; }).then(function (state) { if (state && state.auto_enabled && state.top) render(state.top); }).catch(function () {});
   }
   var style = document.createElement('style'); style.textContent = '.tim-advice-overlay{position:fixed;inset:0;background:rgba(0,0,0,.28);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px}.tim-advice-card{max-width:420px;width:100%;background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.25);position:relative;overflow:hidden}.tim-advice-close{position:absolute;right:8px;top:4px;border:0;background:transparent;font-size:28px;color:#777;z-index:2}.tim-advice-tim{display:block;width:100%;max-height:170px;object-fit:contain;background:#fff4dc}.tim-advice-body{padding:16px;text-align:center}.tim-advice-body h3{margin:0 0 8px;color:#244c3c}.tim-advice-body p{margin:0 0 14px;color:#4b5563}.tim-advice-buttons{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.tim-advice-buttons button{border:0;border-radius:10px;padding:10px 14px;background:#0c9cb5;color:#fff;font-weight:600}.tim-advice-buttons button+button{background:#eef2f2;color:#31504b}'; document.head.appendChild(style);
   window.timAdviceLoad = load;

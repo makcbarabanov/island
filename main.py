@@ -4694,7 +4694,7 @@ def register_pwa_install_device(body: PwaInstallDeviceBody, request: Request):
         _return_conn(conn)
 
 
-@app.get("/tim/advice/state")
+@app.get("/api/tim/advice/state")
 def get_tim_advice_state(request: Request, installation_id: Optional[UUID] = None):
     user_id = _require_session_user(request)
     conn = get_db_connection()
@@ -4707,7 +4707,7 @@ def get_tim_advice_state(request: Request, installation_id: Optional[UUID] = Non
         _return_conn(conn)
 
 
-@app.post("/tim/advice/action")
+@app.post("/api/tim/advice/action")
 def tim_advice_action(body: TimAdviceActionBody, request: Request):
     user_id = _require_session_user(request)
     conn = get_db_connection()
@@ -4725,7 +4725,7 @@ def tim_advice_action(body: TimAdviceActionBody, request: Request):
         _return_conn(conn)
 
 
-@app.post("/tim/advice/claim")
+@app.post("/api/tim/advice/claim")
 def tim_advice_claim(body: TimAdviceActionBody, request: Request):
     user_id = _require_session_user(request)
     conn = get_db_connection()
@@ -4738,7 +4738,7 @@ def tim_advice_claim(body: TimAdviceActionBody, request: Request):
         _return_conn(conn)
 
 
-@app.post("/tim/advice/shown")
+@app.post("/api/tim/advice/shown")
 def tim_advice_shown(body: TimAdviceActionBody, request: Request):
     user_id = _require_session_user(request)
     conn = get_db_connection()
@@ -4751,7 +4751,7 @@ def tim_advice_shown(body: TimAdviceActionBody, request: Request):
         _return_conn(conn)
 
 
-@app.post("/tim/system-news/{news_id}/read")
+@app.post("/api/tim/system-news/{news_id}/read")
 def mark_tim_system_news_read(news_id: int, request: Request):
     user_id = _require_session_user(request)
     conn = get_db_connection()

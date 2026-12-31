@@ -169,7 +169,9 @@ def _active_order(details: dict[str, dict], row: Optional[dict], device: Optiona
             if age < timedelta(days=1) or (len(order) == 1 and age < timedelta(days=3)):
                 continue
         st = state["states"].get(code) or {}
-        if st.get("defer_until") and str(st["defer_until"]) > today.isoformat():
+        # Install advice is device-scoped; defer on one device must not
+        # suppress the invitation on another device of the same account.
+        if code != "install_app" and st.get("defer_until") and str(st["defer_until"]) > today.isoformat():
             continue
         filtered.append(code)
     return filtered
