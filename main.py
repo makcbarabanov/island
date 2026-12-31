@@ -69,6 +69,7 @@ from feed_demo_data import REACTIONS as DEMO_REACTIONS
 from support_phrases import FAVORITE_JUBILEE_PHRASES
 import fulfillment_core
 import resident_profile
+import tim_advice_core
 from uuid import UUID
 from resident_activity import (
     ensure_resident_activity,
@@ -635,6 +636,21 @@ class UserUpdate(BaseModel):
     phone: Optional[str] = None
     city: Optional[str] = None
     password: Optional[str] = None
+
+
+class PwaInstallDeviceBody(BaseModel):
+    installation_id: UUID
+    source: Literal["automatic", "manual"] = "automatic"
+    platform: Optional[str] = None
+    browser_context: Optional[str] = None
+
+
+class TimAdviceActionBody(BaseModel):
+    action_id: UUID
+    advice_code: str = Field(min_length=1, max_length=120)
+    action: str = Field(min_length=1, max_length=40)
+    installation_id: Optional[UUID] = None
+    payload: dict = Field(default_factory=dict)
 
 class DreamCreate(BaseModel):
     user_id: int
@@ -4488,7 +4504,7 @@ def record_pwa_install_state(body: PwaInstallStateBody, request: Request):
 
 
 @app.get("/dreams/notifications")
-def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
+def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0, installation_id: Optional[UUID] = None):
     """Уведомления владельца мечты для колокольчика."""
     _require_session_user(request, user_id)
     conn = None
@@ -4586,7 +4602,22 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
             countable = [item for item in out if item.get("type") not in hidden_for_count
                          and item.get("type") != "install_app"
                          and bell_keeps(item.get("type"))]
-            cur.execute("SELECT id, created_at, read_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC LIMIT 1", (user_id,))
+            iid = str(installation_id) if installation_id else None
+            device_installed = False
+            if iid:
+                try:
+                    cur.execute("SELECT installed_at FROM pwa_install_devices WHERE user_id=%s AND installation_id=%s", (user_id, iid))
+                    device_row = cur.fetchone()
+                    device_installed = bool(device_row and device_row.get("installed_at"))
+                except psycopg2.ProgrammingError:
+                    conn.rollback()
+            latest_sql = "SELECT id, created_at, read_at FROM app_install_notifications WHERE user_id = %s"
+            latest_params = [user_id]
+            if iid:
+                latest_sql += " AND (installation_id IS NULL OR installation_id = %s)"
+                latest_params.append(iid)
+            latest_sql += " ORDER BY created_at DESC LIMIT 1"
+            cur.execute(latest_sql, tuple(latest_params))
             latest_row = cur.fetchone()
             latest_install = latest_row["created_at"] if latest_row else None
             cur.execute("SELECT 1 FROM pwa_install_state WHERE user_id = %s", (user_id,))
@@ -4600,24 +4631,33 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
                 if latest_install is None or (item_at is not None and item_at > latest_install):
                     newer_count += 1
             day_elapsed = latest_install is None or (datetime.now(timezone.utc) - latest_install >= timedelta(days=1))
-            if not pwa and not installed_state and (latest_install is None or (day_elapsed and newer_count >= 3)):
-                cur.execute("INSERT INTO app_install_notifications (user_id) VALUES (%s) RETURNING id, created_at", (user_id,))
+            if not pwa and not installed_state and not device_installed and countable and (latest_install is None or (day_elapsed and newer_count >= 3)):
+                cur.execute("INSERT INTO app_install_notifications (user_id, installation_id) VALUES (%s, %s) RETURNING id, created_at", (user_id, iid))
                 created = cur.fetchone()
                 conn.commit()
             # Служебные уведомления должны быть видимы и в обычном браузере, и в PWA.
             # Режим pwa влияет только на создание нового напоминания выше.
-            if not installed_state:
-                cur.execute("SELECT id, created_at, read_at FROM app_install_notifications WHERE user_id = %s ORDER BY created_at DESC", (user_id,))
-                for row in cur.fetchall():
-                    at_val = row["created_at"]
-                    out.append({
-                        "type": "install_app",
-                        "id": row["id"],
-                        "subject_name": "Островёнок Тим",
-                        "message": "Дорогой друг, если ты до сих пор входишь через браузер, то поставь наше приложение, в нём удобнее.",
-                        "unread": row["read_at"] is None,
-                        "_at": at_val.isoformat() if at_val and hasattr(at_val, "isoformat") else str(at_val or ""),
-                    })
+            install_sql = "SELECT id, created_at, read_at FROM app_install_notifications WHERE user_id = %s"
+            install_params = [user_id]
+            if iid:
+                install_sql += " AND (installation_id IS NULL OR installation_id = %s)"
+                install_params.append(iid)
+            if installed_state or device_installed:
+                install_rows = []
+            else:
+                install_sql += " ORDER BY created_at DESC"
+                cur.execute(install_sql, tuple(install_params))
+                install_rows = cur.fetchall()
+            for row in install_rows:
+                at_val = row["created_at"]
+                out.append({
+                    "type": "install_app",
+                    "id": row["id"],
+                    "subject_name": "Островёнок Тим",
+                    "message": "Дорогой друг, если ты до сих пор входишь через браузер, то поставь наше приложение, в нём удобнее.",
+                    "unread": row["read_at"] is None,
+                    "_at": at_val.isoformat() if at_val and hasattr(at_val, "isoformat") else str(at_val or ""),
+                })
             visible = [item for item in out if bell_keeps(item.get("type"))]
             visible.sort(key=lambda x: x.get("_at") or "", reverse=True)
             with conn:
@@ -4627,6 +4667,100 @@ def get_dreams_notifications(user_id: int, request: Request, pwa: int = 0):
             return {"notifications": visible, "contact_reminder": reminder}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        _return_conn(conn)
+
+
+@app.post("/pwa/install-device")
+def register_pwa_install_device(body: PwaInstallDeviceBody, request: Request):
+    """Record installation only from an explicit automatic/manual install signal."""
+    user_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """INSERT INTO pwa_install_devices
+                   (user_id, installation_id, installed_at, source, platform, browser_context, last_seen_at)
+                   VALUES (%s,%s,NOW(),%s,%s,%s,NOW())
+                   ON CONFLICT (user_id, installation_id) DO UPDATE SET
+                     installed_at=COALESCE(pwa_install_devices.installed_at, NOW()),
+                     source=EXCLUDED.source, platform=EXCLUDED.platform,
+                     browser_context=EXCLUDED.browser_context, last_seen_at=NOW(), updated_at=NOW()
+                   RETURNING user_id, installation_id, installed_at, source""",
+                (user_id, str(body.installation_id), body.source, body.platform, body.browser_context),
+            )
+            return dict(cur.fetchone())
+    finally:
+        _return_conn(conn)
+
+
+@app.get("/tim/advice/state")
+def get_tim_advice_state(request: Request, installation_id: Optional[UUID] = None):
+    user_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            return tim_advice_core.read_state(cur, user_id, str(installation_id) if installation_id else None)
+    except psycopg2.errors.UndefinedTable:
+        raise HTTPException(503, "Система советов ещё не активирована")
+    finally:
+        _return_conn(conn)
+
+
+@app.post("/tim/advice/action")
+def tim_advice_action(body: TimAdviceActionBody, request: Request):
+    user_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+            result = tim_advice_core.apply_event(
+                cur, user_id, str(body.installation_id) if body.installation_id else None,
+                str(body.action_id), body.advice_code, body.action, body.payload,
+            )
+            result["state"] = tim_advice_core.read_state(cur, user_id, str(body.installation_id) if body.installation_id else None)
+            return result
+    except psycopg2.errors.UndefinedTable:
+        raise HTTPException(503, "Система советов ещё не активирована")
+    finally:
+        _return_conn(conn)
+
+
+@app.post("/tim/advice/claim")
+def tim_advice_claim(body: TimAdviceActionBody, request: Request):
+    user_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+            return tim_advice_core.claim_auto(cur, user_id, str(body.installation_id) if body.installation_id else None, body.advice_code)
+    except psycopg2.errors.UndefinedTable:
+        raise HTTPException(503, "Система советов ещё не активирована")
+    finally:
+        _return_conn(conn)
+
+
+@app.post("/tim/advice/shown")
+def tim_advice_shown(body: TimAdviceActionBody, request: Request):
+    user_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+            return tim_advice_core.record_shown(cur, user_id, str(body.installation_id) if body.installation_id else None, body.advice_code)
+    except psycopg2.errors.UndefinedTable:
+        raise HTTPException(503, "Система советов ещё не активирована")
+    finally:
+        _return_conn(conn)
+
+
+@app.post("/tim/system-news/{news_id}/read")
+def mark_tim_system_news_read(news_id: int, request: Request):
+    user_id = _require_session_user(request)
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor() as cur:
+            tim_advice_core.unread_news(cur, user_id, news_id)
+            return {"ok": True}
+    except psycopg2.errors.UndefinedTable:
+        raise HTTPException(503, "Система советов ещё не активирована")
     finally:
         _return_conn(conn)
 
@@ -4663,15 +4797,16 @@ class SupportReadBody(BaseModel):
     ids: list[int] = Field(default_factory=list, max_length=200)
     favorite_ids: list[int] = Field(default_factory=list, max_length=200)
     install_ids: list[int] = Field(default_factory=list, max_length=200)
+    installation_id: Optional[UUID] = None
 
 
 @app.get("/dreams/notifications/unread")
-def get_support_unread(request: Request):
+def get_support_unread(request: Request, installation_id: Optional[UUID] = None):
     user_id = _require_session_user(request)
     conn = get_db_connection()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            return {"count": unread_support_count(cur, user_id)}
+            return {"count": unread_support_count(cur, user_id, str(installation_id) if installation_id else None)}
     finally:
         _return_conn(conn)
 
@@ -4682,7 +4817,7 @@ def acknowledge_support_notices(body: SupportReadBody, request: Request):
     conn = get_db_connection()
     try:
         with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
-            return {"count": mark_support_read(cur, user_id, body.ids, body.favorite_ids, body.install_ids)}
+            return {"count": mark_support_read(cur, user_id, body.ids, body.favorite_ids, body.install_ids, str(body.installation_id) if body.installation_id else None)}
     finally:
         _return_conn(conn)
 

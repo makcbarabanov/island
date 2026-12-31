@@ -1162,8 +1162,13 @@ def backfill_support_phrases(cur):
     return len(rows)
 
 
-def unread_support_count(cur, user_id):
-    cur.execute("""
+def unread_support_count(cur, user_id, installation_id=None):
+    install_clause = "n.user_id = %s AND n.read_at IS NULL"
+    params = [user_id, user_id, user_id]
+    if installation_id:
+        install_clause += " AND (n.installation_id IS NULL OR n.installation_id = %s)"
+        params.append(str(installation_id))
+    cur.execute(f"""
         SELECT (
             SELECT count(*) FROM feed_reactions r JOIN feed_posts f ON f.id = r.post_id
             WHERE f.user_id = %s AND f.status = 'published' AND r.viewer_id <> f.user_id
@@ -1174,14 +1179,13 @@ def unread_support_count(cur, user_id):
               AND n.created_at >= TIMESTAMPTZ '2026-12-01 00:00:00+03'
         ) + (
             SELECT count(*) FROM app_install_notifications n
-            WHERE n.user_id = %s AND n.read_at IS NULL
-              AND NOT EXISTS (SELECT 1 FROM pwa_install_state s WHERE s.user_id = n.user_id)
+            WHERE {install_clause}
         ) AS count
-    """, (user_id, user_id, user_id))
+    """, tuple(params))
     return cur.fetchone()["count"]
 
 
-def mark_support_read(cur, user_id, ids, favorite_ids=(), install_ids=()):
+def mark_support_read(cur, user_id, ids, favorite_ids=(), install_ids=(), installation_id=None):
     if ids:
         cur.execute("""
             UPDATE feed_reactions r SET support_read_at = NOW() FROM feed_posts f
@@ -1201,7 +1205,7 @@ def mark_support_read(cur, user_id, ids, favorite_ids=(), install_ids=()):
             SET read_at = NOW()
             WHERE user_id = %s AND id = ANY(%s) AND read_at IS NULL
         """, (user_id, install_ids))
-    return unread_support_count(cur, user_id)
+    return unread_support_count(cur, user_id, installation_id)
 
 
 def reaction_notices(cur, user_id: int) -> list:
