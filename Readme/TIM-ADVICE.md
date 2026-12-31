@@ -15,7 +15,7 @@
 - Порядок советов хранится в `tim_advice_state.state.order`. «Позже» меняет
   порядок ровно на одну позицию вправо (A B C D → B A C D → B C A D).
 - Чтение состояния не считается показом. Фактический показ фиксируется через
-  `/tim/advice/claim` и `/tim/advice/shown`; lease защищает от параллельных вкладок.
+  `/api/tim/advice/claim` и `/api/tim/advice/shown`; lease защищает от параллельных вкладок.
 - Существующие `app_install_notifications` сохраняются; новое поле
   `installation_id` позволяет различать устройство, старые строки остаются с
   `NULL`.
