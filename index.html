@@ -39,6 +39,14 @@
       if (location.hostname === 'test.islanddream.ru') document.write('<script src="/test/mock-api.js"><\\/script>');
     </script>
     <script>
+      // Capture the install event before the cabinet and advice scripts initialise.
+      window.islandInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        window.islandInstallPrompt = event;
+      });
+    </script>
+    <script>
         (function () {
             var match = location.pathname.match(/^\/island\/post\/([1-9]\d*)\/?$/);
             if (match) window.initialIslandPost = fetch('/api/public/island/feed?around=' + match[1], {cache: 'no-store'}).catch(function() { return null; });
@@ -3838,7 +3846,7 @@
                         </div>
                     </div>
                     <button type="button" class="app-footer-logout" id="app-footer-logout" title="Выйти" onclick="logout()">Выйти</button>
-                    <span class="app-version" aria-hidden="true">612</span>
+                    <span class="app-version" aria-hidden="true">613</span>
                 </div>
             </footer>
         </div>
@@ -16054,7 +16062,7 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             document.getElementById('island-install-copy').textContent = islandInstallPrompt
                 ? 'Установи Остров на телефон.'
                 : 'Чтобы установить Остров, открой меню браузера и выбери «На экран Домой» или «Установить приложение».';
-            document.getElementById('island-install-button').hidden = !islandInstallPrompt;
+            document.getElementById('island-install-button').hidden = !(islandInstallPrompt || window.islandInstallPrompt);
             document.getElementById('island-install').classList.remove('hidden');
         }
 
@@ -16062,11 +16070,12 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
             if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
             var copy = document.getElementById('island-install-copy');
             var button = document.getElementById('island-install-button');
-            if (islandInstallPrompt) {
-                var prompt = islandInstallPrompt;
+            var deferredPrompt = islandInstallPrompt || window.islandInstallPrompt;
+            if (deferredPrompt) {
                 islandInstallPrompt = null;
+                window.islandInstallPrompt = null;
                 document.getElementById('island-install').classList.add('hidden');
-                prompt.prompt();
+                deferredPrompt.prompt();
                 return;
             }
             copy.textContent = 'Открой меню браузера и выбери «На экран Домой» или «Установить приложение».';
@@ -16077,16 +16086,18 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
         window.addEventListener('beforeinstallprompt', function(event) {
             event.preventDefault();
             islandInstallPrompt = event;
+            window.islandInstallPrompt = event;
         });
         document.getElementById('island-install-dismiss').onclick = function() {
             document.getElementById('island-install').classList.add('hidden');
         };
         document.getElementById('island-install-button').onclick = async function() {
-            if (!islandInstallPrompt) return;
-            var prompt = islandInstallPrompt;
+            var deferredPrompt = islandInstallPrompt || window.islandInstallPrompt;
+            if (!deferredPrompt) return;
             islandInstallPrompt = null;
+            window.islandInstallPrompt = null;
             document.getElementById('island-install').classList.add('hidden');
-            await prompt.prompt();
+            await deferredPrompt.prompt();
         };
 
         async function initPublicIsland(direction) {
@@ -16388,6 +16399,6 @@ var res = await fetch(API_BASE_URL + '/dreams/' + dreamId + '?' + dreamApiUserPa
 <script src="/assets/ui/fulfillment.js?v=605" onerror="if(window.bootPublicIsland)window.bootPublicIsland()"></script>
     <script src="/assets/ui/guest-invite.js?v=535"></script>
     <script src="/assets/ui/guest-vitrine.js?v=535"></script>
-    <script src="/assets/ui/tim-advice.js?v=3"></script>
+    <script src="/assets/ui/tim-advice.js?v=4"></script>
 </body>
 </html>

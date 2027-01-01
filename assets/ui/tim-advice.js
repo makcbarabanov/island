@@ -26,6 +26,11 @@
     if (!id || !isStandalone()) return;
     api('/pwa/install-device', { method: 'POST', body: JSON.stringify({ installation_id: id, source: 'automatic', platform: /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : 'android', browser_context: 'pwa' }) }).catch(function () {});
   }
+  function recordInstallEvent() {
+    var id = installationId();
+    if (!id) return;
+    api('/pwa/install-device', { method: 'POST', body: JSON.stringify({ installation_id: id, source: 'automatic', platform: /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : 'android', browser_context: 'pwa' }) }).catch(function () {});
+  }
   function close(el) { if (el) el.remove(); shown = false; }
   function action(code, name, payload) {
     return api('/api/tim/advice/action', { method: 'POST', body: JSON.stringify({ action_id: (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now())), advice_code: code, action: name, installation_id: installationId(), payload: payload || {} }) });
@@ -109,6 +114,11 @@
   }
   var style = document.createElement('style'); style.textContent = '.tim-advice-overlay{position:fixed;inset:0;background:rgba(0,0,0,.28);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px}.tim-advice-card{max-width:420px;width:100%;background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.25);position:relative;overflow:hidden}.tim-advice-close{position:absolute;right:8px;top:4px;border:0;background:transparent;font-size:28px;color:#777;z-index:2}.tim-advice-tim{display:block;width:100%;max-height:170px;object-fit:contain;background:#fff4dc}.tim-advice-body{padding:16px;text-align:center}.tim-advice-progress{min-height:18px;color:#81908a;font-size:12px}.tim-advice-body h3{margin:0 0 8px;color:#244c3c}.tim-advice-body p{margin:0 0 14px;color:#4b5563}.tim-advice-buttons,.tim-advice-controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.tim-advice-buttons button,.tim-advice-controls button{border:0;border-radius:10px;padding:10px 14px;background:#0c9cb5;color:#fff;font-weight:600}.tim-advice-buttons button+button,.tim-advice-controls .tim-advice-disable{background:#eef2f2;color:#31504b}.tim-advice-next{background:#fff!important;color:#0c879c!important;border:1px solid #b9dce2!important}.tim-advice-disable{font-size:11px;padding:8px 10px!important}.tim-advice-controls{margin-top:10px}.tim-advice-controls:empty{display:none}.tim-advice-launcher{position:fixed;right:12px;top:80px;z-index:9000;border:1px solid #b9dce2;border-radius:999px;background:#fff;color:#0c879c;padding:8px 12px;font:inherit;font-size:12px;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.12)}'; document.head.appendChild(style);
   window.timAdviceLoad = load;
+  window.addEventListener('appinstalled', function () {
+    recordInstallEvent();
+    var overlay = document.querySelector('.tim-advice-overlay');
+    if (overlay) close(overlay);
+  });
   setTimeout(load, 900);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(load, 300); });
 }());
