@@ -74,23 +74,39 @@ def _get_device(cur, user_id: int, installation_id: Optional[str]) -> Optional[d
     return cur.fetchone()
 
 
-def _dream_counts(cur, user_id: int) -> tuple[int, int]:
+def _dream_counts(cur, user_id: int) -> tuple[int, int, Optional[dict]]:
     cur.execute(
         """
-        SELECT COUNT(*)::int AS dreams,
-               COUNT(*) FILTER (WHERE COALESCE(x.steps_count, 0) = 0)::int AS without_steps
+        SELECT x.id, x.title, COALESCE(x.steps_count, 0)::int AS steps_count
         FROM (
-          SELECT d.id, COUNT(ds.id) FILTER (WHERE COALESCE(ds.deleted, false) = false) AS steps_count
+          SELECT d.id, d.dream AS title,
+                 COUNT(ds.id) FILTER (WHERE COALESCE(ds.deleted, false) = false) AS steps_count
           FROM dreams d
           LEFT JOIN dreams_steps ds ON ds.dream_id = d.id
           WHERE d.user_id = %s AND d.deleted_at IS NULL
-          GROUP BY d.id
+          GROUP BY d.id, d.dream
         ) x
         """,
         (user_id,),
     )
-    row = cur.fetchone() or {}
-    return int(row.get("dreams") or 0), int(row.get("without_steps") or 0)
+    rows = cur.fetchall()
+    without_steps = [row for row in rows if not row.get("steps_count")]
+    single = None
+    if len(without_steps) == 1:
+        single = {"id": int(without_steps[0]["id"]), "title": without_steps[0].get("title") or "Мечта"}
+    return len(rows), len(without_steps), single
+
+
+def _plural_ru(value: int, one: str, few: str, many: str) -> str:
+    n = abs(int(value)) % 100
+    if 11 <= n <= 19:
+        return many
+    n %= 10
+    if n == 1:
+        return one
+    if 2 <= n <= 4:
+        return few
+    return many
 
 
 def _new_dreams(cur, user_id: int, last_visit) -> int:
@@ -126,7 +142,7 @@ def _news_codes(cur, user_id: int) -> list[str]:
 
 
 def _candidate_details(cur, user_id: int, installation_id: Optional[str], row: Optional[dict]) -> dict[str, dict]:
-    dreams, without_steps = _dream_counts(cur, user_id)
+    dreams, without_steps, single_without_steps = _dream_counts(cur, user_id)
     state = _json_state(row)
     device = _get_device(cur, user_id, installation_id)
     installed = bool(device and device.get("installed_at"))
@@ -136,7 +152,15 @@ def _candidate_details(cur, user_id: int, installation_id: Optional[str], row: O
     if dreams == 0:
         out["add_first_dream"] = {"title": "Добавь первую мечту", "text": "С какой мечты начнём?", "buttons": ["Добавить", "Позже"]}
     if without_steps and not state["states"].get("add_steps", {}).get("dismissed"):
-        out["add_steps"] = {"title": "Добавить шаги", "text": (f"У тебя {without_steps} мечт без шагов. Хочешь добавить их сейчас?"), "buttons": ["Добавить шаги", "Не хочу", "Позже"], "without_steps": without_steps}
+        noun = _plural_ru(without_steps, "мечта", "мечты", "мечт")
+        if single_without_steps:
+            title = str(single_without_steps["title"]).strip() or "Мечта"
+            text = f"У тебя одна мечта без шагов — «{title}». Добавим первый шаг?"
+        else:
+            text = f"У тебя {without_steps} {noun} без шагов. Хочешь добавить их сейчас?"
+        out["add_steps"] = {"title": "Добавить шаги", "text": text, "buttons": ["Добавить шаги", "Не хочу", "Позже"], "without_steps": without_steps}
+        if single_without_steps:
+            out["add_steps"]["dream_id"] = single_without_steps["id"]
     if not row or row.get("video_material_version") != VIDEO_VERSION:
         out["watch_video"] = {"title": "Посмотри видеоинструкцию", "text": "Коротко покажу, как пользоваться Островом.", "material_version": VIDEO_VERSION, "buttons": ["Смотреть", "Позже"]}
     if not row or not row.get("showcase_last_visited_at"):

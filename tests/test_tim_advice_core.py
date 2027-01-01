@@ -1,4 +1,4 @@
-from tim_advice_core import reorder_after_later
+from tim_advice_core import _plural_ru, reorder_after_later
 
 
 def test_later_moves_one_slot_only():
@@ -12,3 +12,10 @@ def test_later_preserves_other_relative_order_and_end():
     assert reorder_after_later(order, "C") == ["A", "B", "D", "C"]
     assert reorder_after_later(order, "D") == order
     assert reorder_after_later(order, "missing") == order
+
+
+def test_dream_count_nouns_are_declined_for_advice():
+    assert _plural_ru(1, "мечта", "мечты", "мечт") == "мечта"
+    assert _plural_ru(2, "мечта", "мечты", "мечт") == "мечты"
+    assert _plural_ru(5, "мечта", "мечты", "мечт") == "мечт"
+    assert _plural_ru(11, "мечта", "мечты", "мечт") == "мечт"
